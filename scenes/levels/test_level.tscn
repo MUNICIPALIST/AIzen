@@ -4,8 +4,9 @@
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/levels/target.tscn" id="3_target"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="4_hud"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/robot.tscn" id="5_robot"]
+[ext_resource type="Script" path="res://scenes/levels/wave_manager.gd" id="7_waves"]
 [ext_resource type="Script" path="res://scenes/levels/navigation_area.gd" id="6_navigation"]
+[ext_resource type="PackedScene" path="res://scenes/ui/game_menu.tscn" id="8_menu"]
 
 [sub_resource type="NavigationMesh" id="NavigationMesh_level"]
 geometry_parsed_geometry_type = 1
@@ -160,11 +161,29 @@ script = ExtResource("6_navigation")
 
 [node name="Enemies" type="Node3D" parent="."]
 
-[node name="Robot1" parent="Enemies" instance=ExtResource("5_robot")]
-position = Vector3(-12, 0, -17)
+[node name="WaveManager" type="Node3D" parent="." node_paths=PackedStringArray("enemies") groups=["wave_manager"]]
+script = ExtResource("7_waves")
+enemies = NodePath("../Enemies")
 
-[node name="Robot2" parent="Enemies" instance=ExtResource("5_robot")]
-position = Vector3(15, 0, -3)
+[node name="SpawnPoint1" type="Marker3D" parent="WaveManager"]
+position = Vector3(-17, 0, -17)
 
-[node name="Robot3" parent="Enemies" instance=ExtResource("5_robot")]
-position = Vector3(3, 0, -17)
+[node name="SpawnPoint2" type="Marker3D" parent="WaveManager"]
+position = Vector3(17, 0, -17)
+
+[node name="SpawnPoint3" type="Marker3D" parent="WaveManager"]
+position = Vector3(0, 0, -18)
+
+[node name="SpawnPoint4" type="Marker3D" parent="WaveManager"]
+position = Vector3(-18, 0, 0)
+
+[node name="SpawnPoint5" type="Marker3D" parent="WaveManager"]
+position = Vector3(18, 0, 0)
+
+[node name="SpawnPoint6" type="Marker3D" parent="WaveManager"]
+position = Vector3(-17, 0, 17)
+
+[node name="SpawnPoint7" type="Marker3D" parent="WaveManager"]
+position = Vector3(17, 0, 17)
+
+[node name="GameMenu" parent="." instance=ExtResource("8_menu")]

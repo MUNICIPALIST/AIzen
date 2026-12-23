@@ -52,8 +52,6 @@ const FALL_LIMIT: float = -20.0
 const COMBAT_STANCE_TIME: float = 0.6
 ## Дальность, на которой ищем точку под прицелом.
 const AIM_RANGE: float = 100.0
-## Пауза между гибелью и перезапуском уровня.
-const RESTART_DELAY: float = 1.5
 ## Слой физики «мир»: стены и блоки. Роботы на другом слое.
 const WORLD_LAYER: int = 1
 
@@ -62,7 +60,7 @@ var _spawn_transform: Transform3D
 var _is_controlled: bool = false
 var _is_aiming: bool = false
 var _stance_time_left: float = 0.0
-## Клик, который вернул курсор в игру, не должен стрелять.
+## Клик по кнопке меню не должен стрелять, когда игра продолжится.
 var _wait_for_trigger_release: bool = false
 ## Насколько камеру можно сдвинуть вбок, не задев стену.
 var _free_shoulder_offset: float = 0.0
@@ -81,18 +79,13 @@ func _ready() -> void:
 	# Камера не должна упираться в самого героя.
 	_spring_arm.add_excluded_object(get_rid())
 	_free_shoulder_offset = shoulder_offset
-	_set_controlled(true)
+	set_controlled(true)
 	health.died.connect(_die)
 
 
 ## Вызывается на каждое событие ввода: движение мыши, клик, клавиша.
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		_set_controlled(false)
-	elif event is InputEventMouseButton and event.pressed and not _is_controlled:
-		_wait_for_trigger_release = true
-		_set_controlled(true)
-	elif event is InputEventMouseMotion and _is_controlled:
+	if event is InputEventMouseMotion and _is_controlled:
 		_rotate_camera(event.screen_relative)
 
 
@@ -229,9 +222,10 @@ func _update_camera_zoom(delta: float) -> void:
 	_spring_arm.position.x = minf(offset, _free_shoulder_offset)
 
 
-## Захватывает курсор для игры или отпускает его.
-func _set_controlled(value: bool) -> void:
+## Захватывает курсор для игры или отпускает его. Вызывает меню.
+func set_controlled(value: bool) -> void:
 	_is_controlled = value
+	_wait_for_trigger_release = value
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if value else Input.MOUSE_MODE_VISIBLE
 
 
@@ -251,10 +245,8 @@ func _respawn() -> void:
 	reset_physics_interpolation()
 
 
-## Герой падает, и уровень начинается заново.
+## Герой падает. Меню поражения откроет GameMenu.
 func _die() -> void:
 	_is_aiming = false
 	var tween: Tween = create_tween()
 	tween.tween_property(_visual, "rotation:x", PI / 2.0, 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tween.tween_interval(RESTART_DELAY)
-	tween.tween_callback(get_tree().reload_current_scene)

@@ -28,3 +28,10 @@ func take_damage(amount: int) -> void:
 	changed.emit(current, maximum)
 	if current == 0:
 		died.emit()
+
+
+func heal_fully() -> void:
+	if not is_alive() or current == maximum:
+		return
+	current = maximum
+	changed.emit(current, maximum)
