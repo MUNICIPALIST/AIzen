@@ -1,0 +1,101 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/enemies/robot.gd" id="1_robot"]
+[ext_resource type="Script" path="res://scripts/health.gd" id="2_health"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_robot"]
+radius = 0.45
+height = 1.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_body"]
+resource_local_to_scene = true
+albedo_color = Color(0.22, 0.27, 0.34, 1)
+metallic = 0.3
+roughness = 0.5
+emission_enabled = true
+emission = Color(1, 0.6, 0.4, 1)
+emission_energy_multiplier = 0.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eye"]
+resource_local_to_scene = true
+albedo_color = Color(0, 0, 0, 1)
+emission_enabled = true
+emission = Color(0.65, 0.2, 1, 1)
+emission_energy_multiplier = 1.5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_limb"]
+albedo_color = Color(0.1, 0.11, 0.14, 1)
+metallic = 0.4
+roughness = 0.5
+
+[sub_resource type="BoxMesh" id="BoxMesh_body"]
+size = Vector3(0.75, 0.7, 0.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_head"]
+size = Vector3(0.42, 0.35, 0.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_eye"]
+size = Vector3(0.34, 0.1, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_leg"]
+material = SubResource("StandardMaterial3D_limb")
+size = Vector3(0.2, 0.75, 0.24)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cannon"]
+material = SubResource("StandardMaterial3D_limb")
+size = Vector3(0.18, 0.2, 0.7)
+
+[node name="Robot" type="CharacterBody3D" groups=["enemies"]]
+collision_layer = 2
+collision_mask = 3
+script = ExtResource("1_robot")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.95, 0)
+shape = SubResource("CapsuleShape3D_robot")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("2_health")
+maximum = 5
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.6
+target_desired_distance = 1.5
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="Body" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.1, 0)
+material_override = SubResource("StandardMaterial3D_body")
+mesh = SubResource("BoxMesh_body")
+
+[node name="Head" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.66, 0)
+material_override = SubResource("StandardMaterial3D_body")
+mesh = SubResource("BoxMesh_head")
+
+[node name="Eye" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.68, -0.2)
+material_override = SubResource("StandardMaterial3D_eye")
+mesh = SubResource("BoxMesh_eye")
+
+[node name="LeftLeg" type="Node3D" parent="Visual"]
+position = Vector3(-0.2, 0.75, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Visual/LeftLeg"]
+position = Vector3(0, -0.375, 0)
+mesh = SubResource("BoxMesh_leg")
+
+[node name="RightLeg" type="Node3D" parent="Visual"]
+position = Vector3(0.2, 0.75, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Visual/RightLeg"]
+position = Vector3(0, -0.375, 0)
+mesh = SubResource("BoxMesh_leg")
+
+[node name="Cannon" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0.48, 1.15, -0.15)
+mesh = SubResource("BoxMesh_cannon")
+
+[node name="Muzzle" type="Marker3D" parent="Visual/Cannon"]
+position = Vector3(0, 0, -0.4)

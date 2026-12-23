@@ -4,6 +4,16 @@
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/levels/target.tscn" id="3_target"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="4_hud"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/robot.tscn" id="5_robot"]
+[ext_resource type="Script" path="res://scenes/levels/navigation_area.gd" id="6_navigation"]
+
+[sub_resource type="NavigationMesh" id="NavigationMesh_level"]
+geometry_parsed_geometry_type = 1
+geometry_source_geometry_mode = 1
+geometry_source_group_name = &"navigation_source"
+cell_height = 0.1
+agent_height = 2.0
+agent_max_climb = 0.1
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 
@@ -50,7 +60,7 @@ transform = Transform3D(0.8253356, -0.45928895, 0.328443, 0, 0.5816831, 0.813415
 shadow_enabled = true
 directional_shadow_max_distance = 60.0
 
-[node name="Geometry" type="Node3D" parent="." unique_id=1199640942]
+[node name="Geometry" type="Node3D" parent="." unique_id=1199640942 groups=["navigation_source"]]
 
 [node name="Floor" type="CSGBox3D" parent="Geometry" unique_id=1030164530]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
@@ -128,7 +138,7 @@ material = SubResource("ShaderMaterial_wall")
 [node name="Player" parent="." unique_id=73179979 instance=ExtResource("2_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 10)
 
-[node name="Targets" type="Node3D" parent="."]
+[node name="Targets" type="Node3D" parent="." groups=["navigation_source"]]
 
 [node name="Target1" parent="Targets" instance=ExtResource("3_target")]
 position = Vector3(0, 0, -14)
@@ -143,3 +153,18 @@ position = Vector3(11, 2, -11)
 position = Vector3(-8, 2, -6)
 
 [node name="HUD" parent="." instance=ExtResource("4_hud")]
+
+[node name="NavigationArea" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("NavigationMesh_level")
+script = ExtResource("6_navigation")
+
+[node name="Enemies" type="Node3D" parent="."]
+
+[node name="Robot1" parent="Enemies" instance=ExtResource("5_robot")]
+position = Vector3(-12, 0, -17)
+
+[node name="Robot2" parent="Enemies" instance=ExtResource("5_robot")]
+position = Vector3(15, 0, -3)
+
+[node name="Robot3" parent="Enemies" instance=ExtResource("5_robot")]
+position = Vector3(3, 0, -17)

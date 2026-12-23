@@ -1,0 +1,56 @@
+class_name RobotBolt
+extends Node3D
+## Медленный светящийся заряд робота. От него можно увернуться.
+
+## Скорость полёта, метров в секунду.
+@export var speed: float = 14.0
+## Через сколько метров заряд исчезает.
+@export var max_distance: float = 60.0
+
+const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
+
+var _direction: Vector3
+var _damage: int
+var _shooter: RID
+var _travelled: float = 0.0
+
+
+## body_point: точка внутри робота. Проверяем путь от неё до дула,
+## чтобы заряд не появился по другую сторону стены.
+func launch(body_point: Vector3, from: Vector3, target: Vector3, damage: int, shooter: RID) -> void:
+	_direction = from.direction_to(target)
+	_damage = damage
+	_shooter = shooter
+	var up: Vector3 = Vector3.RIGHT if absf(_direction.y) > 0.99 else Vector3.UP
+	look_at_from_position(from, from + _direction, up)
+	reset_physics_interpolation()
+	_check_path(body_point, from)
+
+
+func _physics_process(delta: float) -> void:
+	var from: Vector3 = global_position
+	var to: Vector3 = from + _direction * speed * delta
+	# Проверяем весь отрезок за шаг, иначе быстрый заряд проскочит сквозь стену.
+	if _check_path(from, to):
+		return
+	global_position = to
+	_travelled += speed * delta
+	if _travelled >= max_distance:
+		queue_free()
+
+
+## Возвращает true, если заряд во что-то попал.
+func _check_path(from: Vector3, to: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(from, to, 0xFFFFFFFF, [_shooter])
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	# Ранит только героя: роботы друг другу не вредят.
+	if hit.collider is Player:
+		hit.collider.take_damage(_damage)
+	var impact: Impact = IMPACT.instantiate()
+	get_parent().add_child(impact)
+	impact.play(hit.position, hit.normal)
+	set_physics_process(false)
+	queue_free()
+	return true

@@ -52,6 +52,10 @@ const FALL_LIMIT: float = -20.0
 const COMBAT_STANCE_TIME: float = 0.6
 ## Дальность, на которой ищем точку под прицелом.
 const AIM_RANGE: float = 100.0
+## Пауза между гибелью и перезапуском уровня.
+const RESTART_DELAY: float = 1.5
+## Слой физики «мир»: стены и блоки. Роботы на другом слое.
+const WORLD_LAYER: int = 1
 
 var _spawn_transform: Transform3D
 ## Курсор захвачен игрой, значит, игрок управляет героем.
@@ -63,6 +67,7 @@ var _wait_for_trigger_release: bool = false
 ## Насколько камеру можно сдвинуть вбок, не задев стену.
 var _free_shoulder_offset: float = 0.0
 
+@onready var health: Health = $Health
 @onready var _visual: Node3D = $Visual
 @onready var _camera_pivot: Node3D = $CameraPivot
 @onready var _spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
@@ -77,6 +82,7 @@ func _ready() -> void:
 	_spring_arm.add_excluded_object(get_rid())
 	_free_shoulder_offset = shoulder_offset
 	_set_controlled(true)
+	health.died.connect(_die)
 
 
 ## Вызывается на каждое событие ввода: движение мыши, клик, клавиша.
@@ -101,6 +107,9 @@ func _process(delta: float) -> void:
 
 ## Вызывается ровно 60 раз в секунду. Всё движение считаем здесь.
 func _physics_process(delta: float) -> void:
+	if not health.is_alive():
+		return
+
 	_is_aiming = _is_controlled and Input.is_action_pressed("aim")
 	_stance_time_left -= delta
 	_measure_shoulder_space()
@@ -113,6 +122,16 @@ func _physics_process(delta: float) -> void:
 
 	if global_position.y < FALL_LIMIT:
 		_respawn()
+
+
+## Этот метод вызывает заряд робота.
+func take_damage(amount: int) -> void:
+	health.take_damage(amount)
+
+
+## Точка, в которую целятся враги: грудь героя.
+func get_aim_point() -> Vector3:
+	return global_position + Vector3.UP * 1.1
 
 
 func _apply_gravity_and_jump(delta: float) -> void:
@@ -194,6 +213,8 @@ func _measure_shoulder_space() -> void:
 	query.transform.origin = global_position + Vector3.UP * camera_height
 	query.motion = _camera_pivot.global_basis.x * shoulder_offset
 	query.exclude = [get_rid()]
+	# Роботы камере не мешают, только стены.
+	query.collision_mask = WORLD_LAYER
 	var safe_part: float = get_world_3d().direct_space_state.cast_motion(query)[0]
 	_free_shoulder_offset = shoulder_offset * safe_part
 
@@ -228,3 +249,12 @@ func _respawn() -> void:
 	velocity = Vector3.ZERO
 	# Это мгновенный перенос, сглаживать его не нужно.
 	reset_physics_interpolation()
+
+
+## Герой падает, и уровень начинается заново.
+func _die() -> void:
+	_is_aiming = false
+	var tween: Tween = create_tween()
+	tween.tween_property(_visual, "rotation:x", PI / 2.0, 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_interval(RESTART_DELAY)
+	tween.tween_callback(get_tree().reload_current_scene)

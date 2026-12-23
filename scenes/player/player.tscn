@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scenes/player/player.gd" id="1_player"]
 [ext_resource type="PackedScene" path="res://scenes/weapons/blaster.tscn" id="2_blaster"]
+[ext_resource type="Script" path="res://scripts/health.gd" id="3_health"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -28,7 +29,8 @@ size = Vector3(0.5, 0.18, 0.25)
 [sub_resource type="SphereShape3D" id="SphereShape3D_camera"]
 radius = 0.1
 
-[node name="Player" type="CharacterBody3D"]
+[node name="Player" type="CharacterBody3D" groups=["player"]]
+collision_mask = 3
 script = ExtResource("1_player")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
@@ -62,3 +64,7 @@ spring_length = 3.5
 [node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D"]
 current = true
 fov = 70.0
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("3_health")
+maximum = 10
