@@ -1,6 +1,6 @@
 class_name Player
 extends CharacterBody3D
-## Герой от третьего лица: ходьба, бег, прыжок и камера за спиной.
+## Герой от третьего лица: ходьба, бег, прыжок, камера за спиной и стрельба.
 ##
 ## Переменные с @export видны в редакторе: выбери узел Player и меняй их
 ## в панели «Инспектор» справа, код трогать не нужно.
@@ -31,15 +31,43 @@ extends CharacterBody3D
 @export var max_pitch: float = 60.0
 ## Высота точки, вокруг которой вращается камера.
 @export var camera_height: float = 1.55
+## Сдвиг камеры вправо, чтобы герой не закрывал прицел.
+@export var shoulder_offset: float = 0.65
+
+@export_group("Прицеливание")
+## Скорость шага с зажатой правой кнопкой мыши.
+@export var aim_walk_speed: float = 3.0
+## Расстояние от камеры до героя: обычное и при прицеливании.
+@export var camera_distance: float = 3.5
+@export var aim_camera_distance: float = 1.8
+## Угол обзора в градусах. Меньше угол — сильнее приближение.
+@export var camera_fov: float = 70.0
+@export var aim_camera_fov: float = 50.0
+## Как быстро камера приближается и отдаляется.
+@export var aim_blend_speed: float = 12.0
 
 ## Ниже этой высоты считаем, что герой выпал с уровня.
 const FALL_LIMIT: float = -20.0
+## Сколько секунд после выстрела герой ещё смотрит туда, куда целился.
+const COMBAT_STANCE_TIME: float = 0.6
+## Дальность, на которой ищем точку под прицелом.
+const AIM_RANGE: float = 100.0
 
 var _spawn_transform: Transform3D
+## Курсор захвачен игрой, значит, игрок управляет героем.
+var _is_controlled: bool = false
+var _is_aiming: bool = false
+var _stance_time_left: float = 0.0
+## Клик, который вернул курсор в игру, не должен стрелять.
+var _wait_for_trigger_release: bool = false
+## Насколько камеру можно сдвинуть вбок, не задев стену.
+var _free_shoulder_offset: float = 0.0
 
 @onready var _visual: Node3D = $Visual
 @onready var _camera_pivot: Node3D = $CameraPivot
 @onready var _spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
+@onready var _camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+@onready var _blaster: Blaster = $Visual/Blaster
 
 
 ## Вызывается один раз, когда герой появился в игре.
@@ -47,34 +75,41 @@ func _ready() -> void:
 	_spawn_transform = global_transform
 	# Камера не должна упираться в самого героя.
 	_spring_arm.add_excluded_object(get_rid())
-	# Прячем курсор и «запираем» его в окне.
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_free_shoulder_offset = shoulder_offset
+	_set_controlled(true)
 
 
 ## Вызывается на каждое событие ввода: движение мыши, клик, клавиша.
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_set_controlled(false)
+	elif event is InputEventMouseButton and event.pressed and not _is_controlled:
+		_wait_for_trigger_release = true
+		_set_controlled(true)
+	elif event is InputEventMouseMotion and _is_controlled:
 		_rotate_camera(event.screen_relative)
 
 
 ## Вызывается каждый кадр (на твоём мониторе до 180 раз в секунду).
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# Физика считается 60 раз в секунду, а кадров больше. Берём сглаженное
 	# положение героя, чтобы камера не дёргалась.
 	var body_position: Vector3 = get_global_transform_interpolated().origin
 	_camera_pivot.global_position = body_position + Vector3.UP * camera_height
+	_update_camera_zoom(delta)
 
 
 ## Вызывается ровно 60 раз в секунду. Всё движение считаем здесь.
 func _physics_process(delta: float) -> void:
+	_is_aiming = _is_controlled and Input.is_action_pressed("aim")
+	_stance_time_left -= delta
+	_measure_shoulder_space()
+
 	_apply_gravity_and_jump(delta)
 	_apply_movement(delta)
 	# Двигает тело по velocity и само обрабатывает стены, пол и склоны.
 	move_and_slide()
+	_update_weapon(delta)
 
 	if global_position.y < FALL_LIMIT:
 		_respawn()
@@ -95,7 +130,11 @@ func _apply_movement(delta: float) -> void:
 	# Поворачиваем направление вслед за камерой: W всегда «от камеры».
 	var direction: Vector3 = Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, _camera_pivot.rotation.y)
 
-	var speed: float = sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+	var speed: float = walk_speed
+	if _is_aiming:
+		speed = aim_walk_speed
+	elif Input.is_action_pressed("sprint"):
+		speed = sprint_speed
 	var acceleration: float = ground_acceleration if is_on_floor() else air_acceleration
 
 	# Меняем только горизонтальную скорость, вертикальной занят прыжок.
@@ -104,14 +143,80 @@ func _apply_movement(delta: float) -> void:
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 
-	if not direction.is_zero_approx():
+	var is_in_stance: bool = _is_in_combat_stance()
+	if is_in_stance or not direction.is_zero_approx():
+		# Целится — смотрит вслед за камерой, просто бежит — куда бежит.
 		# В Godot «вперёд» — это минус Z, отсюда минусы.
-		var target_angle: float = atan2(-direction.x, -direction.z)
+		var target_angle: float = _camera_pivot.rotation.y if is_in_stance else atan2(-direction.x, -direction.z)
 		var weight: float = 1.0 - exp(-turn_speed * delta)
 		_visual.rotation.y = lerp_angle(_visual.rotation.y, target_angle, weight)
 
 
+func _is_in_combat_stance() -> bool:
+	return _is_aiming or _stance_time_left > 0.0
+
+
+func _update_weapon(delta: float) -> void:
+	# Бластер наклоняется вверх и вниз вслед за камерой.
+	var target_pitch: float = _spring_arm.rotation.x if _is_in_combat_stance() else 0.0
+	_blaster.rotation.x = lerp_angle(_blaster.rotation.x, target_pitch, 1.0 - exp(-turn_speed * delta))
+
+	if not Input.is_action_pressed("shoot"):
+		_wait_for_trigger_release = false
+		return
+	if not _is_controlled or _wait_for_trigger_release:
+		return
+
+	_stance_time_left = COMBAT_STANCE_TIME
+	if _blaster.can_shoot():
+		# Перед выстрелом сразу разворачиваемся, чтобы не стрелять из-за спины.
+		_visual.rotation.y = _camera_pivot.rotation.y
+		_blaster.rotation.x = _spring_arm.rotation.x
+		var body_point: Vector3 = global_position + Vector3.UP * _blaster.position.y
+		_blaster.shoot(_find_aim_point(), body_point, [get_rid()])
+
+
+## Находит точку в мире, на которую указывает прицел.
+func _find_aim_point() -> Vector3:
+	# Луч начинаем рядом с героем, а не от камеры: иначе можно «попасть»
+	# в предмет, который стоит между камерой и героем.
+	var from: Vector3 = _spring_arm.global_position
+	var to: Vector3 = from - _camera.global_basis.z * AIM_RANGE
+	var query := PhysicsRayQueryParameters3D.create(from, to, 0xFFFFFFFF, [get_rid()])
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.position if hit else to
+
+
+## Проверяет, сколько места справа от героя: камера не должна уйти в стену.
+func _measure_shoulder_space() -> void:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _spring_arm.shape
+	query.transform.origin = global_position + Vector3.UP * camera_height
+	query.motion = _camera_pivot.global_basis.x * shoulder_offset
+	query.exclude = [get_rid()]
+	var safe_part: float = get_world_3d().direct_space_state.cast_motion(query)[0]
+	_free_shoulder_offset = shoulder_offset * safe_part
+
+
+func _update_camera_zoom(delta: float) -> void:
+	var weight: float = 1.0 - exp(-aim_blend_speed * delta)
+	var distance: float = aim_camera_distance if _is_aiming else camera_distance
+	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, distance, weight)
+	_camera.fov = lerpf(_camera.fov, aim_camera_fov if _is_aiming else camera_fov, weight)
+	# От стены отодвигаемся сразу, обратно возвращаемся плавно.
+	var offset: float = lerpf(_spring_arm.position.x, _free_shoulder_offset, weight)
+	_spring_arm.position.x = minf(offset, _free_shoulder_offset)
+
+
+## Захватывает курсор для игры или отпускает его.
+func _set_controlled(value: bool) -> void:
+	_is_controlled = value
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if value else Input.MOUSE_MODE_VISIBLE
+
+
 func _rotate_camera(mouse_delta: Vector2) -> void:
+	# При приближении мышь замедляется, чтобы было легче целиться.
+	mouse_delta *= _camera.fov / camera_fov
 	# Влево/вправо крутим опору, вверх/вниз — только «палку» с камерой.
 	_camera_pivot.rotation.y -= deg_to_rad(mouse_delta.x * mouse_sensitivity)
 	var pitch: float = _spring_arm.rotation.x - deg_to_rad(mouse_delta.y * mouse_sensitivity)

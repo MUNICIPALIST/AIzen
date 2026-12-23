@@ -1,7 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cgls844otcpvn"]
 
-[ext_resource type="Shader" path="res://scenes/levels/grid.gdshader" id="1_grid"]
+[ext_resource type="Shader" uid="uid://crjx8u45mw4ol" path="res://scenes/levels/grid.gdshader" id="1_grid"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/levels/target.tscn" id="3_target"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="4_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 
@@ -12,104 +14,132 @@ sky_material = SubResource("ProceduralSkyMaterial_sky")
 background_mode = 2
 sky = SubResource("Sky_sky")
 tonemap_mode = 2
+glow_enabled = true
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_floor"]
+render_priority = 0
 shader = ExtResource("1_grid")
+shader_parameter/base_color = Color(0.45, 0.46, 0.48, 1)
+shader_parameter/line_color = Color(0.25, 0.26, 0.28, 1)
+shader_parameter/cell_size = 1.0
+shader_parameter/line_width = 0.03
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_wall"]
+render_priority = 0
 shader = ExtResource("1_grid")
 shader_parameter/base_color = Color(0.32, 0.35, 0.4, 1)
 shader_parameter/line_color = Color(0.2, 0.22, 0.26, 1)
+shader_parameter/cell_size = 1.0
+shader_parameter/line_width = 0.03
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_block"]
+render_priority = 0
 shader = ExtResource("1_grid")
 shader_parameter/base_color = Color(0.62, 0.64, 0.68, 1)
 shader_parameter/line_color = Color(0.4, 0.42, 0.46, 1)
+shader_parameter/cell_size = 1.0
+shader_parameter/line_width = 0.03
 
-[node name="TestLevel" type="Node3D"]
+[node name="TestLevel" type="Node3D" unique_id=1549169498]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1733057338]
 environment = SubResource("Environment_level")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-0.95, 0.6, 0)
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=493643188]
+transform = Transform3D(0.8253356, -0.45928895, 0.328443, 0, 0.5816831, 0.8134155, -0.56464255, -0.6713409, 0.48008385, 0, 0, 0)
 shadow_enabled = true
 directional_shadow_max_distance = 60.0
 
-[node name="Geometry" type="Node3D" parent="."]
+[node name="Geometry" type="Node3D" parent="." unique_id=1199640942]
 
-[node name="Floor" type="CSGBox3D" parent="Geometry"]
-position = Vector3(0, -0.25, 0)
+[node name="Floor" type="CSGBox3D" parent="Geometry" unique_id=1030164530]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 use_collision = true
 size = Vector3(40, 0.5, 40)
 material = SubResource("ShaderMaterial_floor")
 
-[node name="WallNorth" type="CSGBox3D" parent="Geometry"]
-position = Vector3(0, 2, -20.25)
+[node name="WallNorth" type="CSGBox3D" parent="Geometry" unique_id=217768084]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -20.25)
 use_collision = true
 size = Vector3(41, 4, 0.5)
 material = SubResource("ShaderMaterial_wall")
 
-[node name="WallSouth" type="CSGBox3D" parent="Geometry"]
-position = Vector3(0, 2, 20.25)
+[node name="WallSouth" type="CSGBox3D" parent="Geometry" unique_id=961204766]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 20.25)
 use_collision = true
 size = Vector3(41, 4, 0.5)
 material = SubResource("ShaderMaterial_wall")
 
-[node name="WallWest" type="CSGBox3D" parent="Geometry"]
-position = Vector3(-20.25, 2, 0)
+[node name="WallWest" type="CSGBox3D" parent="Geometry" unique_id=1108470778]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.25, 2, 0)
 use_collision = true
 size = Vector3(0.5, 4, 40)
 material = SubResource("ShaderMaterial_wall")
 
-[node name="WallEast" type="CSGBox3D" parent="Geometry"]
-position = Vector3(20.25, 2, 0)
+[node name="WallEast" type="CSGBox3D" parent="Geometry" unique_id=15825050]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20.25, 2, 0)
 use_collision = true
 size = Vector3(0.5, 4, 40)
 material = SubResource("ShaderMaterial_wall")
 
-[node name="Platform" type="CSGBox3D" parent="Geometry"]
-position = Vector3(10, 1, -10)
+[node name="Platform" type="CSGBox3D" parent="Geometry" unique_id=442670056]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 1, -10)
 use_collision = true
 size = Vector3(6, 2, 6)
 material = SubResource("ShaderMaterial_block")
 
-[node name="Ramp" type="CSGPolygon3D" parent="Geometry"]
-position = Vector3(1, 0, -8.5)
+[node name="Ramp" type="CSGPolygon3D" parent="Geometry" unique_id=111414449]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, -8.5)
 use_collision = true
 polygon = PackedVector2Array(0, 0, 6, 2, 6, 0)
 depth = 3.0
 material = SubResource("ShaderMaterial_block")
 
-[node name="CrateLow" type="CSGBox3D" parent="Geometry"]
-position = Vector3(-6, 0.5, -6)
+[node name="CrateLow" type="CSGBox3D" parent="Geometry" unique_id=1328315580]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.5, -6)
 use_collision = true
 size = Vector3(2, 1, 2)
 material = SubResource("ShaderMaterial_block")
 
-[node name="CrateHigh" type="CSGBox3D" parent="Geometry"]
-position = Vector3(-8, 1, -6)
+[node name="CrateHigh" type="CSGBox3D" parent="Geometry" unique_id=238192932]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1, -6)
 use_collision = true
 size = Vector3(2, 2, 2)
 material = SubResource("ShaderMaterial_block")
 
-[node name="Pillar1" type="CSGBox3D" parent="Geometry"]
-position = Vector3(-6, 2, 6)
+[node name="Pillar1" type="CSGBox3D" parent="Geometry" unique_id=1134062289]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 2, 6)
 use_collision = true
 size = Vector3(1, 4, 1)
 material = SubResource("ShaderMaterial_wall")
 
-[node name="Pillar2" type="CSGBox3D" parent="Geometry"]
-position = Vector3(6, 2, 6)
+[node name="Pillar2" type="CSGBox3D" parent="Geometry" unique_id=1104806105]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, 6)
 use_collision = true
 size = Vector3(1, 4, 1)
 material = SubResource("ShaderMaterial_wall")
 
-[node name="CoverWall" type="CSGBox3D" parent="Geometry"]
-position = Vector3(-10, 1.5, -14)
+[node name="CoverWall" type="CSGBox3D" parent="Geometry" unique_id=483266937]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 1.5, -14)
 use_collision = true
 size = Vector3(8, 3, 0.5)
 material = SubResource("ShaderMaterial_wall")
 
-[node name="Player" parent="." instance=ExtResource("2_player")]
-position = Vector3(0, 0, 10)
+[node name="Player" parent="." unique_id=73179979 instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 10)
+
+[node name="Targets" type="Node3D" parent="."]
+
+[node name="Target1" parent="Targets" instance=ExtResource("3_target")]
+position = Vector3(0, 0, -14)
+
+[node name="Target2" parent="Targets" instance=ExtResource("3_target")]
+position = Vector3(-4, 0, -17)
+
+[node name="Target3" parent="Targets" instance=ExtResource("3_target")]
+position = Vector3(11, 2, -11)
+
+[node name="Target4" parent="Targets" instance=ExtResource("3_target")]
+position = Vector3(-8, 2, -6)
+
+[node name="HUD" parent="." instance=ExtResource("4_hud")]

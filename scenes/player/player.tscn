@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scenes/player/player.gd" id="1_player"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/blaster.tscn" id="2_blaster"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -44,13 +45,16 @@ mesh = SubResource("CapsuleMesh_body")
 position = Vector3(0, 1.45, -0.32)
 mesh = SubResource("BoxMesh_visor")
 
+[node name="Blaster" parent="Visual" instance=ExtResource("2_blaster")]
+position = Vector3(0.48, 1.15, -0.15)
+
 [node name="CameraPivot" type="Node3D" parent="."]
 physics_interpolation_mode = 2
 top_level = true
 position = Vector3(0, 1.55, 0)
 
 [node name="SpringArm3D" type="SpringArm3D" parent="CameraPivot"]
-position = Vector3(0.28, 0, 0)
+position = Vector3(0.65, 0, 0)
 rotation = Vector3(-0.2, 0, 0)
 shape = SubResource("SphereShape3D_camera")
 spring_length = 3.5

@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/weapons/laser_beam.gd" id="1_beam"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_beam"]
+albedo_color = Color(0, 0, 0, 1)
+emission_enabled = true
+emission = Color(1, 0.12, 0.08, 1)
+emission_energy_multiplier = 6.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_beam"]
+material = SubResource("StandardMaterial3D_beam")
+top_radius = 0.025
+bottom_radius = 0.025
+height = 1.0
+radial_segments = 8
+rings = 1
+
+[node name="LaserBeam" type="Node3D"]
+physics_interpolation_mode = 2
+top_level = true
+script = ExtResource("1_beam")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -0.5)
+rotation = Vector3(1.5707964, 0, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_beam")
