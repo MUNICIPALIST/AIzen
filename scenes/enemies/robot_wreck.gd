@@ -21,6 +21,7 @@ func _ready() -> void:
 		part.linear_velocity = global_basis * direction * blast_speed * randf_range(0.8, 1.2)
 		part.angular_velocity = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
 	$Sparks.restart()
+	$Sound.play()
 
 	var flash: Tween = create_tween().set_parallel()
 	flash.tween_property(_fireball, "scale", Vector3.ONE * 3.0, 0.25).from(Vector3.ONE * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)

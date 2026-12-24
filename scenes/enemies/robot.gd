@@ -63,6 +63,8 @@ var _charge_time: float = 0.0
 @onready var _charge: MeshInstance3D = $Visual/Muzzle/Charge
 @onready var _animation: AnimationTree = $AnimationTree
 @onready var _motion: NetMotion = $Motion
+@onready var _walk_sound: AudioStreamPlayer3D = $WalkSound
+@onready var _charge_sound: AudioStreamPlayer3D = $ChargeSound
 ## Своя копия материала: иначе глаза вспыхивали бы сразу у всех роботов.
 @onready var _material: StandardMaterial3D = MATERIAL.duplicate()
 ## Светлая плёнка поверх модели, видна только в момент попадания.
@@ -232,6 +234,7 @@ func _launch_bolt(body_point: Vector3, from: Vector3, target: Vector3) -> void:
 	# Заряд живёт отдельно от робота: робот может погибнуть раньше.
 	get_parent().add_child(bolt)
 	bolt.launch(body_point, from, target, damage, get_rid())
+	$ShotSound.play()
 	_animation.set("parameters/Shoot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
@@ -241,7 +244,16 @@ func _animate(is_warning: bool) -> void:
 	_animation.set("parameters/Move/blend_amount", walk)
 	_animation.set("parameters/WalkSpeed/scale", WALK_ANIMATION_SPEED * walk)
 
+	# Гул шагов повторяется, пока робот идёт. Начинаем со случайного места,
+	# чтобы несколько роботов не гудели в один голос.
+	if walk < 0.2:
+		_walk_sound.stop()
+	elif not _walk_sound.playing:
+		_walk_sound.play(randf() * _walk_sound.stream.get_length())
+
 	_material.emission_energy_multiplier = EYE_WARNING_GLOW if is_warning else EYE_GLOW
+	if is_warning and not _charge.visible:
+		_charge_sound.play()
 	_charge.visible = is_warning
 	if is_warning:
 		_charge_time += get_physics_process_delta_time()
@@ -255,6 +267,7 @@ func _flash() -> void:
 	if _flash_tween:
 		_flash_tween.kill()
 	_flash_material.albedo_color.a = 0.3
+	$HitSound.play()
 	_flash_tween = create_tween()
 	_flash_tween.tween_property(_flash_material, "albedo_color:a", 0.0, 0.2)
 	# Не начинаем заново, пока он ещё вздрагивает, иначе он застынет.
@@ -269,6 +282,8 @@ func _die() -> void:
 	$Visual/Hitbox.queue_free()
 	_visual.hide()
 	_animation.active = false
+	_walk_sound.stop()
+	_charge_sound.stop()
 
 	var wreck: RobotWreck = WRECK.instantiate()
 	wreck.transform = Transform3D(_visual.global_basis, global_position)

@@ -24,6 +24,7 @@ var _flash_tween: Tween
 
 @onready var _muzzle: Marker3D = $Muzzle
 @onready var _flash: Node3D = $Flash
+@onready var _shot_sound: AudioStreamPlayer3D = $ShotSound
 
 
 func _ready() -> void:
@@ -71,10 +72,11 @@ func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude
 		hit.collider.take_damage(damage)
 
 
-## Рисует выстрел: луч, вспышку у ствола и искры. Урона не наносит.
+## Показывает выстрел: луч, вспышку у ствола, искры и звук. Урона не наносит.
 func show_shot(from: Vector3, to: Vector3, has_hit: bool, normal: Vector3) -> void:
 	_spawn_beam(from, to)
 	_flash.global_position = from
+	_shot_sound.play()
 	_show_flash()
 	if has_hit:
 		_spawn_impact(to, normal)

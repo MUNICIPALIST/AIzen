@@ -8,6 +8,10 @@
 [ext_resource type="Script" path="res://scripts/net_motion.gd" id="6_motion"]
 [ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_motion.tres" id="7_motion"]
 [ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_health.tres" id="8_health"]
+[ext_resource type="AudioStream" path="res://assets/audio/robot_walk.wav" id="snd_robot_walk"]
+[ext_resource type="AudioStream" path="res://assets/audio/robot_charge.wav" id="snd_robot_charge"]
+[ext_resource type="AudioStream" path="res://assets/audio/robot_shoot.wav" id="snd_robot_shoot"]
+[ext_resource type="AudioStream" path="res://assets/audio/robot_hit.wav" id="snd_robot_hit"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_robot"]
 radius = 0.7
@@ -32,6 +36,16 @@ emission_energy_multiplier = 6.0
 material = SubResource("StandardMaterial3D_charge")
 radius = 0.2
 height = 0.4
+
+[sub_resource type="AudioStreamRandomizer" id="Randomizer_robot_shoot"]
+random_pitch = 1.08
+streams_count = 1
+stream_0/stream = ExtResource("snd_robot_shoot")
+
+[sub_resource type="AudioStreamRandomizer" id="Randomizer_robot_hit"]
+random_pitch = 1.12
+streams_count = 1
+stream_0/stream = ExtResource("snd_robot_hit")
 
 [node name="Robot" type="CharacterBody3D" groups=["enemies"]]
 collision_layer = 2
@@ -99,3 +113,33 @@ script = ExtResource("6_motion")
 
 [node name="HealthSync" type="MultiplayerSynchronizer" parent="."]
 replication_config = ExtResource("8_health")
+
+[node name="WalkSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("snd_robot_walk")
+volume_db = -14.0
+bus = &"SFX"
+unit_size = 5.0
+max_distance = 30.0
+
+[node name="ChargeSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("snd_robot_charge")
+volume_db = -4.0
+bus = &"SFX"
+unit_size = 10.0
+max_distance = 70.0
+
+[node name="ShotSound" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Randomizer_robot_shoot")
+volume_db = -6.0
+max_polyphony = 2
+bus = &"SFX"
+unit_size = 10.0
+max_distance = 70.0
+
+[node name="HitSound" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Randomizer_robot_hit")
+volume_db = -8.0
+max_polyphony = 3
+bus = &"SFX"
+unit_size = 10.0
+max_distance = 70.0

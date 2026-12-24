@@ -23,6 +23,8 @@ func _ready() -> void:
 	waves.wave_started.connect(_on_wave_started)
 	waves.score_changed.connect(_on_score_changed)
 	waves.match_restarted.connect(_on_match_restarted)
+	waves.all_waves_cleared.connect($VictorySound.play)
+	waves.team_defeated.connect($DefeatSound.play)
 	if player:
 		_announce("Приготовься!")
 
@@ -55,6 +57,7 @@ func _on_health_changed(current: int, maximum: int) -> void:
 	_health_bar.value = current
 	if current < _last_health:
 		_flash()
+		$HurtSound.play()
 	_last_health = current
 
 
@@ -69,6 +72,7 @@ func _flash() -> void:
 func _on_wave_started(number: int, total: int) -> void:
 	_wave_label.text = "Волна %d из %d" % [number, total]
 	_announce("Волна %d" % number)
+	$WaveSound.play()
 
 
 func _on_match_restarted() -> void:

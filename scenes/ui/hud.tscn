@@ -2,6 +2,10 @@
 
 [ext_resource type="Script" path="res://scenes/ui/crosshair.gd" id="1_crosshair"]
 [ext_resource type="Script" path="res://scenes/ui/hud.gd" id="2_hud"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_wave.wav" id="snd_ui_wave"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_victory.wav" id="snd_ui_victory"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_defeat.wav" id="snd_ui_defeat"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_hurt.wav" id="snd_ui_hurt"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_back"]
 bg_color = Color(0.05, 0.06, 0.08, 0.7)
@@ -16,6 +20,11 @@ corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
+
+[sub_resource type="AudioStreamRandomizer" id="Randomizer_ui_hurt"]
+random_pitch = 1.08
+streams_count = 1
+stream_0/stream = ExtResource("snd_ui_hurt")
 
 [node name="HUD" type="CanvasLayer" groups=["player_ui"]]
 script = ExtResource("2_hud")
@@ -99,3 +108,24 @@ theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 48
 text = ""
 horizontal_alignment = 1
+
+[node name="WaveSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("snd_ui_wave")
+volume_db = -10.0
+bus = &"SFX"
+
+[node name="VictorySound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("snd_ui_victory")
+volume_db = -7.0
+bus = &"SFX"
+
+[node name="DefeatSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("snd_ui_defeat")
+volume_db = -7.0
+bus = &"SFX"
+
+[node name="HurtSound" type="AudioStreamPlayer" parent="."]
+stream = SubResource("Randomizer_ui_hurt")
+volume_db = -5.0
+max_polyphony = 2
+bus = &"SFX"

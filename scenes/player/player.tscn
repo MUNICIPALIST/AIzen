@@ -11,6 +11,10 @@
 [ext_resource type="Script" path="res://scripts/net_motion.gd" id="9_motion"]
 [ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_motion.tres" id="10_motion"]
 [ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_health.tres" id="11_health"]
+[ext_resource type="Script" path="res://scenes/player/hero_sounds.gd" id="12_sounds"]
+[ext_resource type="AudioStream" path="res://assets/audio/hero_step.wav" id="snd_hero_step"]
+[ext_resource type="AudioStream" path="res://assets/audio/hero_jump.wav" id="snd_hero_jump"]
+[ext_resource type="AudioStream" path="res://assets/audio/hero_land.wav" id="snd_hero_land"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -18,6 +22,21 @@ height = 1.8
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_camera"]
 radius = 0.1
+
+[sub_resource type="AudioStreamRandomizer" id="Randomizer_hero_step"]
+random_pitch = 1.15
+streams_count = 1
+stream_0/stream = ExtResource("snd_hero_step")
+
+[sub_resource type="AudioStreamRandomizer" id="Randomizer_hero_jump"]
+random_pitch = 1.06
+streams_count = 1
+stream_0/stream = ExtResource("snd_hero_jump")
+
+[sub_resource type="AudioStreamRandomizer" id="Randomizer_hero_land"]
+random_pitch = 1.1
+streams_count = 1
+stream_0/stream = ExtResource("snd_hero_land")
 
 [node name="Player" type="CharacterBody3D" groups=["player"]]
 collision_layer = 8
@@ -88,5 +107,34 @@ no_depth_test = true
 text = "Игрок"
 font_size = 48
 outline_size = 14
+
+[node name="Sounds" type="Node3D" parent="." node_paths=PackedStringArray("skeleton")]
+script = ExtResource("12_sounds")
+skeleton = NodePath("../Visual/Model/Robot_Skeleton/Skeleton3D")
+
+[node name="Step" type="AudioStreamPlayer3D" parent="Sounds"]
+stream = SubResource("Randomizer_hero_step")
+volume_db = -10.0
+max_polyphony = 2
+bus = &"SFX"
+unit_size = 8.0
+max_distance = 50.0
+panning_strength = 0.5
+
+[node name="Jump" type="AudioStreamPlayer3D" parent="Sounds"]
+stream = SubResource("Randomizer_hero_jump")
+volume_db = -10.0
+bus = &"SFX"
+unit_size = 8.0
+max_distance = 50.0
+panning_strength = 0.5
+
+[node name="Land" type="AudioStreamPlayer3D" parent="Sounds"]
+stream = SubResource("Randomizer_hero_land")
+volume_db = -9.0
+bus = &"SFX"
+unit_size = 8.0
+max_distance = 50.0
+panning_strength = 0.5
 
 [editable path="Visual/Model"]

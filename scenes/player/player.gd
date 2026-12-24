@@ -91,6 +91,7 @@ var _fall_tween: Tween
 @onready var _blaster: Blaster = $Visual/Blaster
 @onready var _animation: HeroAnimation = $AnimationTree
 @onready var _motion: NetMotion = $Motion
+@onready var _sounds: HeroSounds = $Sounds
 @onready var _name_label: Label3D = $NameLabel
 
 
@@ -178,6 +179,7 @@ func _follow_network(delta: float) -> void:
 	var on_floor: bool = _motion.net_flags & FLAG_ON_FLOOR
 	var in_combat: bool = _motion.net_flags & FLAG_COMBAT
 	_animation.update(local_velocity, on_floor, in_combat, _motion.net_pitch, delta)
+	_sounds.update(velocity, on_floor)
 
 
 ## Рассказывает остальным, где наш герой и что он делает.
@@ -274,10 +276,11 @@ func _update_weapon(delta: float) -> void:
 		_blaster.shoot(_find_aim_point(), body_point, _animation.get_barrel_tip(), _get_team())
 
 
-## Рассказывает анимациям, что сейчас делает герой.
+## Рассказывает анимациям и звукам, что сейчас делает герой.
 func _update_animation(delta: float) -> void:
 	var local_velocity: Vector3 = _visual.global_basis.inverse() * velocity
 	_animation.update(local_velocity, is_on_floor(), _is_in_combat_stance(), _spring_arm.rotation.x, delta)
+	_sounds.update(velocity, is_on_floor())
 
 
 ## Все герои: выстрелы проходят сквозь своих и не ранят их.
