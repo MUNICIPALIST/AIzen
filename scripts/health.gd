@@ -2,19 +2,38 @@ class_name Health
 extends Node
 ## Запас здоровья. Подходит любому: и герою, и врагу.
 ## Сам ничего не рисует, а сообщает о событиях сигналами.
+## В сетевой игре здоровье меняет только сервер, а число current
+## само приходит к игрокам и вызывает те же сигналы.
 
 ## Здоровье изменилось (урон или лечение).
 signal changed(current: int, maximum: int)
 ## Здоровье кончилось. Приходит один раз.
 signal died
+## Погибший снова жив.
+signal revived
 
 @export var maximum: int = 10
 
-var current: int
+## Минус один — ещё не задано.
+var current: int = -1:
+	set(value):
+		if value == current:
+			return
+		var was_alive: bool = current > 0
+		current = value
+		if not is_node_ready():
+			return
+		changed.emit(current, maximum)
+		if was_alive and current == 0:
+			died.emit()
+		elif not was_alive and current > 0:
+			revived.emit()
 
 
 func _ready() -> void:
-	current = maximum
+	# Если игрок подключился посреди боя, здоровье уже пришло с сервера.
+	if current < 0:
+		current = maximum
 
 
 func is_alive() -> bool:
@@ -22,16 +41,10 @@ func is_alive() -> bool:
 
 
 func take_damage(amount: int) -> void:
-	if not is_alive():
-		return
-	current = maxi(current - amount, 0)
-	changed.emit(current, maximum)
-	if current == 0:
-		died.emit()
+	if is_alive():
+		current = maxi(current - amount, 0)
 
 
-func heal_fully() -> void:
-	if not is_alive() or current == maximum:
-		return
+## Лечит полностью. Погибшего возвращает в бой.
+func restore() -> void:
 	current = maximum
-	changed.emit(current, maximum)

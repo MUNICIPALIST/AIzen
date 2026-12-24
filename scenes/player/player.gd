@@ -1,6 +1,8 @@
 class_name Player
 extends CharacterBody3D
 ## Герой от третьего лица: ходьба, бег, прыжок, камера за спиной и стрельба.
+## В сетевой игре так выглядят все герои. Своим управляем с клавиатуры,
+## а чужие (is_local = false) повторяют то, что пришло по сети.
 ##
 ## Переменные с @export видны в редакторе: выбери узел Player и меняй их
 ## в панели «Инспектор» справа, код трогать не нужно.
@@ -54,6 +56,19 @@ const COMBAT_STANCE_TIME: float = 0.6
 const AIM_RANGE: float = 100.0
 ## Слой физики «мир»: стены и блоки. Роботы на другом слое.
 const WORLD_LAYER: int = 1
+## Цвет брони у каждого из четырёх игроков.
+const SLOT_COLORS: Array[Color] = [Color.WHITE, Color(1.0, 0.62, 0.3), Color(0.5, 1.0, 0.5), Color(0.8, 0.55, 1.0)]
+const ARMOR: StandardMaterial3D = preload("res://assets/models/hero/hero_material.tres")
+## Признаки, которые передаём по сети одним числом.
+const FLAG_ON_FLOOR: int = 1
+const FLAG_COMBAT: int = 2
+
+## Номер игрока в сети. В одиночной игре всегда 1.
+var peer_id: int = 1
+## Место в команде, от 0 до 3: цвет и точка появления.
+var slot: int = 0
+## Этим героем управляют на этом компьютере.
+var is_local: bool = true
 
 var _spawn_transform: Transform3D
 ## Курсор захвачен игрой, значит, игрок управляет героем.
@@ -64,6 +79,7 @@ var _stance_time_left: float = 0.0
 var _wait_for_trigger_release: bool = false
 ## Насколько камеру можно сдвинуть вбок, не задев стену.
 var _free_shoulder_offset: float = 0.0
+var _fall_tween: Tween
 
 @onready var health: Health = $Health
 @onready var _visual: Node3D = $Visual
@@ -72,16 +88,42 @@ var _free_shoulder_offset: float = 0.0
 @onready var _camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
 @onready var _blaster: Blaster = $Visual/Blaster
 @onready var _animation: HeroAnimation = $AnimationTree
+@onready var _motion: NetMotion = $Motion
+@onready var _name_label: Label3D = $NameLabel
 
 
 ## Вызывается один раз, когда герой появился в игре.
 func _ready() -> void:
+	is_local = not Network.is_online() or peer_id == multiplayer.get_unique_id()
 	_spawn_transform = global_transform
 	# Камера не должна упираться в самого героя.
 	_spring_arm.add_excluded_object(get_rid())
 	_free_shoulder_offset = shoulder_offset
-	set_controlled(true)
 	health.died.connect(_die)
+	health.revived.connect(_stand_up)
+	_blaster.fired.connect(_on_fired)
+	# Пока по сети ничего не пришло, герой стоит там, где появился.
+	_motion.net_position = global_position
+	_apply_slot_look()
+	_camera.current = is_local
+	if is_local:
+		set_controlled(true)
+		if Network.is_online():
+			# Здоровье и меню уже ждут своего героя.
+			get_tree().call_group("player_ui", "watch", self)
+	else:
+		set_process(false)
+		set_process_unhandled_input(false)
+	if not health.is_alive():
+		_die()
+
+
+## Находит героя, которым управляют на этом компьютере.
+static func find_local(tree: SceneTree) -> Player:
+	for hero: Player in tree.get_nodes_in_group("player"):
+		if hero.is_local:
+			return hero
+	return null
 
 
 ## Вызывается на каждое событие ввода: движение мыши, клик, клавиша.
@@ -101,7 +143,12 @@ func _process(delta: float) -> void:
 
 ## Вызывается ровно 60 раз в секунду. Всё движение считаем здесь.
 func _physics_process(delta: float) -> void:
+	if not is_local:
+		_follow_network(delta)
+		return
 	if not health.is_alive():
+		velocity = Vector3.ZERO
+		_publish()
 		return
 
 	_is_aiming = _is_controlled and Input.is_action_pressed("aim")
@@ -116,12 +163,44 @@ func _physics_process(delta: float) -> void:
 	_update_animation(delta)
 
 	if global_position.y < FALL_LIMIT:
-		_respawn()
+		respawn()
+	_publish()
+
+
+## Чужой герой: двигается и анимируется по данным из сети.
+func _follow_network(delta: float) -> void:
+	_motion.follow(self, _visual, delta)
+	if not health.is_alive():
+		return
+	var local_velocity: Vector3 = _visual.global_basis.inverse() * velocity
+	var on_floor: bool = _motion.net_flags & FLAG_ON_FLOOR
+	var in_combat: bool = _motion.net_flags & FLAG_COMBAT
+	_animation.update(local_velocity, on_floor, in_combat, _motion.net_pitch, delta)
+
+
+## Рассказывает остальным, где наш герой и что он делает.
+func _publish() -> void:
+	if not Network.is_online():
+		return
+	var flags: int = FLAG_ON_FLOOR if is_on_floor() else 0
+	if _is_in_combat_stance():
+		flags |= FLAG_COMBAT
+	_motion.publish(self, _visual.rotation.y, _spring_arm.rotation.x, flags)
 
 
 ## Этот метод вызывает заряд робота.
 func take_damage(amount: int) -> void:
-	health.take_damage(amount)
+	if Network.is_host():
+		health.take_damage(amount)
+	else:
+		_request_damage.rpc_id(1, amount)
+
+
+## Игрок сообщает серверу, что в его героя попали.
+@rpc("any_peer", "call_remote", "reliable")
+func _request_damage(amount: int) -> void:
+	if Network.is_host() and multiplayer.get_remote_sender_id() == peer_id:
+		health.take_damage(clampi(amount, 0, health.maximum))
 
 
 ## Точка, в которую целятся враги: грудь героя.
@@ -133,14 +212,16 @@ func _apply_gravity_and_jump(delta: float) -> void:
 	var gravity: Vector3 = get_gravity() * gravity_scale
 	if not is_on_floor():
 		velocity += gravity * delta
-	elif Input.is_action_just_pressed("jump"):
+	elif _is_controlled and Input.is_action_just_pressed("jump"):
 		# Формула из школьной физики: какая скорость нужна для такой высоты.
 		velocity.y = sqrt(2.0 * gravity.length() * jump_height)
 
 
 func _apply_movement(delta: float) -> void:
 	# x: влево/вправо, y: вперёд/назад. По диагонали не быстрее, чем прямо.
-	var input: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input := Vector2.ZERO
+	if _is_controlled:
+		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	# Поворачиваем направление вслед за камерой: W всегда «от камеры».
 	var direction: Vector3 = Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, _camera_pivot.rotation.y)
 
@@ -188,7 +269,7 @@ func _update_weapon(delta: float) -> void:
 		_blaster.rotation.x = _spring_arm.rotation.x
 		var body_point: Vector3 = global_position + Vector3.UP * _blaster.position.y
 		_animation.raise_gun(_spring_arm.rotation.x)
-		_blaster.shoot(_find_aim_point(), body_point, _animation.get_barrel_tip(), [get_rid()])
+		_blaster.shoot(_find_aim_point(), body_point, _animation.get_barrel_tip(), _get_team())
 
 
 ## Рассказывает анимациям, что сейчас делает герой.
@@ -197,13 +278,36 @@ func _update_animation(delta: float) -> void:
 	_animation.update(local_velocity, is_on_floor(), _is_in_combat_stance(), _spring_arm.rotation.x, delta)
 
 
+## Все герои: выстрелы проходят сквозь своих и не ранят их.
+func _get_team() -> Array[RID]:
+	var team: Array[RID] = []
+	for hero: Player in get_tree().get_nodes_in_group("player"):
+		team.append(hero.get_rid())
+	return team
+
+
+## Наш бластер выстрелил: пусть лазер увидят и остальные.
+func _on_fired(to: Vector3, has_hit: bool, normal: Vector3) -> void:
+	if Network.is_online():
+		_show_shot.rpc(to, has_hit, normal)
+
+
+## Выстрел чужого героя. Только картинка, урон считает сам стрелявший.
+@rpc("any_peer", "call_remote", "unreliable")
+func _show_shot(to: Vector3, has_hit: bool, normal: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() != peer_id or not health.is_alive():
+		return
+	_animation.raise_gun(_motion.net_pitch)
+	_blaster.show_shot(_animation.get_barrel_tip(), to, has_hit, normal)
+
+
 ## Находит точку в мире, на которую указывает прицел.
 func _find_aim_point() -> Vector3:
 	# Луч начинаем рядом с героем, а не от камеры: иначе можно «попасть»
 	# в предмет, который стоит между камерой и героем.
 	var from: Vector3 = _spring_arm.global_position
 	var to: Vector3 = from - _camera.global_basis.z * AIM_RANGE
-	var query := PhysicsRayQueryParameters3D.create(from, to, Blaster.HIT_LAYERS, [get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(from, to, Blaster.HIT_LAYERS, _get_team())
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.position if hit else to
 
@@ -247,7 +351,11 @@ func _rotate_camera(mouse_delta: Vector2) -> void:
 	_spring_arm.rotation.x = clampf(pitch, deg_to_rad(min_pitch), deg_to_rad(max_pitch))
 
 
-func _respawn() -> void:
+## Возвращает героя на место появления. На новый бой всех зовёт сервер.
+@rpc("authority", "call_remote", "reliable")
+func respawn() -> void:
+	if not is_local:
+		return
 	global_transform = _spawn_transform
 	velocity = Vector3.ZERO
 	# Это мгновенный перенос, сглаживать его не нужно.
@@ -259,5 +367,28 @@ func _die() -> void:
 	_is_aiming = false
 	# Замирает в последней позе и падает.
 	_animation.active = false
-	var tween: Tween = create_tween()
-	tween.tween_property(_visual, "rotation:x", PI / 2.0, 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_fall_tween = create_tween()
+	_fall_tween.tween_property(_visual, "rotation:x", PI / 2.0, 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
+
+## Герой вернулся в бой: в сетевой игре это бывает с новой волной.
+func _stand_up() -> void:
+	if _fall_tween:
+		_fall_tween.kill()
+	_visual.rotation.x = 0.0
+	_animation.active = true
+
+
+## Красит броню в цвет игрока и подписывает товарищей.
+func _apply_slot_look() -> void:
+	_name_label.visible = not is_local
+	_name_label.text = "Игрок %d" % (slot + 1)
+	_name_label.modulate = SLOT_COLORS[slot]
+	if slot == 0:
+		return
+	var armor: StandardMaterial3D = ARMOR.duplicate()
+	armor.albedo_color = SLOT_COLORS[slot]
+	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D"):
+		for i in mesh.mesh.get_surface_count():
+			if mesh.mesh.surface_get_material(i) == ARMOR:
+				mesh.set_surface_override_material(i, armor)

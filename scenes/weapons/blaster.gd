@@ -3,6 +3,9 @@ extends Node3D
 ## Бластер: выпускает мгновенный луч и показывает лазер, вспышку и искры.
 ## Куда стрелять, решает тот, кто держит оружие.
 
+## Выстрел сделан: куда попал луч. Нужно, чтобы показать его другим игрокам.
+signal fired(to: Vector3, has_hit: bool, normal: Vector3)
+
 ## Урон одного выстрела.
 @export var damage: int = 1
 ## Пауза между выстрелами в секундах.
@@ -43,27 +46,38 @@ func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude
 	_cooldown = fire_interval
 	var from: Vector3 = _muzzle.global_position
 
+	var end: Vector3
 	# Если дуло просунулось сквозь стену, выстрел должен попасть в эту стену.
 	var hit: Dictionary = _cast_ray(body_point, from, exclude)
 	if hit:
-		from = hit.position
+		barrel_tip = hit.position
+		end = hit.position
 	else:
 		var forward: Vector3 = -_muzzle.global_basis.z
 		var direction: Vector3 = from.direction_to(aim_point)
 		# Цель вплотную или за дулом: стреляем просто вперёд, а не назад.
 		if direction.dot(forward) < 0.2:
 			direction = forward
-		var end: Vector3 = from + direction * max_range
+		end = from + direction * max_range
 		hit = _cast_ray(from, end, exclude)
-		_spawn_beam(barrel_tip, hit.position if hit else end)
+		if hit:
+			end = hit.position
 
-	_flash.global_position = barrel_tip
+	var normal: Vector3 = hit.normal if hit else Vector3.UP
+	show_shot(barrel_tip, end, not hit.is_empty(), normal)
+	fired.emit(end, not hit.is_empty(), normal)
+	# Урон получает любой объект, у которого есть такой метод.
+	if hit and hit.collider.has_method("take_damage"):
+		hit.collider.take_damage(damage)
+
+
+## Рисует выстрел: луч, вспышку у ствола и искры. Урона не наносит.
+func show_shot(from: Vector3, to: Vector3, has_hit: bool, normal: Vector3) -> void:
+	_spawn_beam(from, to)
+	_flash.global_position = from
 	_show_flash()
-	if hit:
-		_spawn_impact(hit.position, hit.normal)
-		# Урон получает любой объект, у которого есть такой метод.
-		if hit.collider.has_method("take_damage"):
-			hit.collider.take_damage(damage)
+	if has_hit:
+		_spawn_impact(to, normal)
 
 
 ## Невидимый луч: что первым встретится на пути? Пустой словарь — ничего.

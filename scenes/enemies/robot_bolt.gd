@@ -9,9 +9,9 @@ extends Node3D
 
 const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
 
-## Стены и герой (слой 1) и корпуса роботов (слой 2). Точный хитбокс роботов
+## Стены (слой 1), корпуса роботов (слой 2) и герои (слой 4). Точный хитбокс роботов
 ## на слое 3 заряд не замечает, иначе застревал бы в щитах своего же робота.
-const HIT_LAYERS: int = 1 | 2
+const HIT_LAYERS: int = 1 | 2 | 8
 
 var _direction: Vector3
 var _damage: int
@@ -49,8 +49,9 @@ func _check_path(from: Vector3, to: Vector3) -> bool:
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return false
-	# Ранит только героя: роботы друг другу не вредят.
-	if hit.collider is Player:
+	# Ранит только героя: роботы друг другу не вредят. В сетевой игре попадание
+	# засчитывает сам игрок: увернулся на своём экране — значит, увернулся.
+	if hit.collider is Player and hit.collider.is_local:
 		hit.collider.take_damage(_damage)
 	var impact: Impact = IMPACT.instantiate()
 	get_parent().add_child(impact)

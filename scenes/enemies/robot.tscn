@@ -5,6 +5,9 @@
 [ext_resource type="PackedScene" path="res://assets/models/robot/robot.glb" id="3_model"]
 [ext_resource type="AnimationNodeBlendTree" path="res://scenes/enemies/robot_animation_tree.tres" id="4_tree"]
 [ext_resource type="Script" path="res://scenes/enemies/robot_hitbox.gd" id="5_hitbox"]
+[ext_resource type="Script" path="res://scripts/net_motion.gd" id="6_motion"]
+[ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_motion.tres" id="7_motion"]
+[ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_health.tres" id="8_health"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_robot"]
 radius = 0.7
@@ -32,7 +35,7 @@ height = 0.4
 
 [node name="Robot" type="CharacterBody3D" groups=["enemies"]]
 collision_layer = 2
-collision_mask = 3
+collision_mask = 11
 script = ExtResource("1_robot")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
@@ -88,3 +91,11 @@ root_node = NodePath("../Visual/Model")
 tree_root = ExtResource("4_tree")
 anim_player = NodePath("../Visual/Model/AnimationPlayer")
 root_motion_track = NodePath("Armature/Skeleton3D:MASTER")
+
+[node name="Motion" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.033
+replication_config = ExtResource("7_motion")
+script = ExtResource("6_motion")
+
+[node name="HealthSync" type="MultiplayerSynchronizer" parent="."]
+replication_config = ExtResource("8_health")

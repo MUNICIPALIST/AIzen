@@ -8,6 +8,9 @@
 [ext_resource type="Script" path="res://scenes/player/hero_animation.gd" id="6_animation"]
 [ext_resource type="Script" path="res://scenes/player/hero_aim.gd" id="7_aim"]
 [ext_resource type="Script" path="res://scenes/player/hero_stride.gd" id="8_stride"]
+[ext_resource type="Script" path="res://scripts/net_motion.gd" id="9_motion"]
+[ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_motion.tres" id="10_motion"]
+[ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_health.tres" id="11_health"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -17,6 +20,7 @@ height = 1.8
 radius = 0.1
 
 [node name="Player" type="CharacterBody3D" groups=["player"]]
+collision_layer = 8
 collision_mask = 3
 script = ExtResource("1_player")
 
@@ -65,5 +69,23 @@ root_motion_track = NodePath("Robot_Skeleton/Skeleton3D:root")
 script = ExtResource("6_animation")
 hero_aim = NodePath("../Visual/Model/Robot_Skeleton/Skeleton3D/Aim")
 hero_stride = NodePath("../Visual/Model/Robot_Skeleton/Skeleton3D/Stride")
+
+[node name="Motion" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.033
+replication_config = ExtResource("10_motion")
+script = ExtResource("9_motion")
+
+[node name="HealthSync" type="MultiplayerSynchronizer" parent="."]
+replication_config = ExtResource("11_health")
+
+[node name="NameLabel" type="Label3D" parent="."]
+position = Vector3(0, 2.15, 0)
+visible = false
+pixel_size = 0.004
+billboard = 1
+no_depth_test = true
+text = "Игрок"
+font_size = 48
+outline_size = 14
 
 [editable path="Visual/Model"]

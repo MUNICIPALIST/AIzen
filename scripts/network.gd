@@ -1,0 +1,69 @@
+class_name Network
+extends RefCounted
+## Общие сведения о сетевой игре: какой сейчас режим и куда подключаемся.
+## Узла в сцене не нужно, обращайся прямо так: Network.is_host().
+
+enum Mode {
+	SOLO, ## Один игрок, без сети.
+	CLIENT, ## Игрок, подключённый к серверу.
+	SERVER, ## Сервер без картинки. Сам не играет.
+}
+
+const MAX_PLAYERS: int = 4
+const DEFAULT_PORT: int = 7777
+const LEVEL: String = "res://scenes/levels/test_level.tscn"
+const MENU: String = "res://scenes/ui/main_menu.tscn"
+
+static var mode: Mode = Mode.SOLO
+static var address: String = "127.0.0.1"
+static var port: int = DEFAULT_PORT
+## С какого адреса сервер принимает игроков. Звёздочка — с любого.
+static var bind_address: String = "*"
+## Что показать в главном меню, например почему оборвалась игра.
+static var message: String = ""
+
+
+static func is_online() -> bool:
+	return mode != Mode.SOLO
+
+
+## Здесь ли решается, что происходит с роботами и здоровьем.
+## Верно для сервера и для одиночной игры.
+static func is_host() -> bool:
+	return mode != Mode.CLIENT
+
+
+## У сервера и игроков должна быть одна и та же версия игры.
+static func get_version() -> String:
+	return ProjectSettings.get_setting("application/config/version", "")
+
+
+static func open_level(tree: SceneTree) -> void:
+	var level: Node = (load(LEVEL) as PackedScene).instantiate()
+	if is_online():
+		# В сетевой игре героев создаёт сервер, готовый нам не нужен.
+		level.get_node("Player").free()
+	if mode == Mode.SERVER:
+		for ui: String in ["HUD", "GameMenu"]:
+			level.get_node(ui).free()
+	_replace_scene(tree, level)
+
+
+static func open_menu(tree: SceneTree, reason: String = "") -> void:
+	message = reason
+	if is_online():
+		tree.root.multiplayer.multiplayer_peer.close()
+		tree.root.multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	mode = Mode.SOLO
+	tree.paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_replace_scene(tree, (load(MENU) as PackedScene).instantiate())
+
+
+static func _replace_scene(tree: SceneTree, scene: Node) -> void:
+	# Старую сцену убираем сразу: у всех игроков узлы должны лежать
+	# по одинаковым путям, а две сцены с одним именем это сломают.
+	if tree.current_scene:
+		tree.current_scene.free()
+	tree.root.add_child(scene)
+	tree.current_scene = scene

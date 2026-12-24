@@ -17,7 +17,7 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[node name="HUD" type="CanvasLayer"]
+[node name="HUD" type="CanvasLayer" groups=["player_ui"]]
 script = ExtResource("2_hud")
 
 [node name="DamageFlash" type="ColorRect" parent="."]

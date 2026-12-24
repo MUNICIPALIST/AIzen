@@ -9,25 +9,45 @@ extends CanvasLayer
 
 var _last_health: int
 var _flash_tween: Tween
+var _announce_tween: Tween
 
 
 func _ready() -> void:
-	var player: Player = get_tree().get_first_node_in_group("player")
-	if player == null:
-		return
-	_last_health = player.health.current
-	_health_bar.max_value = player.health.maximum
-	_health_bar.value = _last_health
-	# Подписываемся на сигнал: герой ничего не знает об экране,
-	# он просто сообщает, что здоровье изменилось.
-	player.health.changed.connect(_on_health_changed)
+	var player: Player = Player.find_local(get_tree())
+	if player:
+		watch(player)
 
 	var waves: WaveManager = get_tree().get_first_node_in_group("wave_manager")
 	if waves == null:
 		return
 	waves.wave_started.connect(_on_wave_started)
 	waves.score_changed.connect(_on_score_changed)
-	_announce("Приготовься!")
+	waves.match_restarted.connect(_on_match_restarted)
+	if player:
+		_announce("Приготовься!")
+
+
+## Начинает показывать здоровье этого героя. В сетевой игре он появляется
+## не сразу и сам зовёт этот метод.
+func watch(player: Player) -> void:
+	_last_health = player.health.current
+	_health_bar.max_value = player.health.maximum
+	_health_bar.value = _last_health
+	# Подписываемся на сигналы: герой ничего не знает об экране,
+	# он просто сообщает, что здоровье изменилось.
+	player.health.changed.connect(_on_health_changed)
+	if Network.is_online():
+		player.health.died.connect(show_status.bind("Тебя сбили! Вернёшься с новой волной"))
+		player.health.revived.connect(_announce.bind("Снова в бою!"))
+		_announce("Приготовься!")
+
+
+## Надпись, которая остаётся на экране, пока её не сменит другая.
+func show_status(text: String) -> void:
+	if _announce_tween:
+		_announce_tween.kill()
+	_announcement.text = text
+	_announcement.modulate.a = 1.0
 
 
 func _on_health_changed(current: int, maximum: int) -> void:
@@ -51,14 +71,18 @@ func _on_wave_started(number: int, total: int) -> void:
 	_announce("Волна %d" % number)
 
 
+func _on_match_restarted() -> void:
+	_wave_label.text = ""
+	_announce("Новый бой!")
+
+
 func _on_score_changed(score: int) -> void:
 	_score_label.text = "Очки: %d" % score
 
 
 ## Крупная надпись, которая сама плавно исчезает.
 func _announce(text: String) -> void:
-	_announcement.text = text
-	_announcement.modulate.a = 1.0
-	var tween: Tween = create_tween()
-	tween.tween_interval(1.2)
-	tween.tween_property(_announcement, "modulate:a", 0.0, 0.6)
+	show_status(text)
+	_announce_tween = create_tween()
+	_announce_tween.tween_interval(1.2)
+	_announce_tween.tween_property(_announcement, "modulate:a", 0.0, 0.6)

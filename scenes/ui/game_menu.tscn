@@ -13,7 +13,7 @@ corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
-[node name="GameMenu" type="CanvasLayer"]
+[node name="GameMenu" type="CanvasLayer" groups=["player_ui"]]
 process_mode = 3
 layer = 10
 visible = false
@@ -71,6 +71,13 @@ custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 0
 text = "Начать заново"
+
+[node name="MainMenuButton" type="Button" parent="Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+focus_mode = 0
+text = "В главное меню"
 
 [node name="QuitButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true

@@ -1,6 +1,7 @@
 class_name GameMenu
 extends CanvasLayer
 ## Меню паузы, победы и поражения.
+## В сетевой игре бой на паузу не ставится: остальные продолжают играть.
 ## У узла Process Mode = Always, поэтому он работает и во время паузы.
 
 ## Пауза между концом боя и появлением меню.
@@ -8,6 +9,7 @@ extends CanvasLayer
 
 ## Бой закончен: вернуться в него уже нельзя.
 var _is_finished: bool = false
+var _finish_tween: Tween
 
 var _player: Player
 var _waves: WaveManager
@@ -16,43 +18,61 @@ var _waves: WaveManager
 @onready var _info: Label = %Info
 @onready var _resume_button: Button = %ResumeButton
 @onready var _restart_button: Button = %RestartButton
+@onready var _main_menu_button: Button = %MainMenuButton
 @onready var _quit_button: Button = %QuitButton
 
 
 func _ready() -> void:
 	hide()
-	_player = get_tree().get_first_node_in_group("player")
+	_player = Player.find_local(get_tree())
 	_waves = get_tree().get_first_node_in_group("wave_manager")
-	_player.health.died.connect(_finish.bind("Поражение"))
+	_waves.team_defeated.connect(_finish.bind("Поражение"))
 	_waves.all_waves_cleared.connect(_finish.bind("Победа!"))
 	_resume_button.pressed.connect(_resume)
 	_restart_button.pressed.connect(_restart)
+	_waves.match_restarted.connect(_on_match_restarted)
+	_main_menu_button.pressed.connect(_go_to_main_menu)
 	_quit_button.pressed.connect(get_tree().quit)
+
+
+## Наш герой вошёл в сетевую игру.
+func watch(player: Player) -> void:
+	_player = player
+	if visible:
+		_player.set_controlled(false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel") or _is_finished:
 		return
+	# Герой погиб, сейчас появятся итоги боя: пауза помешает.
+	if not Network.is_online() and not _player.health.is_alive():
+		return
 	if visible:
 		_resume()
 	else:
-		_open("Пауза", true)
+		_open("Меню" if Network.is_online() else "Пауза", true)
 
 
 func _open(title: String, can_resume: bool) -> void:
 	_title.text = title
 	_info.text = "Волна %d из %d\nОчки: %d" % [_waves.wave, _waves.robots_per_wave.size(), _waves.score]
+	if Network.is_online() and not can_resume:
+		_info.text += "\nНовый бой начнётся сам"
 	_resume_button.visible = can_resume
+	_restart_button.visible = not Network.is_online()
 	show()
-	_player.set_controlled(false)
+	if _player:
+		_player.set_controlled(false)
 	# Останавливает всё, кроме узлов с Process Mode = Always.
-	get_tree().paused = true
+	get_tree().paused = not Network.is_online()
 
 
 func _resume() -> void:
 	hide()
 	get_tree().paused = false
-	_player.set_controlled(true)
+	if _player:
+		_player.set_controlled(true)
 
 
 func _finish(title: String) -> void:
@@ -60,9 +80,23 @@ func _finish(title: String) -> void:
 	if _is_finished:
 		return
 	_is_finished = true
-	var tween: Tween = create_tween()
-	tween.tween_interval(result_delay)
-	tween.tween_callback(_open.bind(title, false))
+	_finish_tween = create_tween()
+	_finish_tween.tween_interval(result_delay)
+	_finish_tween.tween_callback(_open.bind(title, false))
+
+
+## Сервер начал новый бой: убираем итоги и возвращаем управление.
+func _on_match_restarted() -> void:
+	if not _is_finished:
+		return
+	_is_finished = false
+	_finish_tween.kill()
+	_resume()
+
+
+func _go_to_main_menu() -> void:
+	# Откладываем: нельзя убрать уровень, пока выполняется его же код.
+	Network.open_menu.call_deferred(get_tree())
 
 
 func _restart() -> void:

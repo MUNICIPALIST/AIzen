@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scenes/levels/wave_manager.gd" id="7_waves"]
 [ext_resource type="Script" path="res://scenes/levels/navigation_area.gd" id="6_navigation"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_menu.tscn" id="8_menu"]
+[ext_resource type="Script" path="res://scenes/levels/session.gd" id="9_session"]
+[ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_waves.tres" id="10_waves"]
 
 [sub_resource type="NavigationMesh" id="NavigationMesh_level"]
 geometry_parsed_geometry_type = 1
@@ -188,3 +190,33 @@ position = Vector3(-17, 0, 17)
 position = Vector3(17, 0, 17)
 
 [node name="GameMenu" parent="." instance=ExtResource("8_menu")]
+
+[node name="WaveSync" type="MultiplayerSynchronizer" parent="WaveManager"]
+replication_interval = 0.1
+replication_config = ExtResource("10_waves")
+
+[node name="Heroes" type="Node3D" parent="."]
+
+[node name="HeroSpawner" type="MultiplayerSpawner" parent="."]
+spawn_path = NodePath("../Heroes")
+
+[node name="RobotSpawner" type="MultiplayerSpawner" parent="."]
+_spawnable_scenes = PackedStringArray("res://scenes/enemies/robot.tscn")
+spawn_path = NodePath("../Enemies")
+
+[node name="Session" type="Node" parent="." node_paths=PackedStringArray("waves", "spawner")]
+script = ExtResource("9_session")
+waves = NodePath("../WaveManager")
+spawner = NodePath("../HeroSpawner")
+
+[node name="HeroSpawn1" type="Marker3D" parent="Session"]
+position = Vector3(-3, 0, 10)
+
+[node name="HeroSpawn2" type="Marker3D" parent="Session"]
+position = Vector3(-1, 0, 10)
+
+[node name="HeroSpawn3" type="Marker3D" parent="Session"]
+position = Vector3(1, 0, 10)
+
+[node name="HeroSpawn4" type="Marker3D" parent="Session"]
+position = Vector3(3, 0, 10)

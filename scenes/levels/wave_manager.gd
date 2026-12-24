@@ -1,17 +1,33 @@
 class_name WaveManager
 extends Node3D
-## Выпускает роботов волнами и считает очки.
+## Выпускает роботов волнами, считает очки и решает, чем кончился бой.
 ## Точки появления — дочерние узлы Marker3D, их можно двигать в редакторе.
+## В сетевой игре всё это делает сервер, а игрокам приходят готовые
+## wave, score и outcome. Они вызывают те же сигналы.
 
 signal wave_started(number: int, total: int)
 signal score_changed(score: int)
 ## Уничтожен последний робот последней волны.
 signal all_waves_cleared
+## Живых героев не осталось.
+signal team_defeated
+## В сетевой игре начался новый бой.
+signal match_restarted
+
+enum Outcome {
+	NONE, ## Бой ещё идёт.
+	VICTORY,
+	DEFEAT,
+}
 
 ## Сколько роботов в каждой волне. Добавь число — появится ещё одна волна.
 @export var robots_per_wave: Array[int] = [2, 3, 4, 5]
+## Сколько роботов добавить в каждую волну за каждого товарища.
+@export var extra_robots_per_teammate: int = 1
 ## Пауза перед каждой волной в секундах.
 @export var wave_delay: float = 3.0
+## Через сколько секунд после конца сетевого боя начать новый.
+@export var restart_delay: float = 8.0
 ## Очки за одного робота.
 @export var points_per_robot: int = 100
 ## Узел, в который складываем роботов.
@@ -19,55 +35,128 @@ signal all_waves_cleared
 
 const ROBOT: PackedScene = preload("res://scenes/enemies/robot.tscn")
 
-var score: int = 0
+var score: int = 0:
+	set(value):
+		if value != score:
+			score = value
+			score_changed.emit(score)
 ## Номер текущей волны, 0 — бой ещё не начался.
-var wave: int = 0
+var wave: int = 0:
+	set(value):
+		if value != wave:
+			wave = value
+			if wave > 0:
+				wave_started.emit(wave, robots_per_wave.size())
+var outcome: Outcome = Outcome.NONE:
+	set(value):
+		if value == outcome:
+			return
+		outcome = value
+		match outcome:
+			Outcome.NONE:
+				match_restarted.emit()
+			Outcome.VICTORY:
+				all_waves_cleared.emit()
+			Outcome.DEFEAT:
+				team_defeated.emit()
 
 var _robots_left: int = 0
-var _player: Player
+var _robots_spawned: int = 0
+var _is_running: bool = false
+var _timer: Tween
 
 
 func _ready() -> void:
-	_player = get_tree().get_first_node_in_group("player")
+	# На сервере бой начнётся, когда войдёт первый игрок.
+	if not Network.is_online():
+		_is_running = true
+		_schedule_next_wave()
+
+
+func _physics_process(_delta: float) -> void:
+	if not _is_running or outcome != Outcome.NONE:
+		return
+	var heroes: Array[Node] = get_tree().get_nodes_in_group("player")
+	if heroes.any(func(hero: Player) -> bool: return hero.health.is_alive()):
+		return
+	_finish(Outcome.DEFEAT)
+
+
+## Начинает бой с первой волны. Вызывается только на сервере.
+func restart_match() -> void:
+	stop_match()
+	_is_running = true
+	for hero: Player in get_tree().get_nodes_in_group("player"):
+		hero.health.restore()
+		# Место своего героя знает только сам игрок, поэтому просим его.
+		if hero.peer_id in multiplayer.get_peers():
+			hero.respawn.rpc_id(hero.peer_id)
 	_schedule_next_wave()
+
+
+## Убирает роботов и обнуляет счёт. Сервер ждёт игроков.
+func stop_match() -> void:
+	_is_running = false
+	if _timer:
+		_timer.kill()
+	for node: Node in enemies.get_children():
+		node.queue_free()
+	_robots_left = 0
+	wave = 0
+	score = 0
+	outcome = Outcome.NONE
+
+
+func _finish(result: Outcome) -> void:
+	if _timer:
+		_timer.kill()
+	outcome = result
+	if Network.is_online():
+		_timer = create_tween()
+		_timer.tween_interval(restart_delay)
+		_timer.tween_callback(restart_match)
 
 
 func _schedule_next_wave() -> void:
 	# Tween привязан к этому узлу: он встаёт на паузу вместе с игрой.
-	var tween: Tween = create_tween()
-	tween.tween_interval(wave_delay)
-	tween.tween_callback(_start_next_wave)
+	_timer = create_tween()
+	_timer.tween_interval(wave_delay)
+	_timer.tween_callback(_start_next_wave)
 
 
 func _start_next_wave() -> void:
-	if not _player.health.is_alive():
+	if outcome != Outcome.NONE:
 		return
-	_player.health.heal_fully()
-	_robots_left = robots_per_wave[wave]
-	wave += 1
+	# Лечит всех и возвращает в бой погибших товарищей.
+	var heroes: Array[Node] = get_tree().get_nodes_in_group("player")
+	for hero: Player in heroes:
+		hero.health.restore()
+	_robots_left = robots_per_wave[wave] + extra_robots_per_teammate * maxi(heroes.size() - 1, 0)
 	for point: Vector3 in _pick_spawn_points(_robots_left):
 		_spawn_robot(point)
-	wave_started.emit(wave, robots_per_wave.size())
+	wave += 1
 
 
 func _spawn_robot(point: Vector3) -> void:
 	var robot: Robot = ROBOT.instantiate()
+	# По имени игроки понимают, о каком роботе говорит сервер.
+	_robots_spawned += 1
+	robot.name = "Robot%d" % _robots_spawned
+	robot.position = enemies.to_local(point)
 	enemies.add_child(robot)
-	robot.global_position = point
 	robot.reset_physics_interpolation()
 	robot.state = Robot.State.CHASE
 	robot.health.died.connect(_on_robot_died)
 
 
-## Выбирает самые далёкие от героя точки, чтобы робот не возник за спиной.
+## Выбирает самые далёкие от героев точки, чтобы робот не возник за спиной.
 func _pick_spawn_points(count: int) -> Array[Vector3]:
 	var points: Array[Vector3] = []
 	for marker: Node in get_children():
 		if marker is Marker3D:
 			points.append(marker.global_position)
-	var center: Vector3 = _player.global_position
 	points.sort_custom(func(a: Vector3, b: Vector3) -> bool:
-		return a.distance_squared_to(center) > b.distance_squared_to(center))
+		return _distance_to_heroes(a) > _distance_to_heroes(b))
 
 	var result: Array[Vector3] = []
 	for i in count:
@@ -77,13 +166,22 @@ func _pick_spawn_points(count: int) -> Array[Vector3]:
 	return result
 
 
+## Расстояние до ближайшего героя.
+func _distance_to_heroes(point: Vector3) -> float:
+	var nearest: float = INF
+	for hero: Player in get_tree().get_nodes_in_group("player"):
+		nearest = minf(nearest, point.distance_to(hero.global_position))
+	return nearest
+
+
 func _on_robot_died() -> void:
+	if outcome != Outcome.NONE:
+		return
 	score += points_per_robot
-	score_changed.emit(score)
 	_robots_left -= 1
 	if _robots_left > 0:
 		return
 	if wave < robots_per_wave.size():
 		_schedule_next_wave()
 	else:
-		all_waves_cleared.emit()
+		_finish(Outcome.VICTORY)

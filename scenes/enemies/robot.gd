@@ -2,6 +2,7 @@ class_name Robot
 extends CharacterBody3D
 ## Робот-враг. Его «мозг» — машина состояний: в каждый момент он делает
 ## что-то одно, а правила в _think решают, когда переключиться.
+## В сетевой игре думает только сервер, у игроков робот повторяет его движения.
 
 enum State {
 	IDLE, ## Стоит и ждёт, пока не увидит героя.
@@ -37,8 +38,13 @@ const EYE_GLOW: float = 2.0
 const EYE_WARNING_GLOW: float = 24.0
 ## Во сколько раз ускорить анимацию ходьбы на полной скорости робота.
 const WALK_ANIMATION_SPEED: float = 3.5
-## Номер слоя физики «мир»: стены и герой, но не другие роботы.
-const WORLD_LAYER: int = 1
+## Что может заслонить героя: стены (слой 1). И сами герои (слой 4).
+const SIGHT_LAYERS: int = 1 | 8
+## Другой герой должен быть ближе хотя бы на столько метров,
+## чтобы робот переключился на него. Иначе он метался бы между двумя.
+const SWITCH_DISTANCE: float = 2.0
+## Признак для сети: робот вот-вот выстрелит.
+const FLAG_WARNING: int = 1
 
 var state: State = State.IDLE
 
@@ -46,6 +52,8 @@ var _player: Player
 var _attack_timer: float = 0.0
 var _repath_timer: float = 0.0
 var _flash_tween: Tween
+var _last_health: int
+var _charge_time: float = 0.0
 
 @onready var health: Health = $Health
 @onready var _agent: NavigationAgent3D = $NavigationAgent3D
@@ -54,6 +62,7 @@ var _flash_tween: Tween
 ## Шар энергии у дула: растёт перед самым выстрелом.
 @onready var _charge: MeshInstance3D = $Visual/Muzzle/Charge
 @onready var _animation: AnimationTree = $AnimationTree
+@onready var _motion: NetMotion = $Motion
 ## Своя копия материала: иначе глаза вспыхивали бы сразу у всех роботов.
 @onready var _material: StandardMaterial3D = MATERIAL.duplicate()
 ## Светлая плёнка поверх модели, видна только в момент попадания.
@@ -62,8 +71,18 @@ var _flash_tween: Tween
 
 func _ready() -> void:
 	_prepare_model()
-	_player = get_tree().get_first_node_in_group("player")
+	_last_health = health.current
+	health.changed.connect(_on_health_changed)
 	health.died.connect(_die)
+	if not health.is_alive():
+		# Подключились, когда этот робот уже взорвался.
+		state = State.DEAD
+		hide()
+		return
+	if not Network.is_host():
+		return
+	# Сразу сообщаем игрокам, где появился робот.
+	_motion.publish(self, 0.0, 0.0, 0)
 	# Стены уровня появляются в физике не сразу. Ждём несколько кадров,
 	# иначе робот в первое мгновение увидит героя сквозь них.
 	set_physics_process(false)
@@ -75,25 +94,62 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		return
+	if not Network.is_host():
+		_motion.follow(self, _visual, delta)
+		_animate(_motion.net_flags & FLAG_WARNING)
+		return
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 	_think(delta)
 	move_and_slide()
-	_animate()
+	var is_warning: bool = state == State.ATTACK and _attack_timer <= WARNING_TIME
+	_animate(is_warning)
+	if Network.is_online():
+		_motion.publish(self, _visual.rotation.y, 0.0, FLAG_WARNING if is_warning else 0)
 
 
 ## Этот метод вызывает бластер, как и у мишени.
 func take_damage(amount: int) -> void:
+	if not Network.is_host():
+		_request_damage.rpc_id(1, amount)
+		return
 	health.take_damage(amount)
-	_flash()
 	# Если в робота попали, он знает, что герой рядом.
 	if state == State.IDLE:
 		state = State.CHASE
 
 
+## Игрок сообщает серверу, что попал в робота.
+@rpc("any_peer", "call_remote", "reliable")
+func _request_damage(amount: int) -> void:
+	if Network.is_host():
+		take_damage(clampi(amount, 0, health.maximum))
+
+
+func _on_health_changed(current: int, _maximum: int) -> void:
+	if current < _last_health:
+		_flash()
+	_last_health = current
+
+
+## Выбирает ближайшего живого героя.
+func _choose_target() -> void:
+	var best: Player = _player if is_instance_valid(_player) and _player.health.is_alive() else null
+	var best_distance: float = INF
+	if best:
+		best_distance = global_position.distance_to(best.global_position) - SWITCH_DISTANCE
+	for hero: Player in get_tree().get_nodes_in_group("player"):
+		var distance: float = global_position.distance_to(hero.global_position)
+		if hero.health.is_alive() and distance < best_distance:
+			best = hero
+			best_distance = distance
+	_player = best
+
+
 ## Решает, что делать прямо сейчас.
 func _think(delta: float) -> void:
-	if _player == null or not _player.health.is_alive():
+	_choose_target()
+	if _player == null:
 		state = State.IDLE
 		_move(Vector3.ZERO, delta)
 		return
@@ -126,9 +182,9 @@ func _think(delta: float) -> void:
 ## Пускает невидимый луч от глаз к герою: не мешает ли стена?
 func _can_see_player() -> bool:
 	var eyes: Vector3 = global_position + Vector3.UP * EYE_HEIGHT
-	var query := PhysicsRayQueryParameters3D.create(eyes, _player.get_aim_point(), WORLD_LAYER)
+	var query := PhysicsRayQueryParameters3D.create(eyes, _player.get_aim_point(), SIGHT_LAYERS)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
-	return not hit.is_empty() and hit.collider == _player
+	return not hit.is_empty() and hit.collider is Player
 
 
 ## Спрашивает у навигации, куда сделать следующий шаг.
@@ -162,25 +218,36 @@ func _turn_to(direction: Vector3, delta: float) -> void:
 
 
 func _shoot() -> void:
+	_choose_target()
+	if _player == null:
+		return
+	var body_point := Vector3(global_position.x, _muzzle.global_position.y, global_position.z)
+	_launch_bolt.rpc(body_point, _muzzle.global_position, _player.get_aim_point())
+
+
+## Выпускает заряд. Сервер вызывает это сразу у всех игроков.
+@rpc("authority", "call_local", "reliable")
+func _launch_bolt(body_point: Vector3, from: Vector3, target: Vector3) -> void:
 	var bolt: RobotBolt = BOLT.instantiate()
 	# Заряд живёт отдельно от робота: робот может погибнуть раньше.
 	get_parent().add_child(bolt)
-	var body_point := Vector3(global_position.x, _muzzle.global_position.y, global_position.z)
-	bolt.launch(body_point, _muzzle.global_position, _player.get_aim_point(), damage, get_rid())
+	bolt.launch(body_point, from, target, damage, get_rid())
 	_animation.set("parameters/Shoot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
-func _animate() -> void:
+func _animate(is_warning: bool) -> void:
 	# Чем быстрее идёт робот, тем заметнее и быстрее шаг.
 	var walk: float = clampf(Vector2(velocity.x, velocity.z).length() / walk_speed, 0.0, 1.0)
 	_animation.set("parameters/Move/blend_amount", walk)
 	_animation.set("parameters/WalkSpeed/scale", WALK_ANIMATION_SPEED * walk)
 
-	var is_warning: bool = state == State.ATTACK and _attack_timer <= WARNING_TIME
 	_material.emission_energy_multiplier = EYE_WARNING_GLOW if is_warning else EYE_GLOW
 	_charge.visible = is_warning
 	if is_warning:
-		_charge.scale = Vector3.ONE * clampf(1.0 - _attack_timer / WARNING_TIME, 0.1, 1.0)
+		_charge_time += get_physics_process_delta_time()
+		_charge.scale = Vector3.ONE * clampf(_charge_time / WARNING_TIME, 0.1, 1.0)
+	else:
+		_charge_time = 0.0
 
 
 ## Робот белеет на мгновение и вздрагивает.
@@ -209,6 +276,9 @@ func _die() -> void:
 	get_parent().add_child(wreck)
 	wreck.reset_physics_interpolation()
 
+	# В сетевой игре робота у всех убирает сервер.
+	if not Network.is_host():
+		return
 	var tween: Tween = create_tween()
 	tween.tween_interval(1.0)
 	tween.tween_callback(queue_free)

@@ -19,8 +19,14 @@ func _ready() -> void:
 	health = max_health
 
 
-## Этот метод вызывает бластер. Позже такой же будет у робота.
+## Этот метод вызывает бластер.
 func take_damage(amount: int) -> void:
+	_hit.rpc(amount)
+
+
+## Мишень падает сразу у всех игроков.
+@rpc("any_peer", "call_local", "reliable")
+func _hit(amount: int) -> void:
 	if health <= 0:
 		return
 	health -= amount
