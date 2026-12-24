@@ -73,7 +73,7 @@ func _pick_spawn_points(count: int) -> Array[Vector3]:
 	for i in count:
 		# Если роботов больше, чем точек, следующих ставим рядом.
 		var lap: int = i / points.size()
-		result.append(points[i % points.size()] + Vector3(1.2 * lap, 0.0, 0.0))
+		result.append(points[i % points.size()] + Vector3(2.5 * lap, 0.0, 0.0))
 	return result
 
 

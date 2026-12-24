@@ -12,6 +12,9 @@ extends Node3D
 
 const LASER_BEAM: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
 const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
+## Стены (слой 1) и точный хитбокс роботов (слой 3). Слой 2 нужен роботам
+## только для ходьбы: он круглый и шире модели, по нему не стреляем.
+const HIT_LAYERS: int = 1 | 4
 
 var _cooldown: float = 0.0
 var _flash_tween: Tween
@@ -62,7 +65,7 @@ func shoot(aim_point: Vector3, body_point: Vector3, exclude: Array[RID]) -> void
 
 ## Невидимый луч: что первым встретится на пути? Пустой словарь — ничего.
 func _cast_ray(from: Vector3, to: Vector3, exclude: Array[RID]) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(from, to)
+	var query := PhysicsRayQueryParameters3D.create(from, to, HIT_LAYERS)
 	query.exclude = exclude
 	return get_world_3d().direct_space_state.intersect_ray(query)
 

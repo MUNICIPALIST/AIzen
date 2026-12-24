@@ -9,6 +9,10 @@ extends Node3D
 
 const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
 
+## Стены и герой (слой 1) и корпуса роботов (слой 2). Точный хитбокс роботов
+## на слое 3 заряд не замечает, иначе застревал бы в щитах своего же робота.
+const HIT_LAYERS: int = 1 | 2
+
 var _direction: Vector3
 var _damage: int
 var _shooter: RID
@@ -41,7 +45,7 @@ func _physics_process(delta: float) -> void:
 
 ## Возвращает true, если заряд во что-то попал.
 func _check_path(from: Vector3, to: Vector3) -> bool:
-	var query := PhysicsRayQueryParameters3D.create(from, to, 0xFFFFFFFF, [_shooter])
+	var query := PhysicsRayQueryParameters3D.create(from, to, HIT_LAYERS, [_shooter])
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return false

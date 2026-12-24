@@ -1,0 +1,47 @@
+[gd_resource type="AnimationNodeBlendTree" format=3]
+
+[sub_resource type="AnimationNodeOneShot" id="AnimationNodeOneShot_xrae0"]
+filter_enabled = true
+filters = ["Armature/Skeleton3D:Body", "Armature/Skeleton3D:Cannon-TrackTurret", "Armature/Skeleton3D:CannonAnimRecoil", "Armature/Skeleton3D:Cannon_TrackElevation", "Armature/Skeleton3D:EYEORIENT", "Armature/Skeleton3D:FuelTank", "Armature/Skeleton3D:L-ARMIK", "Armature/Skeleton3D:L-Arm", "Armature/Skeleton3D:L-ArmExtender", "Armature/Skeleton3D:L-EXTENDERIK", "Armature/Skeleton3D:L-Fingers", "Armature/Skeleton3D:L-ForearmEmpty", "Armature/Skeleton3D:L-ForearmEmpty.001", "Armature/Skeleton3D:L-Hand", "Armature/Skeleton3D:L-PistonArm1IK", "Armature/Skeleton3D:L-PistonArm1a", "Armature/Skeleton3D:L-PistonArm1b", "Armature/Skeleton3D:L-PistonArm2IK", "Armature/Skeleton3D:L-PistonArm2a", "Armature/Skeleton3D:L-PistonArm2b", "Armature/Skeleton3D:L-Shield", "Armature/Skeleton3D:L-ShieldDongle", "Armature/Skeleton3D:L-ShieldHandGuard", "Armature/Skeleton3D:L-Shoulder", "Armature/Skeleton3D:L-handguard", "Armature/Skeleton3D:R-ARMIK", "Armature/Skeleton3D:R-Arm", "Armature/Skeleton3D:R-ArmExtender", "Armature/Skeleton3D:R-EXTENDERIK", "Armature/Skeleton3D:R-Fingers", "Armature/Skeleton3D:R-Hand", "Armature/Skeleton3D:R-PistonArm1IK", "Armature/Skeleton3D:R-PistonArm1a", "Armature/Skeleton3D:R-PistonArm1b", "Armature/Skeleton3D:R-PistonArm2IK", "Armature/Skeleton3D:R-PistonArm2a", "Armature/Skeleton3D:R-PistonArm2b", "Armature/Skeleton3D:R-Shield", "Armature/Skeleton3D:R-ShieldDongle", "Armature/Skeleton3D:R-ShieldHandGuard", "Armature/Skeleton3D:R-Shoulder", "Armature/Skeleton3D:R-handguard", "Armature/Skeleton3D:mouth_eyes"]
+fadein_time = 0.05
+fadeout_time = 0.2
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_e2eie"]
+animation = &"Damage_take1"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_i5xok"]
+animation = &"Idle"
+
+[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_vffik"]
+
+[sub_resource type="AnimationNodeOneShot" id="AnimationNodeOneShot_dfj3s"]
+fadein_time = 0.02
+fadeout_time = 0.2
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_fxmjj"]
+animation = &"Cannon_Fire_Recoil"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_2hxls"]
+animation = &"Walk"
+
+[sub_resource type="AnimationNodeTimeScale" id="AnimationNodeTimeScale_dhasw"]
+
+[resource]
+nodes/output/position = Vector2(400, 100)
+nodes/Idle/node = SubResource("AnimationNodeAnimation_i5xok")
+nodes/Idle/position = Vector2(-600, 0)
+nodes/Walk/node = SubResource("AnimationNodeAnimation_2hxls")
+nodes/Walk/position = Vector2(-800, 200)
+nodes/WalkSpeed/node = SubResource("AnimationNodeTimeScale_dhasw")
+nodes/WalkSpeed/position = Vector2(-600, 200)
+nodes/Move/node = SubResource("AnimationNodeBlend2_vffik")
+nodes/Move/position = Vector2(-350, 60)
+nodes/HitClip/node = SubResource("AnimationNodeAnimation_e2eie")
+nodes/HitClip/position = Vector2(-350, 280)
+nodes/Hit/node = SubResource("AnimationNodeOneShot_xrae0")
+nodes/Hit/position = Vector2(-100, 80)
+nodes/ShootClip/node = SubResource("AnimationNodeAnimation_fxmjj")
+nodes/ShootClip/position = Vector2(-100, 320)
+nodes/Shoot/node = SubResource("AnimationNodeOneShot_dfj3s")
+nodes/Shoot/position = Vector2(150, 100)
+node_connections = [&"output", 0, &"Shoot", &"WalkSpeed", 0, &"Walk", &"Move", 0, &"Idle", &"Move", 1, &"WalkSpeed", &"Hit", 0, &"Move", &"Hit", 1, &"HitClip", &"Shoot", 0, &"Hit", &"Shoot", 1, &"ShootClip"]

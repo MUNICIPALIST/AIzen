@@ -194,7 +194,7 @@ func _find_aim_point() -> Vector3:
 	# в предмет, который стоит между камерой и героем.
 	var from: Vector3 = _spring_arm.global_position
 	var to: Vector3 = from - _camera.global_basis.z * AIM_RANGE
-	var query := PhysicsRayQueryParameters3D.create(from, to, 0xFFFFFFFF, [get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(from, to, Blaster.HIT_LAYERS, [get_rid()])
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.position if hit else to
 
