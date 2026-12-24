@@ -56,6 +56,8 @@ const COMBAT_STANCE_TIME: float = 0.6
 const AIM_RANGE: float = 100.0
 ## Слой физики «мир»: стены и блоки. Роботы на другом слое.
 const WORLD_LAYER: int = 1
+## Слой героев: они не проходят друг сквозь друга.
+const HERO_LAYER: int = 8
 ## Цвет брони у каждого из четырёх игроков.
 const SLOT_COLORS: Array[Color] = [Color.WHITE, Color(1.0, 0.62, 0.3), Color(0.5, 1.0, 0.5), Color(0.8, 0.55, 1.0)]
 const ARMOR: StandardMaterial3D = preload("res://assets/models/hero/hero_material.tres")
@@ -365,6 +367,8 @@ func respawn() -> void:
 ## Герой падает. Меню поражения откроет GameMenu.
 func _die() -> void:
 	_is_aiming = false
+	# Об лежащего товарища никто не спотыкается.
+	collision_layer = 0
 	# Замирает в последней позе и падает.
 	_animation.active = false
 	_fall_tween = create_tween()
@@ -377,6 +381,7 @@ func _stand_up() -> void:
 		_fall_tween.kill()
 	_visual.rotation.x = 0.0
 	_animation.active = true
+	collision_layer = HERO_LAYER
 
 
 ## Красит броню в цвет игрока и подписывает товарищей.
