@@ -22,6 +22,9 @@ const BLEND_SPEED: float = 10.0
 ## Узел, который удлиняет шаг.
 @export var hero_stride: HeroStride
 
+## Узел, который сгибает ноги в приседе.
+@export var hero_crouch: HeroCrouch
+
 var _move: float = 0.0
 var _aim: float = 0.0
 var _air: float = 0.0
@@ -36,7 +39,7 @@ func _ready() -> void:
 
 ## local_velocity: скорость относительно фигуры героя (минус Z — вперёд).
 ## pitch: наклон прицела в радианах, вверх — плюс.
-func update(local_velocity: Vector3, on_floor: bool, aiming: bool, pitch: float, delta: float) -> void:
+func update(local_velocity: Vector3, on_floor: bool, aiming: bool, pitch: float, delta: float, crouching: bool = false) -> void:
 	var weight: float = 1.0 - exp(-BLEND_SPEED * delta)
 	var ground_velocity := Vector2(local_velocity.x, -local_velocity.z)
 	var speed: float = ground_velocity.length()
@@ -44,6 +47,7 @@ func update(local_velocity: Vector3, on_floor: bool, aiming: bool, pitch: float,
 	_move = lerpf(_move, clampf(speed / RUN_CLIP_SPEED, 0.0, 1.0), weight)
 	_aim = lerpf(_aim, float(aiming), weight)
 	_air = lerpf(_air, float(not on_floor), weight)
+	hero_crouch.amount = lerpf(hero_crouch.amount, float(crouching), weight)
 	_strafe = _strafe.lerp((ground_velocity / STRAFE_CLIP_SPEED).limit_length(), weight)
 
 	set("parameters/Move/blend_amount", _move)

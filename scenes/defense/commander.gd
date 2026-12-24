@@ -415,7 +415,7 @@ func _update_labels() -> void:
 	var text: String = ""
 	match mode:
 		Mode.HERO:
-			text = "Tab — командир     V — вид от первого лица"
+			text = "Tab — командир     V — вид от первого лица     Ctrl — присесть"
 			if _find_near_turret():
 				text = "E — сесть за башню     " + text
 			if not _hero.health.is_alive():

@@ -25,6 +25,16 @@ extends CharacterBody3D
 ## Во сколько раз гравитация сильнее обычной. С 1.0 прыжок кажется «лунным».
 @export var gravity_scale: float = 2.0
 
+@export_group("Приседание")
+## Скорость вприсядку.
+@export var crouch_speed: float = 2.5
+## Высота тела в приседе: стоя герой 1.8 метра.
+@export var crouch_height: float = 1.25
+## На сколько опускаются камера, пушка и точка, в которую целятся враги.
+@export var crouch_drop: float = 0.5
+## Как быстро герой приседает и встаёт.
+@export var crouch_blend_speed: float = 12.0
+
 @export_group("Камера")
 ## Поворот в градусах на один пиксель движения мыши.
 @export var mouse_sensitivity: float = 0.1
@@ -78,6 +88,7 @@ const ARMOR: StandardMaterial3D = preload("res://assets/models/hero/hero_materia
 const FLAG_ON_FLOOR: int = 1
 const FLAG_COMBAT: int = 2
 const FLAG_HIDDEN: int = 4
+const FLAG_CROUCH: int = 8
 ## Выше этого бита в том же числе лежит снаряжение, см. HeroGear.pack.
 const GEAR_SHIFT: int = 4
 
@@ -105,6 +116,8 @@ var has_regen: bool = false
 var skills: Dictionary[String, int] = {}
 ## Невидим для мобов.
 var is_hidden: bool = false
+## Присел: ниже, медленнее, помещается за низким укрытием.
+var is_crouching: bool = false
 ## Пока больше нуля, герой летит в рывке.
 var dash_time: float = 0.0
 var regen_wait: float = 0.0
@@ -114,6 +127,8 @@ var _gear: int = 0
 var _dash_velocity: Vector3
 ## Доля урона, которую защита ещё не превратила в целую единицу.
 var _damage_rest: float = 0.0
+## На сколько метров камера и пушка опущены сейчас: меняется плавно.
+var _camera_drop: float = 0.0
 var _last_drain: int = 0
 var _last_flash: int = 0
 var _spawn_transform: Transform3D
@@ -132,22 +147,28 @@ var _kick_return: float = 0.0
 
 @onready var health: Health = $Health
 @onready var abilities: HeroAbilities = $Abilities
+@onready var _collision: CollisionShape3D = $CollisionShape3D
+@onready var _stand_height: float = (_collision.shape as CapsuleShape3D).height
 @onready var _visual: Node3D = $Visual
 @onready var _camera_pivot: Node3D = $CameraPivot
 @onready var _spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
 @onready var _camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
 @onready var _blaster: Blaster = $Visual/Blaster
+@onready var _blaster_height: float = _blaster.position.y
 @onready var _animation: HeroAnimation = $AnimationTree
 @onready var _motion: NetMotion = $Motion
 @onready var _sounds: HeroSounds = $Sounds
 @onready var _view_model: ViewModel = $CameraPivot/SpringArm3D/Camera3D/ViewModel
 @onready var _name_label: Label3D = $NameLabel
+@onready var _label_height: float = _name_label.position.y
 
 
 ## Вызывается один раз, когда герой появился в игре.
 func _ready() -> void:
 	is_local = not Network.is_online() or peer_id == multiplayer.get_unique_id()
 	_spawn_transform = global_transform
+	# У каждого героя своя форма тела: иначе присели бы сразу все.
+	_collision.shape = _collision.shape.duplicate()
 	_blaster.team = team
 	if team == Team.RED:
 		# База красных на севере: сразу смотрим на поле боя.
@@ -202,6 +223,8 @@ func _process(delta: float) -> void:
 	# Физика считается 60 раз в секунду, а кадров больше. Берём сглаженное
 	# положение героя, чтобы камера не дёргалась.
 	var body_position: Vector3 = get_global_transform_interpolated().origin
+	_camera_drop = lerpf(_camera_drop, crouch_drop if is_crouching else 0.0, 1.0 - exp(-crouch_blend_speed * delta))
+	body_position.y -= _camera_drop
 	if is_first_person:
 		var forward: Vector3 = -_camera_pivot.global_basis.z
 		_camera_pivot.global_position = body_position + Vector3.UP * eye_height + forward * eye_forward
@@ -227,6 +250,7 @@ func _physics_process(delta: float) -> void:
 	_is_aiming = _is_controlled and Input.is_action_pressed("aim")
 	_stance_time_left -= delta
 	_measure_shoulder_space()
+	_update_crouch()
 
 	if dash_time > 0.0:
 		dash_time -= delta
@@ -255,9 +279,10 @@ func _follow_network(delta: float) -> void:
 	var in_combat: bool = _motion.net_flags & FLAG_COMBAT
 	if bool(_motion.net_flags & FLAG_HIDDEN) != is_hidden:
 		set_hidden(not is_hidden)
+	set_crouching(bool(_motion.net_flags & FLAG_CROUCH))
 	if _motion.net_flags >> GEAR_SHIFT != _gear:
 		_apply_gear(_motion.net_flags >> GEAR_SHIFT)
-	_animation.update(local_velocity, on_floor, in_combat, _motion.net_pitch, delta)
+	_animation.update(local_velocity, on_floor, in_combat, _motion.net_pitch, delta, is_crouching)
 	_sounds.update(velocity, on_floor)
 
 
@@ -270,6 +295,8 @@ func _publish() -> void:
 		flags |= FLAG_COMBAT
 	if is_hidden:
 		flags |= FLAG_HIDDEN
+	if is_crouching:
+		flags |= FLAG_CROUCH
 	flags |= _gear << GEAR_SHIFT
 	_motion.publish(self, _visual.rotation.y, _spring_arm.rotation.x, flags)
 
@@ -370,14 +397,47 @@ func get_camera() -> Camera3D:
 
 ## Точка, в которую целятся враги: грудь героя.
 func get_aim_point() -> Vector3:
-	return global_position + Vector3.UP * 1.1
+	return global_position + Vector3.UP * (1.1 - (crouch_drop if is_crouching else 0.0))
+
+
+## Приседаем, пока держат кнопку. В прыжке стоим, а под низким потолком
+## остаёмся в приседе, даже если кнопку отпустили.
+func _update_crouch() -> void:
+	var wants: bool = _is_controlled and Input.is_action_pressed("crouch") and is_on_floor()
+	if wants or not is_crouching or _can_stand_up():
+		set_crouching(wants)
+
+
+## Меняет высоту тела. Ступни остаются на месте, опускается макушка.
+func set_crouching(value: bool) -> void:
+	if value == is_crouching:
+		return
+	is_crouching = value
+	var height: float = crouch_height if value else _stand_height
+	(_collision.shape as CapsuleShape3D).height = height
+	_collision.position.y = height / 2.0
+	_blaster.position.y = _blaster_height - (crouch_drop if value else 0.0)
+	_name_label.position.y = _label_height - (crouch_drop if value else 0.0)
+
+
+## Хватает ли места над головой: двигаем шар вверх до роста стоя.
+func _can_stand_up() -> bool:
+	var head := SphereShape3D.new()
+	head.radius = (_collision.shape as CapsuleShape3D).radius - 0.05
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = head
+	query.transform.origin = global_position + Vector3.UP * (crouch_height - head.radius - 0.05)
+	query.motion = Vector3.UP * (_stand_height - crouch_height + 0.05)
+	query.exclude = [get_rid()]
+	query.collision_mask = WORLD_LAYER
+	return get_world_3d().direct_space_state.cast_motion(query)[0] >= 1.0
 
 
 func _apply_gravity_and_jump(delta: float) -> void:
 	var gravity: Vector3 = get_gravity() * gravity_scale
 	if not is_on_floor():
 		velocity += gravity * delta
-	elif _is_controlled and Input.is_action_just_pressed("jump"):
+	elif _is_controlled and Input.is_action_just_pressed("jump") and (not is_crouching or _can_stand_up()):
 		# Формула из школьной физики: какая скорость нужна для такой высоты.
 		velocity.y = sqrt(2.0 * gravity.length() * jump_height * (1.0 + HeroSkills.get_bonus(skills, "jump")))
 
@@ -392,7 +452,9 @@ func _apply_movement(delta: float) -> void:
 
 	var speed: float = walk_speed
 	if _is_aiming:
-		speed = aim_walk_speed
+		speed = minf(aim_walk_speed, crouch_speed) if is_crouching else aim_walk_speed
+	elif is_crouching:
+		speed = crouch_speed
 	elif Input.is_action_pressed("sprint"):
 		speed = sprint_speed
 	speed *= 1.0 + HeroSkills.get_bonus(skills, "run")
@@ -541,7 +603,7 @@ func _update_kick(delta: float) -> void:
 ## Рассказывает анимациям и звукам, что сейчас делает герой.
 func _update_animation(delta: float) -> void:
 	var local_velocity: Vector3 = _visual.global_basis.inverse() * velocity
-	_animation.update(local_velocity, is_on_floor(), _is_in_combat_stance(), _spring_arm.rotation.x, delta)
+	_animation.update(local_velocity, is_on_floor(), _is_in_combat_stance(), _spring_arm.rotation.x, delta, is_crouching)
 	_sounds.update(velocity, is_on_floor())
 
 
@@ -579,7 +641,7 @@ func _find_aim_point() -> Vector3:
 func _measure_shoulder_space() -> void:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _spring_arm.shape
-	query.transform.origin = global_position + Vector3.UP * camera_height
+	query.transform.origin = global_position + Vector3.UP * (camera_height - _camera_drop)
 	if is_first_person:
 		_free_shoulder_offset = 0.0
 		return
@@ -668,6 +730,7 @@ func _die() -> void:
 
 ## Герой вернулся в бой: в сетевой игре это бывает с новой волной.
 func _stand_up() -> void:
+	set_crouching(false)
 	if _fall_tween:
 		_fall_tween.kill()
 	_visual.rotation.x = 0.0
