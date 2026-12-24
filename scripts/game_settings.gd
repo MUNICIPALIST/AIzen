@@ -9,8 +9,13 @@ const SECTION: String = "settings"
 static var fullscreen: bool = false
 static var vsync: bool = true
 static var show_fps: bool = false
+## Чёткость трёхмерной картинки: 0.5 — считаем вдвое меньше точек по ширине
+## и высоте, FPS выше. Надписи и меню остаются чёткими.
+static var render_scale: float = 1.0
 ## Громкость от 0 до 1.
 static var volume: float = 1.0
+## Громкость музыки, тоже от 0 до 1.
+static var music_volume: float = 0.6
 ## Во сколько раз мышь быстрее обычной.
 static var mouse_speed: float = 1.0
 
@@ -22,7 +27,9 @@ static func load_file() -> void:
 	fullscreen = bool(file.get_value(SECTION, "fullscreen", fullscreen))
 	vsync = bool(file.get_value(SECTION, "vsync", vsync))
 	show_fps = bool(file.get_value(SECTION, "show_fps", show_fps))
+	render_scale = clampf(float(file.get_value(SECTION, "render_scale", render_scale)), 0.5, 1.0)
 	volume = clampf(float(file.get_value(SECTION, "volume", volume)), 0.0, 1.0)
+	music_volume = clampf(float(file.get_value(SECTION, "music_volume", music_volume)), 0.0, 1.0)
 	mouse_speed = clampf(float(file.get_value(SECTION, "mouse_speed", mouse_speed)), 0.2, 3.0)
 
 
@@ -31,15 +38,21 @@ static func save_file() -> void:
 	file.set_value(SECTION, "fullscreen", fullscreen)
 	file.set_value(SECTION, "vsync", vsync)
 	file.set_value(SECTION, "show_fps", show_fps)
+	file.set_value(SECTION, "render_scale", render_scale)
 	file.set_value(SECTION, "volume", volume)
+	file.set_value(SECTION, "music_volume", music_volume)
 	file.set_value(SECTION, "mouse_speed", mouse_speed)
 	file.save(PATH)
 
 
 ## Применяет настройки к окну и звуку. FPS и мышь читают их сами.
 static func apply(window: Window) -> void:
+	window.scaling_3d_scale = render_scale
 	AudioServer.set_bus_volume_db(0, linear_to_db(volume))
 	AudioServer.set_bus_mute(0, is_zero_approx(volume))
+	var music: int = AudioServer.get_bus_index("Music")
+	AudioServer.set_bus_volume_db(music, linear_to_db(music_volume))
+	AudioServer.set_bus_mute(music, is_zero_approx(music_volume))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	# Когда игра запущена внутри редактора Godot, размером окна управляет он.
 	if Engine.is_embedded_in_editor():

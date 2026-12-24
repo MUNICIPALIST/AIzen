@@ -49,8 +49,9 @@ static func open_level(tree: SceneTree) -> void:
 		# В сетевой игре героев создаёт сервер, готовый нам не нужен.
 		level.get_node("Player").free()
 	if mode == Mode.SERVER:
-		for ui: String in ["HUD", "GameMenu"]:
-			level.get_node(ui).free()
+		# Картинка и музыка серверу не нужны.
+		for unused: String in ["HUD", "GameMenu", "Decor", "Music"]:
+			level.get_node(unused).free()
 	_replace_scene(tree, level)
 
 

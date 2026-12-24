@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/levels/arena_surface.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/models/arena/textures/tile_scifi_floor_panel_albedo.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/models/arena/textures/tile_scifi_floor_panel_normal.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/models/arena/textures/tile_scifi_floor_panel_orm.png" id="4"]
+
+[resource]
+resource_name = "arena_deck"
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/albedo_texture = ExtResource("2")
+shader_parameter/normal_texture = ExtResource("3")
+shader_parameter/orm_texture = ExtResource("4")
+shader_parameter/tint = Vector3(1.3, 1.3, 1.3)
+shader_parameter/tile_size = 2.0
