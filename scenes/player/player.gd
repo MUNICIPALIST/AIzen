@@ -192,7 +192,7 @@ func _publish() -> void:
 	_motion.publish(self, _visual.rotation.y, _spring_arm.rotation.x, flags)
 
 
-## Этот метод вызывает заряд робота.
+## Этот метод вызывают заряд робота и бластер товарища.
 func take_damage(amount: int) -> void:
 	if Network.is_host():
 		health.take_damage(amount)
@@ -200,11 +200,16 @@ func take_damage(amount: int) -> void:
 		_request_damage.rpc_id(1, amount)
 
 
-## Игрок сообщает серверу, что в его героя попали.
+## Игрок сообщает серверу о попадании: робота в него самого или своём в товарища.
 @rpc("any_peer", "call_remote", "reliable")
 func _request_damage(amount: int) -> void:
-	if Network.is_host() and multiplayer.get_remote_sender_id() == peer_id:
+	if Network.is_host() and _is_player(multiplayer.get_remote_sender_id()):
 		health.take_damage(clampi(amount, 0, health.maximum))
+
+
+## Есть ли в игре герой с таким номером. Тем, кто не вошёл в бой, сервер не верит.
+func _is_player(id: int) -> bool:
+	return get_tree().get_nodes_in_group("player").any(func(hero: Player) -> bool: return hero.peer_id == id)
 
 
 ## Точка, в которую целятся враги: грудь героя.
@@ -273,7 +278,7 @@ func _update_weapon(delta: float) -> void:
 		_blaster.rotation.x = _spring_arm.rotation.x
 		var body_point: Vector3 = global_position + Vector3.UP * _blaster.position.y
 		_animation.raise_gun(_spring_arm.rotation.x)
-		_blaster.shoot(_find_aim_point(), body_point, _animation.get_barrel_tip(), _get_team())
+		_blaster.shoot(_find_aim_point(), body_point, _animation.get_barrel_tip(), [get_rid()])
 
 
 ## Рассказывает анимациям и звукам, что сейчас делает герой.
@@ -281,14 +286,6 @@ func _update_animation(delta: float) -> void:
 	var local_velocity: Vector3 = _visual.global_basis.inverse() * velocity
 	_animation.update(local_velocity, is_on_floor(), _is_in_combat_stance(), _spring_arm.rotation.x, delta)
 	_sounds.update(velocity, is_on_floor())
-
-
-## Все герои: выстрелы проходят сквозь своих и не ранят их.
-func _get_team() -> Array[RID]:
-	var team: Array[RID] = []
-	for hero: Player in get_tree().get_nodes_in_group("player"):
-		team.append(hero.get_rid())
-	return team
 
 
 ## Наш бластер выстрелил: пусть лазер увидят и остальные.
@@ -312,7 +309,7 @@ func _find_aim_point() -> Vector3:
 	# в предмет, который стоит между камерой и героем.
 	var from: Vector3 = _spring_arm.global_position
 	var to: Vector3 = from - _camera.global_basis.z * AIM_RANGE
-	var query := PhysicsRayQueryParameters3D.create(from, to, Blaster.HIT_LAYERS, _get_team())
+	var query := PhysicsRayQueryParameters3D.create(from, to, Blaster.HIT_LAYERS, [get_rid()])
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.position if hit else to
 

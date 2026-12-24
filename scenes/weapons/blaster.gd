@@ -15,9 +15,10 @@ signal fired(to: Vector3, has_hit: bool, normal: Vector3)
 
 const LASER_BEAM: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
 const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
-## Стены (слой 1) и точный хитбокс роботов (слой 3). Слой 2 нужен роботам
-## только для ходьбы: он круглый и шире модели, по нему не стреляем.
-const HIT_LAYERS: int = 1 | 4
+## Стены (слой 1), точный хитбокс роботов (слой 3) и герои (слой 4): по своим
+## тоже можно попасть. Слой 2 нужен роботам только для ходьбы: он круглый
+## и шире модели, по нему не стреляем.
+const HIT_LAYERS: int = 1 | 4 | 8
 
 var _cooldown: float = 0.0
 var _flash_tween: Tween
