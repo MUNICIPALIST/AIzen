@@ -1,0 +1,25 @@
+# Служба Ubuntu: держит игровой сервер запущенным.
+# Лежит на сервере в /etc/systemd/system/aizen-server.service
+[Unit]
+Description=AIzen game server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=aizen
+WorkingDirectory=/opt/aizen
+Environment=HOME=/var/lib/aizen
+ExecStart=/opt/aizen/aizen-server.x86_64 --headless -- --server --port=7777
+Restart=always
+RestartSec=3
+# Игра не должна занять всю память и не может менять систему.
+MemoryMax=600M
+StateDirectory=aizen
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target
