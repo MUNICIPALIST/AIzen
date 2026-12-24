@@ -1,5 +1,11 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/defense/arsenal.tscn" id="arsenal"]
+[ext_resource type="AudioStream" path="res://assets/audio/wind_loop.wav" id="wind"]
+[ext_resource type="Resource" path="res://scenes/weapons/data/blaster.tres" id="w_blaster"]
+[ext_resource type="Resource" path="res://scenes/weapons/data/shotgun.tres" id="w_shotgun"]
+[ext_resource type="Resource" path="res://scenes/weapons/data/storm.tres" id="w_storm"]
+[ext_resource type="Resource" path="res://scenes/weapons/data/needle.tres" id="w_needle"]
 [ext_resource type="Material" path="res://scenes/defense/snow_ground.tres" id="e1"]
 [ext_resource type="Material" path="res://scenes/defense/snow_cap.tres" id="e2"]
 [ext_resource type="Material" path="res://assets/models/snow_base/fort_metal.tres" id="e3"]
@@ -1559,5 +1565,16 @@ position = Vector3(24, 0, -47)
 [node name="Commander" parent="." node_paths=PackedStringArray("waves") instance=ExtResource("commander")]
 position = Vector3(0, 0, 8)
 waves = NodePath("../WaveManager")
+
+[node name="Arsenal" parent="." node_paths=PackedStringArray("waves", "commander") instance=ExtResource("arsenal")]
+waves = NodePath("../WaveManager")
+commander = NodePath("../Commander")
+weapons = Array[Resource]([ExtResource("w_blaster"), ExtResource("w_shotgun"), ExtResource("w_storm"), ExtResource("w_needle")])
+
+[node name="Wind" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("wind")
+volume_db = -26.0
+autoplay = true
+bus = &"SFX"
 
 [node name="GameMenu" parent="." instance=ExtResource("menu")]

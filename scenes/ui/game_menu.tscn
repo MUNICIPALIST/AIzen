@@ -66,6 +66,14 @@ layout_mode = 2
 focus_mode = 0
 text = "Продолжить"
 
+[node name="EndlessButton" type="Button" parent="Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+visible = false
+layout_mode = 2
+focus_mode = 0
+text = "Дальше: бесконечные волны"
+
 [node name="RestartButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)

@@ -35,6 +35,11 @@ const REFUND: float = 0.6
 ## Ближе мортира не стреляет: снаряд летит по дуге.
 const MORTAR_MIN_RANGE: float = 6.0
 const CHILL_TIME: float = 1.3
+const SOUNDS: Dictionary[Kind, AudioStream] = {
+	Kind.GUN: preload("res://assets/audio/turret_gun.wav"), Kind.RAIL: preload("res://assets/audio/turret_rail.wav"),
+	Kind.MORTAR: preload("res://assets/audio/turret_mortar.wav"), Kind.CRYO: preload("res://assets/audio/turret_cryo.wav"),
+}
+const VOLUMES: Dictionary[Kind, float] = {Kind.GUN: -13.0, Kind.RAIL: -7.0, Kind.MORTAR: -7.0, Kind.CRYO: -15.0}
 const LASER_BEAM: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
 const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
 const SHELL: PackedScene = preload("res://scenes/defense/mortar_shell.tscn")
@@ -67,6 +72,10 @@ func _ready() -> void:
 	add_child(_model)
 	_model.setup(kind)
 	_model.set_level(level)
+	$ShotSound.stream = SOUNDS[kind]
+	$ShotSound.volume_db = VOLUMES[kind]
+	$BuildSound.play()
+	HealthBar.attach(self, health, 2.9, 1.8, Color(0.35, 0.9, 1.0))
 	health.changed.connect(func(current: int, maximum: int) -> void: _model.set_damaged(current < maximum * 0.5))
 
 
@@ -108,6 +117,7 @@ func can_upgrade() -> bool:
 func upgrade() -> void:
 	spent += get_upgrade_cost()
 	level += 1
+	$UpgradeSound.play()
 	_model.set_level(level)
 
 
@@ -201,8 +211,7 @@ func _fire() -> void:
 			_launch_shell()
 		Kind.CRYO:
 			_chill()
-			return
-	$ShotSound.pitch_scale = {Kind.GUN: 1.35, Kind.RAIL: 0.55, Kind.MORTAR: 0.4}[kind] * randf_range(0.95, 1.05)
+	$ShotSound.pitch_scale = randf_range(0.94, 1.06)
 	$ShotSound.play()
 
 

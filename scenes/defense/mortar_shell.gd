@@ -3,9 +3,12 @@ extends Node3D
 ## Снаряд мортиры: летит по дуге и взрывается, раня всех рядом.
 
 const FLIGHT_TIME: float = 1.3
-const HEIGHT: float = 9.0
 const RADIUS: float = 4.0
 const BLAST: PackedScene = preload("res://scenes/defense/blast.tscn")
+
+## У гранаты полёт короче и ниже.
+var flight_time: float = FLIGHT_TIME
+var arc_height: float = 9.0
 
 var _from: Vector3
 var _to: Vector3
@@ -22,12 +25,14 @@ func launch(from: Vector3, to: Vector3, damage: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_time += delta / FLIGHT_TIME
+	_time += delta / flight_time
 	var previous: Vector3 = global_position
-	global_position = _from.lerp(_to, _time) + Vector3.UP * HEIGHT * 4.0 * _time * (1.0 - _time)
+	global_position = _from.lerp(_to, _time) + Vector3.UP * arc_height * 4.0 * _time * (1.0 - _time)
 	if global_position.distance_to(previous) > 0.01:
 		var direction: Vector3 = previous.direction_to(global_position)
+		var size: Vector3 = scale
 		look_at(global_position + direction, Vector3.RIGHT if absf(direction.y) > 0.99 else Vector3.UP)
+		scale = size
 	if _time >= 1.0:
 		_explode()
 

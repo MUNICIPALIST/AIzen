@@ -2,11 +2,16 @@ class_name Blast
 extends Node3D
 ## Взрыв: огненный шар, искры, кольцо по земле и поднятый снег.
 
+const BIG_SOUND: AudioStream = preload("res://assets/audio/blast_big.wav")
+
 
 func play(point: Vector3, size: float) -> void:
 	global_position = point
 	scale = Vector3.ONE * size
 	reset_physics_interpolation()
+	CameraShake.add(get_viewport().get_camera_3d(), point, 0.55 * size)
+	if size > 1.8:
+		$Sound.stream = BIG_SOUND
 	$Sparks.restart()
 	$Snow.restart()
 	$Sound.pitch_scale = randf_range(0.9, 1.1) / sqrt(size)

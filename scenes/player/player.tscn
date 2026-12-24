@@ -12,6 +12,7 @@
 [ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_motion.tres" id="10_motion"]
 [ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_health.tres" id="11_health"]
 [ext_resource type="Script" path="res://scenes/player/hero_sounds.gd" id="12_sounds"]
+[ext_resource type="Script" path="res://scenes/player/view_model.gd" id="13_view"]
 [ext_resource type="AudioStream" path="res://assets/audio/hero_step.wav" id="snd_hero_step"]
 [ext_resource type="AudioStream" path="res://assets/audio/hero_jump.wav" id="snd_hero_jump"]
 [ext_resource type="AudioStream" path="res://assets/audio/hero_land.wav" id="snd_hero_land"]
@@ -76,6 +77,10 @@ spring_length = 3.5
 [node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D"]
 current = true
 fov = 70.0
+
+[node name="ViewModel" type="Node3D" parent="CameraPivot/SpringArm3D/Camera3D"]
+visible = false
+script = ExtResource("13_view")
 
 [node name="Health" type="Node" parent="."]
 script = ExtResource("3_health")

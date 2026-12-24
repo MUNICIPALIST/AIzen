@@ -9,7 +9,7 @@
 [ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_health.tres" id="8_health"]
 [ext_resource type="AudioStream" path="res://assets/audio/robot_walk.wav" id="snd_robot_walk"]
 [ext_resource type="AudioStream" path="res://assets/audio/robot_charge.wav" id="snd_robot_charge"]
-[ext_resource type="AudioStream" path="res://assets/audio/robot_shoot.wav" id="snd_robot_shoot"]
+[ext_resource type="AudioStream" path="res://assets/audio/spider_bite.wav" id="snd_robot_shoot"]
 [ext_resource type="AudioStream" path="res://assets/audio/robot_hit.wav" id="snd_robot_hit"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_robot"]

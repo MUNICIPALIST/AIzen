@@ -2,10 +2,15 @@
 
 [ext_resource type="Script" path="res://scenes/ui/overlay.gd" id="1_overlay"]
 
+[ext_resource type="Script" path="res://scripts/camera_shake.gd" id="2_shake"]
+
 [node name="Overlay" type="CanvasLayer"]
 process_mode = 3
 layer = 100
 script = ExtResource("1_overlay")
+
+[node name="CameraShake" type="Node" parent="."]
+script = ExtResource("2_shake")
 
 [node name="FpsLabel" type="Label" parent="."]
 visible = false

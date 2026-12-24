@@ -7,6 +7,9 @@
 [ext_resource type="AudioStream" path="res://assets/audio/ui_defeat.wav" id="snd_ui_defeat"]
 [ext_resource type="AudioStream" path="res://assets/audio/ui_hurt.wav" id="snd_ui_hurt"]
 
+[ext_resource type="AudioStream" path="res://assets/audio/ui_hit.wav" id="snd_ui_hit"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_kill.wav" id="snd_ui_kill"]
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_back"]
 bg_color = Color(0.05, 0.06, 0.08, 0.7)
 corner_radius_top_left = 4
@@ -128,4 +131,16 @@ bus = &"SFX"
 stream = SubResource("Randomizer_ui_hurt")
 volume_db = -5.0
 max_polyphony = 2
+bus = &"SFX"
+
+[node name="HitSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("snd_ui_hit")
+volume_db = -17.0
+max_polyphony = 3
+bus = &"SFX"
+
+[node name="KillSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("snd_ui_kill")
+volume_db = -11.0
+max_polyphony = 3
 bus = &"SFX"

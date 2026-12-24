@@ -36,6 +36,7 @@ var _player: AnimationPlayer
 var _age: float = randf() * 10.0
 var _side: float = [-1.0, 1.0].pick_random()
 var _help_time: float = 6.0
+var _stomp_time: float = 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -50,7 +51,17 @@ func _physics_process(delta: float) -> void:
 				_help_time = help_interval
 				_play_once("Look")
 				called_help.emit(help_count)
+		if help_count > 0:
+			_stomp(delta)
 	super(delta)
+
+
+## От шагов босса дрожит земля.
+func _stomp(delta: float) -> void:
+	_stomp_time -= delta
+	if _stomp_time <= 0.0 and Vector2(velocity.x, velocity.z).length() > 0.5:
+		_stomp_time = 0.75
+		CameraShake.add(get_viewport().get_camera_3d(), global_position, 0.38)
 
 
 func _prepare_model() -> void:

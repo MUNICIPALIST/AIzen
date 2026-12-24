@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://scenes/weapons/blaster.gd" id="1_blaster"]
 [ext_resource type="AudioStream" path="res://assets/audio/hero_shoot.wav" id="snd_hero_shoot"]
 
+[ext_resource type="Resource" path="res://scenes/weapons/data/blaster.tres" id="3_data"]
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_glow"]
 albedo_color = Color(0, 0, 0, 1)
 emission_enabled = true
@@ -23,6 +25,7 @@ stream_0/stream = ExtResource("snd_hero_shoot")
 
 [node name="Blaster" type="Node3D"]
 script = ExtResource("1_blaster")
+weapon = ExtResource("3_data")
 
 [node name="Muzzle" type="Marker3D" parent="."]
 position = Vector3(0, 0.02, -0.47)

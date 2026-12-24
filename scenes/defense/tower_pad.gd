@@ -31,6 +31,7 @@ func _on_turret_died() -> void:
 	var wreck: Node3D = WRECK.instantiate()
 	wreck.position = turret.position
 	add_child(wreck)
+	CameraShake.add(get_viewport().get_camera_3d(), global_position, 0.6)
 	sell()
 
 

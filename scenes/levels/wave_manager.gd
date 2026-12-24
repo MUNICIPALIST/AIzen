@@ -60,6 +60,9 @@ var outcome: Outcome = Outcome.NONE:
 			Outcome.DEFEAT:
 				team_defeated.emit()
 
+## Волны идут без конца: их число не показываем.
+var is_endless: bool = false
+
 var _robots_left: int = 0
 var _robots_spawned: int = 0
 var _is_running: bool = false
@@ -105,6 +108,11 @@ func stop_match() -> void:
 	wave = 0
 	score = 0
 	outcome = Outcome.NONE
+
+
+## Дополнительная строка для меню итогов.
+func get_summary() -> String:
+	return ""
 
 
 func _finish(result: Outcome) -> void:

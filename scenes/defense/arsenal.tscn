@@ -1,0 +1,108 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/defense/arsenal.gd" id="1"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_buy.wav" id="ui_buy"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_deny.wav" id="ui_deny"]
+[ext_resource type="AudioStream" path="res://assets/audio/grenade_throw.wav" id="grenade_throw"]
+
+[sub_resource type="StyleBoxFlat" id="back"]
+bg_color = Color(0.05, 0.08, 0.13, 0.93)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.3, 0.75, 1, 0.6)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+content_margin_left = 22.0
+content_margin_top = 16.0
+content_margin_right = 22.0
+content_margin_bottom = 18.0
+
+[node name="Arsenal" type="CanvasLayer"]
+script = ExtResource("1")
+
+[node name="Bar" type="Control" parent="."]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Weapons" type="RichTextLabel" parent="Bar"]
+unique_name_in_owner = true
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -560.0
+offset_top = -112.0
+offset_right = -26.0
+offset_bottom = -44.0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/normal_font_size = 19
+theme_override_font_sizes/bold_font_size = 21
+bbcode_enabled = true
+scroll_active = false
+
+[node name="Shop" type="CenterContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="Shop"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("back")
+
+[node name="Box" type="VBoxContainer" parent="Shop/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Shop/Panel/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "Магазин"
+horizontal_alignment = 1
+
+[node name="ShopCredits" type="Label" parent="Shop/Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+theme_override_font_sizes/font_size = 21
+horizontal_alignment = 1
+
+[node name="Rows" type="VBoxContainer" parent="Shop/Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CloseButton" type="Button" parent="Shop/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+focus_mode = 0
+text = "Вернуться в бой (B)"
+
+[node name="BuySound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("ui_buy")
+volume_db = -10.0
+bus = &"SFX"
+
+[node name="DenySound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("ui_deny")
+volume_db = -14.0
+bus = &"SFX"
+
+[node name="ThrowSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("grenade_throw")
+volume_db = -9.0
+bus = &"SFX"

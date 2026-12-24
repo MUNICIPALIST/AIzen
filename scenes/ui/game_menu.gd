@@ -30,6 +30,7 @@ func _ready() -> void:
 	_waves.all_waves_cleared.connect(_finish.bind("Победа!"))
 	_resume_button.pressed.connect(_resume)
 	_restart_button.pressed.connect(_restart)
+	%EndlessButton.pressed.connect(func() -> void: (_waves as DefenseWaves).continue_endless())
 	_waves.match_restarted.connect(_on_match_restarted)
 	_main_menu_button.pressed.connect(_go_to_main_menu)
 	%SettingsButton.pressed.connect(%SettingsPanel.open)
@@ -60,6 +61,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _open(title: String, can_resume: bool) -> void:
 	_title.text = title
 	_info.text = "Волна %d из %d\nОчки: %d" % [_waves.wave, _waves.robots_per_wave.size(), _waves.score]
+	if _waves.is_endless:
+		_info.text = "Волна %d\nОчки: %d" % [_waves.wave, _waves.score]
+	var summary: String = _waves.get_summary()
+	if summary:
+		_info.text += "\n" + summary
+	%EndlessButton.visible = _waves is DefenseWaves and _waves.outcome == WaveManager.Outcome.VICTORY
 	if Network.is_online() and not can_resume:
 		_info.text += "\nНовый бой начнётся сам"
 	_resume_button.visible = can_resume

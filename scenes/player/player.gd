@@ -72,6 +72,9 @@ const ARMOR: StandardMaterial3D = preload("res://assets/models/hero/hero_materia
 const FLAG_ON_FLOOR: int = 1
 const FLAG_COMBAT: int = 2
 
+## Наш выстрел попал во врага.
+signal hit_confirmed(is_kill: bool)
+
 ## Номер игрока в сети. В одиночной игре всегда 1.
 var peer_id: int = 1
 ## Место в команде, от 0 до 3: цвет и точка появления.
@@ -92,6 +95,9 @@ var _wait_for_trigger_release: bool = false
 ## Насколько камеру можно сдвинуть вбок, не задев стену.
 var _free_shoulder_offset: float = 0.0
 var _fall_tween: Tween
+## Отдача, которую ещё предстоит показать и вернуть назад, в радианах.
+var _kick: float = 0.0
+var _kick_return: float = 0.0
 
 @onready var health: Health = $Health
 @onready var _visual: Node3D = $Visual
@@ -102,6 +108,7 @@ var _fall_tween: Tween
 @onready var _animation: HeroAnimation = $AnimationTree
 @onready var _motion: NetMotion = $Motion
 @onready var _sounds: HeroSounds = $Sounds
+@onready var _view_model: ViewModel = $CameraPivot/SpringArm3D/Camera3D/ViewModel
 @onready var _name_label: Label3D = $NameLabel
 
 
@@ -115,6 +122,8 @@ func _ready() -> void:
 	health.died.connect(_die)
 	health.revived.connect(_stand_up)
 	_blaster.fired.connect(_on_fired)
+	_blaster.hit_confirmed.connect(hit_confirmed.emit)
+	_view_model.set_weapon(_blaster.weapon)
 	# Пока по сети ничего не пришло, герой стоит там, где появился.
 	_motion.net_position = global_position
 	_apply_slot_look()
@@ -161,6 +170,9 @@ func _process(delta: float) -> void:
 	else:
 		_camera_pivot.global_position = body_position + Vector3.UP * camera_height
 	_update_camera_zoom(delta)
+	_update_kick(delta)
+	if is_first_person:
+		_view_model.update(Vector2(velocity.x, velocity.z).length(), is_on_floor(), _is_aiming, delta)
 
 
 ## Вызывается ровно 60 раз в секунду. Всё движение считаем здесь.
@@ -306,7 +318,46 @@ func _update_weapon(delta: float) -> void:
 		_blaster.rotation.x = _spring_arm.rotation.x
 		var body_point: Vector3 = global_position + Vector3.UP * _blaster.position.y
 		_animation.raise_gun(_spring_arm.rotation.x)
-		_blaster.shoot(_find_aim_point(), body_point, _animation.get_barrel_tip(), [get_rid()])
+		var barrel_tip: Vector3 = _view_model.get_barrel_tip() if is_first_person else _animation.get_barrel_tip()
+		_blaster.shoot(_find_aim_point(), body_point, barrel_tip, [get_rid()], _is_aiming)
+		_view_model.fire(0.35 + _blaster.weapon.kick * 0.3)
+		_kick += deg_to_rad(_blaster.weapon.kick)
+
+
+## Меняет оружие. Пользуется им магазин обороны.
+func set_weapon(weapon: WeaponData) -> void:
+	_blaster.set_weapon(weapon)
+	_view_model.set_weapon(weapon)
+	_animation.set_weapon(weapon)
+	# Новая насадка тоже должна спрятаться, если смотрим из глаз.
+	_apply_view()
+
+
+func get_weapon() -> WeaponData:
+	return _blaster.weapon
+
+
+func set_fire_speed(value: float) -> void:
+	_blaster.fire_speed = value
+
+
+## Куда смотрит прицел: точка на стене, на земле или на враге.
+func get_look_point() -> Vector3:
+	return _find_aim_point()
+
+
+func is_controlled() -> bool:
+	return _is_controlled
+
+
+## Отдача: прицел подпрыгивает быстро, а возвращается плавно и не до конца.
+func _update_kick(delta: float) -> void:
+	var up: float = _kick * (1.0 - exp(-30.0 * delta))
+	_kick -= up
+	_kick_return += up * 0.7
+	var down: float = _kick_return * (1.0 - exp(-6.0 * delta))
+	_kick_return -= down
+	_spring_arm.rotation.x = clampf(_spring_arm.rotation.x + up - down, deg_to_rad(min_pitch), deg_to_rad(max_pitch))
 
 
 ## Рассказывает анимациям и звукам, что сейчас делает герой.
@@ -360,12 +411,20 @@ func _measure_shoulder_space() -> void:
 
 func _update_camera_zoom(delta: float) -> void:
 	var weight: float = 1.0 - exp(-aim_blend_speed * delta)
+	var scope_fov: float = _blaster.weapon.aim_fov
+	var is_scoped: bool = _is_aiming and scope_fov > 0.0
+	# В прицел снайперки своя рука не видна.
+	_view_model.visible = is_first_person and not (is_scoped and _camera.fov < 35.0)
 	if is_first_person:
-		_camera.fov = lerpf(_camera.fov, aim_first_person_fov if _is_aiming else first_person_fov, weight)
+		var target_fov: float = first_person_fov
+		if _is_aiming:
+			target_fov = scope_fov if is_scoped else aim_first_person_fov
+		_camera.fov = lerpf(_camera.fov, target_fov, weight)
 		return
 	var distance: float = aim_camera_distance if _is_aiming else camera_distance
 	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, distance, weight)
-	_camera.fov = lerpf(_camera.fov, aim_camera_fov if _is_aiming else camera_fov, weight)
+	var aim_fov: float = scope_fov if is_scoped else aim_camera_fov
+	_camera.fov = lerpf(_camera.fov, aim_fov if _is_aiming else camera_fov, weight)
 	# От стены отодвигаемся сразу, обратно возвращаемся плавно.
 	var offset: float = lerpf(_spring_arm.position.x, _free_shoulder_offset, weight)
 	_spring_arm.position.x = minf(offset, _free_shoulder_offset)
@@ -373,7 +432,10 @@ func _update_camera_zoom(delta: float) -> void:
 
 ## Включает выбранный вид: от первого или от третьего лица.
 func _apply_view() -> void:
-	_animation.set_head_hidden(is_first_person)
+	# Из глаз своё тело не видно, остаётся только тень. Руку рисует ViewModel.
+	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if is_first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_view_model.visible = is_first_person
 	# Рука с пушкой совсем близко: обычная камера её бы срезала.
 	_blaster.set_flash_size(0.35 if is_first_person else 1.0)
 	_camera.near = 0.03 if is_first_person else 0.05
@@ -395,6 +457,7 @@ func _rotate_camera(mouse_delta: Vector2) -> void:
 	mouse_delta *= _camera.fov / (first_person_fov if is_first_person else camera_fov) * GameSettings.mouse_speed
 	# Влево/вправо крутим опору, вверх/вниз — только «палку» с камерой.
 	_camera_pivot.rotation.y -= deg_to_rad(mouse_delta.x * mouse_sensitivity)
+	_view_model.add_sway(mouse_delta)
 	var pitch: float = _spring_arm.rotation.x - deg_to_rad(mouse_delta.y * mouse_sensitivity)
 	_spring_arm.rotation.x = clampf(pitch, deg_to_rad(min_pitch), deg_to_rad(max_pitch))
 

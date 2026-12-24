@@ -11,6 +11,8 @@ const BARREL_TIP := Vector3(0.0, 0.32, 0.017)
 ## Какую часть наклона повторяет голова.
 const HEAD_FOLLOW: float = 0.5
 
+## Расстояние от кисти до конца ствола: у насадок оно разное.
+var barrel_length: float = BARREL_TIP.y
 ## 0 — рука свободна, 1 — целится.
 var weight: float = 0.0
 ## Наклон прицела в радианах, вверх — плюс.
@@ -38,7 +40,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 ## Конец ствола в мире с учётом доворота: отсюда рисуем лазер.
 func get_barrel_tip() -> Vector3:
 	var shoulder: Vector3 = _skeleton.get_bone_global_pose(_arm).origin
-	var tip: Vector3 = _skeleton.get_bone_global_pose(_hand) * BARREL_TIP
+	var tip: Vector3 = _skeleton.get_bone_global_pose(_hand) * Vector3(BARREL_TIP.x, barrel_length, BARREL_TIP.z)
 	return _skeleton.global_transform * (shoulder + _get_arm_turn() * (tip - shoulder))
 
 

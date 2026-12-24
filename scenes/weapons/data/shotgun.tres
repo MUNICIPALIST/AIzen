@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scenes/weapons/weapon_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/weapons/shotgun.glb" id="2"]
+[ext_resource type="Material" path="res://scenes/weapons/data/beam_orange.tres" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/weapon_shotgun.wav" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "Дробовик"
+hint = "валит толпу вблизи"
+price = 150
+damage = 1
+fire_interval = 0.7
+max_range = 32.0
+pellets = 9
+spread = 5.0
+aim_spread = 3.2
+kick = 2.6
+volume_db = -4.0
+barrel_length = 0.4
+beam_width = 0.7
+flash_color = Color(1, 0.6, 0.25, 1)
+model = ExtResource("2")
+beam_material = ExtResource("3")
+sound = ExtResource("4")

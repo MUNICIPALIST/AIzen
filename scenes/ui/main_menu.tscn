@@ -68,7 +68,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 0
-text = "Оборона (прототип)"
+text = "Оборона базы"
 
 [node name="Separator" type="HSeparator" parent="Center/Panel/Box"]
 layout_mode = 2

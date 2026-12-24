@@ -96,6 +96,8 @@ func fire() -> void:
 	if _kind == Turret.Kind.CRYO:
 		_effects.get_node("Frost").restart()
 		return
+	if _kind != Turret.Kind.GUN:
+		CameraShake.add(get_viewport().get_camera_3d(), get_muzzle(), 0.22)
 	var flash: MeshInstance3D = _effects.get_node("Flash")
 	var light: OmniLight3D = _effects.get_node("Light")
 	var size: float = 0.5 if _kind == Turret.Kind.GUN else 1.5

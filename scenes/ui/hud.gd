@@ -38,10 +38,16 @@ func watch(player: Player) -> void:
 	# Подписываемся на сигналы: герой ничего не знает об экране,
 	# он просто сообщает, что здоровье изменилось.
 	player.health.changed.connect(_on_health_changed)
+	player.hit_confirmed.connect(_on_hit_confirmed)
 	if Network.is_online():
 		player.health.died.connect(show_status.bind("Тебя сбили! Вернёшься с новой волной"))
 		player.health.revived.connect(_announce.bind("Снова в бою!"))
 		_announce("Приготовься!")
+
+
+## Крупное предупреждение посреди боя.
+func show_big(text: String) -> void:
+	_announce(text)
 
 
 ## Надпись, которая остаётся на экране, пока её не сменит другая.
@@ -61,6 +67,14 @@ func _on_health_changed(current: int, maximum: int) -> void:
 	_last_health = current
 
 
+func _on_hit_confirmed(is_kill: bool) -> void:
+	$Crosshair.show_hit(is_kill)
+	if is_kill:
+		$KillSound.play()
+	else:
+		$HitSound.play()
+
+
 func _flash() -> void:
 	if _flash_tween:
 		_flash_tween.kill()
@@ -70,12 +84,17 @@ func _flash() -> void:
 
 
 func _on_wave_started(number: int, total: int) -> void:
-	_wave_label.text = "Волна %d из %d" % [number, total]
+	var waves: WaveManager = get_tree().get_first_node_in_group("wave_manager")
+	_wave_label.text = "Волна %d" % number if waves.is_endless else "Волна %d из %d" % [number, total]
 	_announce("Волна %d" % number)
 	$WaveSound.play()
 
 
 func _on_match_restarted() -> void:
+	var waves: WaveManager = get_tree().get_first_node_in_group("wave_manager")
+	if waves.is_endless:
+		_announce("Бесконечные волны!")
+		return
 	_wave_label.text = ""
 	_announce("Новый бой!")
 
