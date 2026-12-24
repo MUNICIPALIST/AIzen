@@ -7,11 +7,17 @@ extends Node3D
 signal fired(to: Vector3, has_hit: bool, normal: Vector3)
 ## Луч попал во врага. is_kill — этот выстрел его добил.
 signal hit_confirmed(is_kill: bool)
+## Выстрел задел хотя бы одного моба: один раз, даже если лучей много.
+signal attack_landed
 
 ## Чем стреляем. Сам бластер описан в data/blaster.tres.
 @export var weapon: WeaponData
 ## Во сколько раз быстрее обычного стреляет любое оружие (улучшение из магазина).
 @export var fire_speed: float = 1.0
+
+## Критический удар: вероятность и во сколько раз он сильнее.
+var crit_chance: float = 0.0
+var crit_power: float = 2.0
 
 const LASER_BEAM: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
 const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
@@ -21,6 +27,7 @@ const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
 const HIT_LAYERS: int = 1 | 4 | 8
 
 var _cooldown: float = 0.0
+var _has_hit_robot: bool = false
 var _flash_tween: Tween
 
 @onready var _muzzle: Marker3D = $Muzzle
@@ -65,6 +72,7 @@ func can_shoot() -> bool:
 ## попадание считаем от неподвижной точки Muzzle, а рисуем от настоящего ствола.
 func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude: Array[RID], is_aiming: bool = false) -> void:
 	_cooldown = weapon.fire_interval / fire_speed
+	_has_hit_robot = false
 	var from: Vector3 = _muzzle.global_position
 
 	# Если дуло просунулось сквозь стену, выстрел должен попасть в эту стену.
@@ -82,6 +90,8 @@ func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude
 		direction = forward
 	for i in weapon.pellets:
 		_shoot_ray(from, _scatter(direction, is_aiming), barrel_tip, exclude, i == 0)
+	if _has_hit_robot:
+		attack_landed.emit()
 
 
 ## Один луч: пробивает врагов, пока хватает силы, и останавливается у стены.
@@ -121,9 +131,37 @@ func _deal_damage(target: Object) -> void:
 	# У робота попадаем в точную форму, а здоровье хранит он сам.
 	var owner_node: Object = target.robot if "robot" in target else target
 	var life: Health = owner_node.health if "health" in owner_node and owner_node.health is Health else null
-	var is_kill: bool = life != null and life.is_alive() and life.current <= weapon.damage
-	target.take_damage(weapon.damage)
+	var damage: int = weapon.damage
+	if owner_node is Robot:
+		_has_hit_robot = true
+		if randf() < crit_chance:
+			# Урон целый: половинку округляем случайно, в среднем выходит честно.
+			damage = floori(weapon.damage * crit_power + randf())
+			_show_crit(owner_node, damage)
+	var is_kill: bool = life != null and life.is_alive() and life.current <= damage
+	target.take_damage(damage)
 	hit_confirmed.emit(is_kill)
+
+
+## Оранжевое число над мобом.
+func _show_crit(robot: Robot, damage: int) -> void:
+	var label := Label3D.new()
+	label.text = "КРИТ %d" % damage
+	label.modulate = Color(1.0, 0.5, 0.1)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.fixed_size = true
+	label.pixel_size = 0.001
+	label.font_size = 44
+	label.outline_size = 12
+	label.no_depth_test = true
+	label.top_level = true
+	add_child(label)
+	label.global_position = robot.get_aim_point() + Vector3(randf_range(-0.4, 0.4), 0.6, 0.0)
+	label.reset_physics_interpolation()
+	var tween: Tween = label.create_tween().set_parallel()
+	tween.tween_property(label, "global_position:y", label.global_position.y + 0.9, 0.55)
+	tween.tween_property(label, "modulate:a", 0.0, 0.55).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(label.queue_free)
 
 
 ## Показывает выстрел: луч, вспышку у ствола, искры и звук. Урона не наносит.

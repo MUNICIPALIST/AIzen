@@ -29,6 +29,7 @@ enum State {
 ## На какую высоту целиться, чтобы попасть в середину.
 @export var aim_height: float = 0.9
 
+const XRAY: Material = preload("res://scenes/enemies/xray.tres")
 const BOLT: PackedScene = preload("res://scenes/enemies/robot_bolt.tscn")
 const WRECK: PackedScene = preload("res://scenes/enemies/robot_wreck.tscn")
 const MATERIAL: StandardMaterial3D = preload("res://assets/models/robot/robot_material.tres")
@@ -69,6 +70,7 @@ var _charge_time: float = 0.0
 ## Замороженный робот медленнее: 1 — обычная скорость, 0.5 — вдвое ниже.
 var _speed_factor: float = 1.0
 var _chill_time: float = 0.0
+var _blind_time: float = 0.0
 
 @onready var health: Health = $Health
 @onready var _agent: NavigationAgent3D = $NavigationAgent3D
@@ -112,13 +114,19 @@ func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		return
 	_update_chill(delta)
+	_update_blind(delta)
 	if not Network.is_host():
 		_motion.follow(self, _visual, delta)
 		_animate(_motion.net_flags & FLAG_WARNING)
 		return
 	if not is_flying and not is_on_floor():
 		velocity += get_gravity() * delta
-	_think(delta)
+	if _blind_time > 0.0:
+		# Ничего не видит: стоит на месте.
+		state = State.CHASE
+		_move(Vector3.ZERO, delta)
+	else:
+		_think(delta)
 	move_and_slide()
 	var is_warning: bool = state == State.ATTACK and _attack_timer <= WARNING_TIME
 	_animate(is_warning)
@@ -150,6 +158,25 @@ func chill(factor: float, time: float) -> void:
 	_flash_material.albedo_color = Color(0.45, 0.8, 1.0, 0.45)
 
 
+## Ослепляет на время: моб не ходит и не стреляет.
+func blind(time: float) -> void:
+	_blind_time = time
+	_flash_material.albedo_color = Color(1.0, 0.95, 0.5, 0.5)
+
+
+func _update_blind(delta: float) -> void:
+	if _blind_time <= 0.0:
+		return
+	_blind_time -= delta
+	if _blind_time <= 0.0:
+		_flash_material.albedo_color = Color(1.0, 0.75, 0.6, 0.0)
+
+
+## Показывает моба красным силуэтом сквозь стены.
+func reveal(value: bool) -> void:
+	_flash_material.next_pass = XRAY if value else null
+
+
 func _update_chill(delta: float) -> void:
 	if _chill_time <= 0.0:
 		return
@@ -175,12 +202,14 @@ func _on_health_changed(current: int, _maximum: int) -> void:
 ## Выбирает ближайшего живого героя.
 func _choose_target() -> void:
 	var best: Player = _target as Player if is_instance_valid(_target) and _target.health.is_alive() else null
+	if best and best.is_hidden:
+		best = null
 	var best_distance: float = INF
 	if best:
 		best_distance = global_position.distance_to(best.global_position) - SWITCH_DISTANCE
 	for hero: Player in get_tree().get_nodes_in_group("player"):
 		var distance: float = global_position.distance_to(hero.global_position)
-		if hero.health.is_alive() and distance < best_distance:
+		if hero.health.is_alive() and not hero.is_hidden and distance < best_distance:
 			best = hero
 			best_distance = distance
 	# Далёкий герой не отвлекает от базы.
@@ -329,7 +358,7 @@ func _animate(is_warning: bool) -> void:
 ## Робот белеет на мгновение и вздрагивает.
 func _flash() -> void:
 	$HitSound.play()
-	if _chill_time > 0.0:
+	if _chill_time > 0.0 or _blind_time > 0.0:
 		return
 	if _flash_tween:
 		_flash_tween.kill()

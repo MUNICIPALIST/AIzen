@@ -112,7 +112,7 @@ func _shoot() -> void:
 		if _target is Structure:
 			_target.take_robot_damage(damage)
 		elif _target is Player:
-			_target.take_damage(damage)
+			_target.take_damage(damage, Player.Source.MELEE)
 		return
 	var side: Vector3 = _visual.global_basis.x.normalized() * bolt_spacing
 	var body_point := Vector3(global_position.x, _muzzle.global_position.y, global_position.z)

@@ -43,6 +43,8 @@ var _placing: int = -1
 var _ghost: Node3D
 var _ghost_point: Vector3 = NOWHERE
 var _place_problem: String = ""
+## Сколько осталось до возвращения героя.
+var _return_time: float = 0.0
 
 @onready var _camera: Camera3D = $Camera
 @onready var _build_buttons: Dictionary[Turret.Kind, Button] = {
@@ -64,6 +66,7 @@ func _ready() -> void:
 	%UseButton.pressed.connect(func() -> void: _use_turret(_pad.turret))
 	%SellButton.pressed.connect(_sell)
 	%StrikeButton.pressed.connect(_toggle_strike)
+	%CommandButtons.hide()
 	waves.credits_changed.connect(func(_credits: int) -> void: _update_panel())
 	waves.core.health.changed.connect(_on_core_changed)
 	_on_core_changed(waves.core.health.current, waves.core.health.maximum)
@@ -98,6 +101,7 @@ func _process(delta: float) -> void:
 		$StrikeRing.global_position = _get_ground_point(get_viewport().get_mouse_position())
 	if _placing >= 0:
 		_update_ghost()
+	_return_time = maxf(_return_time - delta, 0.0) if not _hero.health.is_alive() else waves.hero_respawn_delay
 	_update_labels()
 
 
@@ -299,6 +303,7 @@ func _set_mode(value: Mode) -> void:
 	_set_striking(false)
 	_stop_placing()
 	_select(null)
+	%CommandButtons.visible = mode == Mode.COMMAND
 	%StrikeButton.visible = mode == Mode.COMMAND
 	get_tree().call_group("crosshair", "set_visible", mode != Mode.COMMAND)
 
@@ -395,9 +400,9 @@ func _update_labels() -> void:
 			if _find_near_turret():
 				text = "E — сесть за башню     " + text
 			if not _hero.health.is_alive():
-				text = "Герой вернётся через несколько секунд     Tab — командир"
+				text = "Герой вернётся через %d с     Tab — командир" % ceili(_return_time)
 		Mode.COMMAND:
-			text = "1–4 — построить     Клик по башне — улучшить     WASD и колёсико — камера     Tab — герой"
+			text = "1–4 — построить     Клик по башне — улучшить\nWASD и колёсико — камера     Tab — герой"
 			if _is_striking:
 				text = "Клик — ударить сюда     Правая кнопка — отмена"
 			elif _placing >= 0:

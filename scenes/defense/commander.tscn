@@ -270,6 +270,34 @@ layout_mode = 2
 focus_mode = 0
 text = "Продать"
 
+[node name="CommandButtons" type="HBoxContainer" parent="UI"]
+unique_name_in_owner = true
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -290.0
+offset_top = -124.0
+offset_right = -26.0
+offset_bottom = -84.0
+theme_override_constants/separation = 8
+
+[node name="SkillsButton" type="Button" parent="UI/CommandButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 14
+text = "T  Прокачка"
+
+[node name="ShopButton" type="Button" parent="UI/CommandButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 14
+text = "B  Магазин"
+
 [node name="StrikeButton" type="Button" parent="UI"]
 unique_name_in_owner = true
 anchor_left = 1.0

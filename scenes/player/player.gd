@@ -77,8 +77,12 @@ const ARMOR: StandardMaterial3D = preload("res://assets/models/hero/hero_materia
 ## Признаки, которые передаём по сети одним числом.
 const FLAG_ON_FLOOR: int = 1
 const FLAG_COMBAT: int = 2
+const FLAG_HIDDEN: int = 4
 ## Выше этого бита в том же числе лежит снаряжение, см. HeroGear.pack.
 const GEAR_SHIFT: int = 4
+
+## Чем ранили: от выстрелов и от ударов вблизи защищают разные навыки.
+enum Source { OTHER, SHOT, MELEE }
 
 ## Наш выстрел попал во врага.
 signal hit_confirmed(is_kill: bool)
@@ -95,10 +99,20 @@ static var is_first_person: bool = false
 
 ## Купил саморемонт. Лечит тот, кто решает игру.
 var has_regen: bool = false
+## Прокачка: навык и сколько в нём ступеней. Знают сервер и сам игрок.
+var skills: Dictionary[String, int] = {}
+## Невидим для мобов.
+var is_hidden: bool = false
+## Пока больше нуля, герой летит в рывке.
+var dash_time: float = 0.0
 var regen_wait: float = 0.0
 
 ## Оружие и ступени улучшений одним числом.
 var _gear: int = 0
+var _dash_velocity: Vector3
+## Доля урона, которую защита ещё не превратила в целую единицу.
+var _damage_rest: float = 0.0
+var _last_drain: int = 0
 var _last_flash: int = 0
 var _spawn_transform: Transform3D
 ## Курсор захвачен игрой, значит, игрок управляет героем.
@@ -115,6 +129,7 @@ var _kick: float = 0.0
 var _kick_return: float = 0.0
 
 @onready var health: Health = $Health
+@onready var abilities: HeroAbilities = $Abilities
 @onready var _visual: Node3D = $Visual
 @onready var _camera_pivot: Node3D = $CameraPivot
 @onready var _spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
@@ -138,6 +153,7 @@ func _ready() -> void:
 	health.revived.connect(_stand_up)
 	_blaster.fired.connect(_on_fired)
 	_blaster.hit_confirmed.connect(hit_confirmed.emit)
+	_blaster.attack_landed.connect(_drain_life)
 	_view_model.set_weapon(_blaster.weapon)
 	# Пока по сети ничего не пришло, герой стоит там, где появился.
 	_motion.net_position = global_position
@@ -205,8 +221,13 @@ func _physics_process(delta: float) -> void:
 	_stance_time_left -= delta
 	_measure_shoulder_space()
 
-	_apply_gravity_and_jump(delta)
-	_apply_movement(delta)
+	if dash_time > 0.0:
+		dash_time -= delta
+		# После рывка остаётся немного разгона.
+		velocity = _dash_velocity if dash_time > 0.0 else _dash_velocity * 0.2
+	else:
+		_apply_gravity_and_jump(delta)
+		_apply_movement(delta)
 	# Двигает тело по velocity и само обрабатывает стены, пол и склоны.
 	move_and_slide()
 	_update_weapon(delta)
@@ -225,6 +246,8 @@ func _follow_network(delta: float) -> void:
 	var local_velocity: Vector3 = _visual.global_basis.inverse() * velocity
 	var on_floor: bool = _motion.net_flags & FLAG_ON_FLOOR
 	var in_combat: bool = _motion.net_flags & FLAG_COMBAT
+	if bool(_motion.net_flags & FLAG_HIDDEN) != is_hidden:
+		set_hidden(not is_hidden)
 	if _motion.net_flags >> GEAR_SHIFT != _gear:
 		_apply_gear(_motion.net_flags >> GEAR_SHIFT)
 	_animation.update(local_velocity, on_floor, in_combat, _motion.net_pitch, delta)
@@ -238,23 +261,90 @@ func _publish() -> void:
 	var flags: int = FLAG_ON_FLOOR if is_on_floor() else 0
 	if _is_in_combat_stance():
 		flags |= FLAG_COMBAT
+	if is_hidden:
+		flags |= FLAG_HIDDEN
 	flags |= _gear << GEAR_SHIFT
 	_motion.publish(self, _visual.rotation.y, _spring_arm.rotation.x, flags)
 
 
 ## Этот метод вызывают заряд робота и бластер товарища.
-func take_damage(amount: int) -> void:
+func take_damage(amount: int, source: Source = Source.OTHER) -> void:
 	if Network.is_host():
-		health.take_damage(amount)
+		_hurt(amount, source)
 	else:
-		_request_damage.rpc_id(1, amount)
+		_request_damage.rpc_id(1, amount, source)
 
 
 ## Игрок сообщает серверу о попадании: робота в него самого или своём в товарища.
 @rpc("any_peer", "call_remote", "reliable")
-func _request_damage(amount: int) -> void:
+func _request_damage(amount: int, source: int) -> void:
 	if Network.is_host() and _is_player(multiplayer.get_remote_sender_id()):
-		health.take_damage(clampi(amount, 0, health.maximum))
+		_hurt(clampi(amount, 0, health.maximum), source)
+
+
+## Уменьшает урон на защиту. Здоровье целое, поэтому дробную часть копим.
+func _hurt(amount: int, source: int) -> void:
+	var defense: float = 0.0
+	if source == Source.SHOT:
+		defense = HeroSkills.get_bonus(skills, "shot_defense")
+	elif source == Source.MELEE:
+		defense = HeroSkills.get_bonus(skills, "melee_defense")
+	_damage_rest += amount * (1.0 - defense)
+	# Крошечная прибавка прячет ошибки округления.
+	var whole: int = floori(_damage_rest + 0.001)
+	_damage_rest = maxf(_damage_rest - whole, 0.0)
+	health.take_damage(whole)
+
+
+## Вампиризм: попадание иногда возвращает единицу здоровья.
+func _drain_life() -> void:
+	if randf() < HeroSkills.get_bonus(skills, "vampirism"):
+		_ask_drain.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_drain() -> void:
+	if not Network.is_host() or (Network.is_online() and multiplayer.get_remote_sender_id() != peer_id):
+		return
+	# Чаще, чем стреляет самая быстрая пушка, лечить нельзя.
+	if skills.get("vampirism", 0) == 0 or Engine.get_physics_frames() - _last_drain < 2:
+		return
+	_last_drain = Engine.get_physics_frames()
+	if health.is_alive() and health.current < health.maximum:
+		health.current += 1
+
+
+## Прокачка изменилась: пересчитываем то, что от неё зависит.
+func apply_skills() -> void:
+	_blaster.crit_chance = HeroSkills.get_bonus(skills, "crit_chance")
+	_blaster.crit_power = HeroSkills.BASE_CRIT_POWER + HeroSkills.get_bonus(skills, "crit_power")
+	_update_fire_speed()
+
+
+## Темп стрельбы: ускоритель из магазина и навык этого оружия.
+func _update_fire_speed() -> void:
+	var id: String = HeroGear.WEAPON_IDS[HeroGear.unpack_weapon(_gear)]
+	var shop: float = 1.0 + HeroGear.FIRE_SPEED_STEP * HeroGear.unpack_levels(_gear).speed
+	set_fire_speed(shop * (1.0 + HeroSkills.get_bonus(skills, "rate_" + id)))
+
+
+func dash(dash_velocity: Vector3, time: float) -> void:
+	_dash_velocity = dash_velocity
+	dash_time = time
+
+
+func teleport(point: Vector3) -> void:
+	global_position = point
+	velocity = Vector3.ZERO
+	reset_physics_interpolation()
+
+
+## Невидимка почти прозрачна: её видно только своей команде.
+func set_hidden(value: bool) -> void:
+	is_hidden = value
+	for root: Node in [$Visual, _view_model]:
+		for mesh: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+			mesh.transparency = 0.8 if value else 0.0
 
 
 ## Есть ли в игре герой с таким номером. Тем, кто не вошёл в бой, сервер не верит.
@@ -278,7 +368,7 @@ func _apply_gravity_and_jump(delta: float) -> void:
 		velocity += gravity * delta
 	elif _is_controlled and Input.is_action_just_pressed("jump"):
 		# Формула из школьной физики: какая скорость нужна для такой высоты.
-		velocity.y = sqrt(2.0 * gravity.length() * jump_height)
+		velocity.y = sqrt(2.0 * gravity.length() * jump_height * (1.0 + HeroSkills.get_bonus(skills, "jump")))
 
 
 func _apply_movement(delta: float) -> void:
@@ -294,6 +384,7 @@ func _apply_movement(delta: float) -> void:
 		speed = aim_walk_speed
 	elif Input.is_action_pressed("sprint"):
 		speed = sprint_speed
+	speed *= 1.0 + HeroSkills.get_bonus(skills, "run")
 	var acceleration: float = ground_acceleration if is_on_floor() else air_acceleration
 
 	# Меняем только горизонтальную скорость, вертикальной занят прыжок.
@@ -367,8 +458,10 @@ func _apply_gear(value: int) -> void:
 	var levels: Dictionary[String, int] = HeroGear.unpack_levels(value)
 	if levels != HeroGear.unpack_levels(_gear):
 		_animation.wear(levels)
-		set_fire_speed(1.0 + HeroGear.FIRE_SPEED_STEP * levels.speed)
 	_gear = value
+	_update_fire_speed()
+	if is_hidden:
+		set_hidden(true)
 	if is_local:
 		# Новые детали тоже должны спрятаться, если смотрим из глаз.
 		_apply_view()

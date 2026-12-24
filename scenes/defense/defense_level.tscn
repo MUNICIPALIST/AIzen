@@ -31,6 +31,7 @@
 [ext_resource type="PackedScene" path="res://assets/models/center_base/habitat.glb" id="e29"]
 [ext_resource type="Shader" path="res://scenes/defense/snow_sky.gdshader" id="e30"]
 [ext_resource type="Script" path="res://scenes/defense/snowy.gd" id="e31"]
+[ext_resource type="PackedScene" path="res://scenes/defense/skills_menu.tscn" id="skills"]
 [ext_resource type="PackedScene" path="res://scenes/defense/arsenal.tscn" id="arsenal"]
 [ext_resource type="AudioStream" path="res://assets/audio/wind_loop.wav" id="wind"]
 [ext_resource type="AudioStream" path="res://assets/audio/music_battle.mp3" id="music"]
@@ -44,6 +45,9 @@
 [ext_resource type="Script" path="res://scenes/levels/session.gd" id="session"]
 [ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_defense.tres" id="sync"]
 [ext_resource type="PackedScene" path="res://scenes/defense/enemy_portal.tscn" id="portal"]
+
+[sub_resource type="BoxShape3D" id="bound"]
+size = Vector3(31.5, 60, 1)
 
 [sub_resource type="NavigationMesh" id="NavigationMesh_level"]
 geometry_parsed_geometry_type = 1
@@ -1038,6 +1042,70 @@ rotation = Vector3(0, -5.23599, 0)
 use_collision = true
 size = Vector3(4.6, 2.6, 4.6)
 
+[node name="HeroBounds" type="StaticBody3D" parent="."]
+collision_layer = 16
+collision_mask = 0
+
+[node name="Side1" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(0.000, 30, -57.000)
+rotation = Vector3(0, 0.00000, 0)
+shape = SubResource("bound")
+
+[node name="Side2" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(28.500, 30, -49.363)
+rotation = Vector3(0, -0.52360, 0)
+shape = SubResource("bound")
+
+[node name="Side3" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(49.363, 30, -28.500)
+rotation = Vector3(0, -1.04720, 0)
+shape = SubResource("bound")
+
+[node name="Side4" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(57.000, 30, -0.000)
+rotation = Vector3(0, -1.57080, 0)
+shape = SubResource("bound")
+
+[node name="Side5" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(49.363, 30, 28.500)
+rotation = Vector3(0, -2.09440, 0)
+shape = SubResource("bound")
+
+[node name="Side6" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(28.500, 30, 49.363)
+rotation = Vector3(0, -2.61799, 0)
+shape = SubResource("bound")
+
+[node name="Side7" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(0.000, 30, 57.000)
+rotation = Vector3(0, -3.14159, 0)
+shape = SubResource("bound")
+
+[node name="Side8" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(-28.500, 30, 49.363)
+rotation = Vector3(0, -3.66519, 0)
+shape = SubResource("bound")
+
+[node name="Side9" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(-49.363, 30, 28.500)
+rotation = Vector3(0, -4.18879, 0)
+shape = SubResource("bound")
+
+[node name="Side10" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(-57.000, 30, 0.000)
+rotation = Vector3(0, -4.71239, 0)
+shape = SubResource("bound")
+
+[node name="Side11" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(-49.363, 30, -28.500)
+rotation = Vector3(0, -5.23599, 0)
+shape = SubResource("bound")
+
+[node name="Side12" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(-28.500, 30, -49.363)
+rotation = Vector3(0, -5.75959, 0)
+shape = SubResource("bound")
+
 [node name="Decor" type="Node3D" parent="."]
 script = ExtResource("e31")
 snow = ExtResource("e4")
@@ -1903,6 +1971,10 @@ stream = ExtResource("wind")
 volume_db = -26.0
 autoplay = true
 bus = &"SFX"
+
+[node name="SkillsMenu" parent="." node_paths=PackedStringArray("waves", "commander") instance=ExtResource("skills")]
+waves = NodePath("../WaveManager")
+commander = NodePath("../Commander")
 
 [node name="GameMenu" parent="." instance=ExtResource("menu")]
 

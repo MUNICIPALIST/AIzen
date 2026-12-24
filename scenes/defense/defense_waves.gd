@@ -12,6 +12,8 @@ signal boss_appeared(boss: Monster)
 ## Наша покупка удалась: предмет и сколько ступеней теперь есть.
 signal bought(item: String, count: int)
 signal buy_refused
+## Наш навык стал выше.
+signal skill_learned(id: String)
 
 const SCENES: Dictionary[String, PackedScene] = {
 	"robot": preload("res://scenes/enemies/robot.tscn"),
@@ -63,7 +65,7 @@ const NAMES: Dictionary[String, String] = {
 @export var mobs_per_teammate: float = 0.5
 @export var credits_per_teammate: int = 150
 ## Через сколько секунд погибший герой возвращается.
-@export var hero_respawn_delay: float = 5.0
+@export var hero_respawn_delay: float = 12.0
 
 var credits: int = 0:
 	set(value):
@@ -408,6 +410,8 @@ func stop_match() -> void:
 	for hero: Player in heroes:
 		hero.health.maximum = Player.BASE_HEALTH
 		hero.has_regen = false
+		hero.skills.clear()
+		hero.abilities.reset()
 	kills = 0
 	earned = 0
 	fight_time = 0.0
@@ -449,6 +453,15 @@ func request_strike(point: Vector3) -> void:
 
 func request_buy(item: String) -> void:
 	_ask_buy.rpc_id(1, item)
+
+
+func request_skill(id: String) -> void:
+	_ask_skill.rpc_id(1, id)
+
+
+## Сколько очков прокачки у героя ещё не потрачено.
+func get_free_points(hero: Player) -> int:
+	return HeroSkills.get_total_points(earned) - HeroSkills.get_spent(hero.skills)
 
 
 # --- Решает сервер (или сама игра, если игрок один) ---
@@ -551,6 +564,17 @@ func _ask_buy(item: String) -> void:
 	_answer_buy.rpc_id(peer, item, count + 1)
 
 
+@rpc("any_peer", "call_local", "reliable")
+func _ask_skill(id: String) -> void:
+	var hero: Player = _find_hero(_get_asker())
+	if hero == null or not HeroSkills.SKILLS.has(id) or get_free_points(hero) <= 0:
+		return
+	var rank: int = hero.skills.get(id, 0)
+	if rank < HeroSkills.get_max(id):
+		_answer_skill.rpc_id(hero.peer_id, id, rank + 1)
+		hero.skills[id] = rank + 1
+
+
 ## Почему здесь нельзя строить. Пустая строка — можно.
 func get_place_problem(point: Vector3) -> String:
 	if _towers.size() >= MAX_TOWERS:
@@ -642,6 +666,14 @@ func _answer_buy(item: String, count: int) -> void:
 		buy_refused.emit()
 	else:
 		bought.emit(item, count)
+
+
+@rpc("authority", "call_local", "reliable")
+func _answer_skill(id: String, rank: int) -> void:
+	var hero: Player = Player.find_local(get_tree())
+	hero.skills[id] = rank
+	hero.apply_skills()
+	skill_learned.emit(id)
 
 
 ## Новичку рассказываем, что уже построено.

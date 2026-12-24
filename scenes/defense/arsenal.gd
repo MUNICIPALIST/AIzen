@@ -59,6 +59,7 @@ func _ready() -> void:
 		_add_card(item)
 	%BuyButton.pressed.connect(func() -> void: waves.request_buy(_selected))
 	%CloseButton.pressed.connect(close_shop)
+	commander.get_node("%ShopButton").pressed.connect(open_shop)
 
 
 ## Наш герой вошёл в сетевую игру.
@@ -319,4 +320,8 @@ func _update_bar() -> void:
 		var text: String = "%d %s" % [i + 1, HeroGear.WEAPONS[i].title]
 		parts.append("[b][color=#ffd24d]%s[/color][/b]" % text if i == _owned[_index] else "[color=#b8c4d0]%s[/color]" % text)
 	var grenade: String = "[color=#7dff9a]G Граната[/color]" if _grenade_time <= 0.0 else "[color=#8a94a0]G Граната %d[/color]" % ceili(_grenade_time)
-	%Weapons.text = "[right]%s\n%s     [color=#7de0ff]B Магазин[/color][/right]" % ["   ".join(parts), grenade]
+	var is_ready: bool = _hero.abilities.cooldown <= 0.0
+	var ability: String = "[color=%s]Q %s[/color]" % ["#d9a6ff" if is_ready else "#8a94a0", _hero.abilities.get_status()]
+	var points: int = waves.get_free_points(_hero)
+	var skills: String = "[color=%s]T Прокачка%s[/color]" % ["#ffd24d" if points > 0 else "#7de0ff", " (%d)" % points if points > 0 else ""]
+	%Weapons.text = "[right]%s\n%s\n%s\n%s     [color=#7de0ff]B Магазин[/color][/right]" % ["   ".join(parts), ability, grenade, skills]

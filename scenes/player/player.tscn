@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scenes/player/player.gd" id="1_player"]
+[ext_resource type="PackedScene" path="res://scenes/player/hero_abilities.tscn" id="abilities"]
 [ext_resource type="PackedScene" path="res://scenes/weapons/blaster.tscn" id="2_blaster"]
 [ext_resource type="Script" path="res://scripts/health.gd" id="3_health"]
 [ext_resource type="PackedScene" path="res://assets/models/hero/hero.glb" id="4_model"]
@@ -41,7 +42,7 @@ stream_0/stream = ExtResource("snd_hero_land")
 
 [node name="Player" type="CharacterBody3D" groups=["player"]]
 collision_layer = 8
-collision_mask = 11
+collision_mask = 27
 platform_floor_layers = 1
 script = ExtResource("1_player")
 
@@ -141,5 +142,7 @@ bus = &"SFX"
 unit_size = 8.0
 max_distance = 50.0
 panning_strength = 0.5
+
+[node name="Abilities" parent="." instance=ExtResource("abilities")]
 
 [editable path="Visual/Model"]

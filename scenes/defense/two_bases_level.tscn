@@ -31,6 +31,7 @@
 [ext_resource type="Material" path="res://assets/models/snow_base/red_light.tres" id="e27"]
 [ext_resource type="Shader" path="res://scenes/defense/snow_sky.gdshader" id="e28"]
 [ext_resource type="Script" path="res://scenes/defense/snowy.gd" id="e29"]
+[ext_resource type="PackedScene" path="res://scenes/defense/skills_menu.tscn" id="skills"]
 [ext_resource type="PackedScene" path="res://scenes/defense/arsenal.tscn" id="arsenal"]
 [ext_resource type="AudioStream" path="res://assets/audio/wind_loop.wav" id="wind"]
 [ext_resource type="AudioStream" path="res://assets/audio/music_battle.mp3" id="music"]
@@ -2717,6 +2718,10 @@ stream = ExtResource("wind")
 volume_db = -26.0
 autoplay = true
 bus = &"SFX"
+
+[node name="SkillsMenu" parent="." node_paths=PackedStringArray("waves", "commander") instance=ExtResource("skills")]
+waves = NodePath("../WaveManager")
+commander = NodePath("../Commander")
 
 [node name="GameMenu" parent="." instance=ExtResource("menu")]
 

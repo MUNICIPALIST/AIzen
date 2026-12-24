@@ -11,7 +11,7 @@
 | Скалы, валуны, снег, бетон и металл снежной базы (`assets/models/snow_base/`): Namaqualand Cliff 02, Boulder 02, Boulder 03, Snow 02, Concrete Floor Worn 001, Metal Plate 02 | Poly Haven | [polyhaven.com](https://polyhaven.com) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Камни упрощены, файлы переименованы |
 | Башни, пушки и броня героя, база, порталы и постройки круглой карты (`assets/models/turrets/`, `weapons/`, `hero_gear/`, `center_base/`) | Созданы для этой игры | — | — | — |
 | Музыка боя «Hunter-class Lifeform» (`assets/audio/music_battle.mp3`) | Vitalezzz | [OpenGameArt](https://opengameart.org/content/hunter-class-lifeform) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Файл переименован |
-| Сигналы и звуки обороны: башни, пушки, мобы, взрывы, ветер (`assets/audio/`, файлы `ui_*`, `turret_*`, `weapon_*`, `tower_*`, `spider_bite`, `drone_shoot`, `grenade_throw`, `orbital_charge`, `blast_big`, `alarm`, `wind_loop`) | Созданы для этой игры | — | — | — |
+| Сигналы и звуки обороны: башни, пушки, мобы, взрывы, ветер (`assets/audio/`, файлы `ui_*`, `turret_*`, `weapon_*`, `tower_*`, `spider_bite`, `drone_shoot`, `grenade_throw`, `ability_*`, `orbital_charge`, `blast_big`, `alarm`, `wind_loop`) | Созданы для этой игры | — | — | — |
 
 По словам авторов демо, многие исходные материалы Substance Painter предоставил GameTextures.com.
 
