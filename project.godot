@@ -26,6 +26,10 @@ Overlay="*res://scenes/ui/overlay.tscn"
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_vim/plugin.cfg")
+
 [gui]
 
 common/auto_focus_strategy=1
