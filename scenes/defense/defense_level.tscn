@@ -1,10 +1,31 @@
 [gd_scene format=3]
 
-[ext_resource type="Shader" path="res://scenes/levels/night_sky.gdshader" id="1_sky"]
-[ext_resource type="Material" path="res://assets/models/arena/arena_floor.tres" id="floor"]
-[ext_resource type="Material" path="res://assets/models/arena/arena_wall.tres" id="wall"]
-[ext_resource type="Material" path="res://assets/models/arena/arena_metal.tres" id="metal"]
-[ext_resource type="Material" path="res://assets/models/arena/arena_deck.tres" id="deck"]
+[ext_resource type="Material" path="res://scenes/defense/snow_ground.tres" id="e1"]
+[ext_resource type="Material" path="res://scenes/defense/snow_cap.tres" id="e2"]
+[ext_resource type="Material" path="res://assets/models/snow_base/fort_metal.tres" id="e3"]
+[ext_resource type="Material" path="res://scenes/defense/dark_hole.tres" id="e4"]
+[ext_resource type="Material" path="res://assets/models/snow_base/red_light.tres" id="e5"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/cliff.glb" id="e6"]
+[ext_resource type="Material" path="res://assets/models/snow_base/base_concrete.tres" id="e7"]
+[ext_resource type="Material" path="res://assets/models/arena/arena_deck.tres" id="e8"]
+[ext_resource type="Material" path="res://assets/models/snow_base/warm_light.tres" id="e9"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/train.glb" id="e10"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/wagon.glb" id="e11"]
+[ext_resource type="Material" path="res://assets/models/snow_base/base_metal.tres" id="e12"]
+[ext_resource type="ArrayMesh" path="res://assets/models/arena/container_plain.res" id="e13"]
+[ext_resource type="Material" path="res://assets/models/arena/container1.tres" id="e14"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/truck.glb" id="e15"]
+[ext_resource type="ArrayMesh" path="res://assets/models/arena/barrel.res" id="e16"]
+[ext_resource type="ArrayMesh" path="res://assets/models/arena/gas.res" id="e17"]
+[ext_resource type="ArrayMesh" path="res://assets/models/arena/box_red.res" id="e18"]
+[ext_resource type="ArrayMesh" path="res://assets/models/arena/box_blue.res" id="e19"]
+[ext_resource type="ArrayMesh" path="res://assets/models/arena/barrier.res" id="e20"]
+[ext_resource type="ArrayMesh" path="res://assets/models/arena/light_tower.res" id="e21"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/rocks.glb" id="e22"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/boulder.glb" id="e23"]
+[ext_resource type="Material" path="res://assets/models/snow_base/ice_crystal.tres" id="e24"]
+[ext_resource type="Shader" path="res://scenes/defense/snow_sky.gdshader" id="e25"]
+[ext_resource type="Script" path="res://scenes/defense/snowy.gd" id="e26"]
 [ext_resource type="AudioStream" path="res://assets/audio/music_battle.mp3" id="music"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="hud"]
@@ -14,13 +35,6 @@
 [ext_resource type="PackedScene" path="res://scenes/defense/core.tscn" id="core"]
 [ext_resource type="PackedScene" path="res://scenes/defense/tower_pad.tscn" id="pad"]
 [ext_resource type="PackedScene" path="res://scenes/defense/commander.tscn" id="commander"]
-[ext_resource type="ArrayMesh" path="res://assets/models/arena/container_plain.res" id="cont"]
-[ext_resource type="Material" path="res://assets/models/arena/container1.tres" id="cmat1"]
-[ext_resource type="ArrayMesh" path="res://assets/models/arena/light_tower.res" id="tower"]
-[ext_resource type="ArrayMesh" path="res://assets/models/arena/box_red.res" id="box_red"]
-[ext_resource type="ArrayMesh" path="res://assets/models/arena/box_blue.res" id="box_blue"]
-[ext_resource type="Material" path="res://assets/models/arena/light_orange.tres" id="orange"]
-[ext_resource type="Material" path="res://assets/models/arena/light_blue.tres" id="blue"]
 
 [sub_resource type="NavigationMesh" id="NavigationMesh_level"]
 geometry_parsed_geometry_type = 1
@@ -31,566 +45,1462 @@ agent_height = 2.0
 agent_radius = 0.75
 agent_max_climb = 0.1
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
-shader = ExtResource("1_sky")
+[sub_resource type="ShaderMaterial" id="sky_m"]
+shader = ExtResource("e25")
 
-[sub_resource type="Sky" id="Sky_sky"]
-sky_material = SubResource("ShaderMaterial_sky")
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_m")
 
-[sub_resource type="Environment" id="Environment_level"]
+[sub_resource type="Environment" id="env"]
 background_mode = 2
-sky = SubResource("Sky_sky")
-ambient_light_source = 2
-ambient_light_color = Color(0.5, 0.6, 0.85, 1)
-ambient_light_energy = 0.55
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_color = Color(0.62, 0.74, 0.95, 1)
+ambient_light_sky_contribution = 0.4
+ambient_light_energy = 0.75
 reflected_light_source = 2
 tonemap_mode = 2
+tonemap_white = 1.6
 glow_enabled = true
+glow_intensity = 0.6
+glow_hdr_threshold = 1.2
 fog_enabled = true
-fog_light_color = Color(0.12, 0.17, 0.3, 1)
-fog_density = 0.003
+fog_light_color = Color(0.66, 0.74, 0.86, 1)
+fog_sun_scatter = 0.25
+fog_density = 0.0055
 fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.12
 
-[sub_resource type="BoxMesh" id="gate_side"]
-size = Vector3(0.5, 5.4, 0.5)
+[sub_resource type="Gradient" id="fg"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
 
-[sub_resource type="BoxMesh" id="gate_top"]
-size = Vector3(7.5, 0.5, 0.5)
+[sub_resource type="GradientTexture2D" id="ft"]
+gradient = SubResource("fg")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0.0)
+width = 32
+height = 32
+
+[sub_resource type="StandardMaterial3D" id="flake"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 1, 1, 0.8)
+albedo_texture = SubResource("ft")
+billboard_mode = 3
+
+[sub_resource type="QuadMesh" id="flake_q"]
+material = SubResource("flake")
+size = Vector2(0.07, 0.07)
+
+[sub_resource type="ParticleProcessMaterial" id="snow_p"]
+emission_shape = 3
+emission_box_extents = Vector3(38, 1, 50)
+direction = Vector3(0.6, -1, 0.2)
+spread = 12.0
+initial_velocity_min = 1.6
+initial_velocity_max = 3.0
+gravity = Vector3(0, 0, 0)
+scale_min = 0.6
+scale_max = 1.5
+turbulence_enabled = true
+turbulence_noise_strength = 0.6
+turbulence_noise_scale = 6.0
+turbulence_influence_min = 0.02
+turbulence_influence_max = 0.06
+
+[sub_resource type="BoxMesh" id="bx0"]
+size = Vector3(8, 7, 0.2)
+
+[sub_resource type="BoxMesh" id="bx1"]
+size = Vector3(0.5, 7.2, 0.7)
+
+[sub_resource type="BoxMesh" id="bx2"]
+size = Vector3(8.7, 0.5, 0.7)
+
+[sub_resource type="BoxMesh" id="bx3"]
+size = Vector3(0.08, 0.08, 45)
+
+[sub_resource type="BoxMesh" id="bx4"]
+size = Vector3(1.1, 0.7, 56)
+
+[sub_resource type="BoxMesh" id="bx5"]
+size = Vector3(13.6, 0.8, 0.9)
+
+[sub_resource type="BoxMesh" id="bx6"]
+size = Vector3(0.86, 2.6, 0.12)
+
+[sub_resource type="BoxMesh" id="bx7"]
+size = Vector3(15.2, 0.09, 0.09)
+
+[sub_resource type="BoxMesh" id="bx8"]
+size = Vector3(2.2, 0.9, 0.1)
+
+[sub_resource type="CylinderMesh" id="cr9"]
+top_radius = 0.0
+bottom_radius = 0.15
+height = 1.1
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr10"]
+top_radius = 0.0
+bottom_radius = 0.29
+height = 2.1
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr11"]
+top_radius = 0.0
+bottom_radius = 0.28
+height = 2.0
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr12"]
+top_radius = 0.0
+bottom_radius = 0.27
+height = 1.9
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr13"]
+top_radius = 0.0
+bottom_radius = 0.45
+height = 3.2
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr14"]
+top_radius = 0.0
+bottom_radius = 0.39
+height = 2.8
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr15"]
+top_radius = 0.0
+bottom_radius = 0.20
+height = 1.4
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr16"]
+top_radius = 0.0
+bottom_radius = 0.14
+height = 1.0
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr17"]
+top_radius = 0.0
+bottom_radius = 0.24
+height = 1.7
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr18"]
+top_radius = 0.0
+bottom_radius = 0.21
+height = 1.5
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr19"]
+top_radius = 0.0
+bottom_radius = 0.36
+height = 2.6
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr20"]
+top_radius = 0.0
+bottom_radius = 0.22
+height = 1.6
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr21"]
+top_radius = 0.0
+bottom_radius = 0.41
+height = 2.9
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr22"]
+top_radius = 0.0
+bottom_radius = 0.31
+height = 2.2
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr23"]
+top_radius = 0.0
+bottom_radius = 0.46
+height = 3.3
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr24"]
+top_radius = 0.0
+bottom_radius = 0.35
+height = 2.5
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr25"]
+top_radius = 0.0
+bottom_radius = 0.43
+height = 3.1
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr26"]
+top_radius = 0.0
+bottom_radius = 0.34
+height = 2.4
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="cr27"]
+top_radius = 0.0
+bottom_radius = 0.18
+height = 1.3
+radial_segments = 6
+rings = 1
 
 [node name="DefenseLevel" type="Node3D"]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("Environment_level")
+environment = SubResource("env")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.8253356, -0.45928895, 0.328443, 0, 0.5816831, 0.8134155, -0.56464255, -0.6713409, 0.48008385, 0, 0, 0)
+rotation_degrees = Vector3(-27, -128, 0)
 shadow_enabled = true
-light_color = Color(0.68, 0.78, 1, 1)
-light_energy = 0.9
+light_color = Color(1, 0.84, 0.68, 1)
+light_energy = 1.5
+directional_shadow_mode = 1
 directional_shadow_max_distance = 80.0
+
+[node name="Snowfall" type="GPUParticles3D" parent="."]
+position = Vector3(0, 17, -4)
+cast_shadow = 0
+amount = 2600
+lifetime = 9.0
+preprocess = 9.0
+visibility_aabb = AABB(-45, -20, -58, 90, 24, 116)
+process_material = SubResource("snow_p")
+draw_pass_1 = SubResource("flake_q")
 
 [node name="Geometry" type="Node3D" parent="." groups=["navigation_source"]]
 
-[node name="Floor" type="CSGBox3D" parent="Geometry"]
+[node name="Ground" type="CSGBox3D" parent="Geometry"]
 position = Vector3(0, -0.25, -4)
 use_collision = true
-size = Vector3(73, 0.5, 97)
-material = ExtResource("floor")
-
-[node name="WallNorth" type="CSGBox3D" parent="Geometry"]
-position = Vector3(0, 2.5, -52.25)
-use_collision = true
-size = Vector3(73, 5, 0.5)
-material = ExtResource("wall")
-
-[node name="WallSouth" type="CSGBox3D" parent="Geometry"]
-position = Vector3(0, 2.5, 44.25)
-use_collision = true
-size = Vector3(73, 5, 0.5)
-material = ExtResource("wall")
+size = Vector3(140, 0.5, 160)
+material = ExtResource("e1")
 
 [node name="WallWest" type="CSGBox3D" parent="Geometry"]
-position = Vector3(-36.25, 2.5, -4)
+visible = false
+position = Vector3(-36.25, 4, -4)
 use_collision = true
-size = Vector3(0.5, 5, 97)
-material = ExtResource("wall")
+size = Vector3(0.5, 8, 97)
 
 [node name="WallEast" type="CSGBox3D" parent="Geometry"]
-position = Vector3(36.25, 2.5, -4)
+visible = false
+position = Vector3(36.25, 4, -4)
 use_collision = true
-size = Vector3(0.5, 5, 97)
-material = ExtResource("wall")
+size = Vector3(0.5, 8, 97)
 
-[node name="Bridge" type="CSGBox3D" parent="Geometry"]
-position = Vector3(0, 1.5, -22)
+[node name="WallSouth" type="CSGBox3D" parent="Geometry"]
+visible = false
+position = Vector3(0, 4, 44.25)
 use_collision = true
-size = Vector3(16, 3, 18)
-material = ExtResource("metal")
+size = Vector3(73, 8, 0.5)
 
-[node name="BlockMiddle" type="CSGBox3D" parent="Geometry"]
-position = Vector3(0, 2.5, 4)
+[node name="Fortress" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, 4.75, -53.5)
+material_overlay = ExtResource("e2")
 use_collision = true
-size = Vector3(20, 5, 6)
-material = ExtResource("wall")
+size = Vector3(75, 9.5, 2.5)
+material = ExtResource("e3")
 
-[node name="BlockWest" type="CSGBox3D" parent="Geometry"]
-position = Vector3(-29, 2.5, -14)
+[node name="FortTower1" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-34, 6, -52.4)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(5, 12, 3)
+material = ExtResource("e3")
+
+[node name="FortTower2" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-12, 5.8, -52.4)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(5, 11.6, 3)
+material = ExtResource("e3")
+
+[node name="FortTower3" type="CSGBox3D" parent="Geometry"]
+position = Vector3(12, 5.8, -52.4)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(5, 11.6, 3)
+material = ExtResource("e3")
+
+[node name="FortTower4" type="CSGBox3D" parent="Geometry"]
+position = Vector3(34, 6, -52.4)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(5, 12, 3)
+material = ExtResource("e3")
+
+[node name="FortTower5" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, 10.2, -52.4)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(12, 1.6, 2.6)
+material = ExtResource("e3")
+
+[node name="Platform" type="CSGBox3D" parent="Geometry"]
+position = Vector3(0, 0.6, -14.5)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(10, 1.2, 45)
+material = ExtResource("e7")
+
+[node name="PlatformRampWest" type="CSGPolygon3D" parent="Geometry"]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -8.6, 0, -11.5)
+material_overlay = ExtResource("e2")
+use_collision = true
+polygon = PackedVector2Array(0, 0, 3.6, 1.2, 3.6, 0)
+depth = 5
+material = ExtResource("e8")
+
+[node name="PlatformRampEast" type="CSGPolygon3D" parent="Geometry"]
+transform = Transform3D(-1.0, 0, 0.0, 0, 1, 0, -0.0, 0, -1.0, 8.6, 0, -16.5)
+material_overlay = ExtResource("e2")
+use_collision = true
+polygon = PackedVector2Array(0, 0, 3.6, 1.2, 3.6, 0)
+depth = 5
+material = ExtResource("e8")
+
+[node name="PlatformRampSouth" type="CSGPolygon3D" parent="Geometry"]
+transform = Transform3D(0.0, 0, 1.0, 0, 1, 0, -1.0, 0, 0.0, 3.0, 0, 12.4)
+material_overlay = ExtResource("e2")
+use_collision = true
+polygon = PackedVector2Array(0, 0, 4.4, 1.2, 4.4, 0)
+depth = 6
+material = ExtResource("e8")
+
+[node name="TrainBody" type="CSGBox3D" parent="Geometry"]
+visible = false
+position = Vector3(0, 3.6, -27.5)
+use_collision = true
+size = Vector3(3.6, 4.0, 18.6)
+
+[node name="WagonBody" type="CSGBox3D" parent="Geometry"]
+visible = false
+position = Vector3(0, 3.6, -1.2)
+use_collision = true
+size = Vector3(3.4, 4.0, 17.0)
+
+[node name="ArchW1" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-6.3, 3.9, -37.5)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(0.8, 7.8, 0.8)
+material = ExtResource("e12")
+
+[node name="ArchE1" type="CSGBox3D" parent="Geometry"]
+position = Vector3(6.3, 3.9, -37.5)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(0.8, 7.8, 0.8)
+material = ExtResource("e12")
+
+[node name="ArchW2" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-6.3, 3.9, -24)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(0.8, 7.8, 0.8)
+material = ExtResource("e12")
+
+[node name="ArchE2" type="CSGBox3D" parent="Geometry"]
+position = Vector3(6.3, 3.9, -24)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(0.8, 7.8, 0.8)
+material = ExtResource("e12")
+
+[node name="ArchW3" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-6.3, 3.9, -10.5)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(0.8, 7.8, 0.8)
+material = ExtResource("e12")
+
+[node name="ArchE3" type="CSGBox3D" parent="Geometry"]
+position = Vector3(6.3, 3.9, -10.5)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(0.8, 7.8, 0.8)
+material = ExtResource("e12")
+
+[node name="ArchW4" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-6.3, 3.9, 2.5)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(0.8, 7.8, 0.8)
+material = ExtResource("e12")
+
+[node name="ArchE4" type="CSGBox3D" parent="Geometry"]
+position = Vector3(6.3, 3.9, 2.5)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(0.8, 7.8, 0.8)
+material = ExtResource("e12")
+
+[node name="ArchW5" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-6.3, 3.9, 12)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(0.8, 7.8, 0.8)
+material = ExtResource("e12")
+
+[node name="ArchE5" type="CSGBox3D" parent="Geometry"]
+position = Vector3(6.3, 3.9, 12)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(0.8, 7.8, 0.8)
+material = ExtResource("e12")
+
+[node name="WarehouseWest" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-29, 2.5, -16)
+material_overlay = ExtResource("e2")
 use_collision = true
 size = Vector3(14, 5, 6)
-material = ExtResource("wall")
+material = ExtResource("e12")
 
-[node name="BlockEast" type="CSGBox3D" parent="Geometry"]
-position = Vector3(29, 2.5, -14)
+[node name="RoofWest" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-29, 5.1, -16)
+material_overlay = ExtResource("e2")
 use_collision = true
-size = Vector3(14, 5, 6)
-material = ExtResource("wall")
+size = Vector3(14.6, 0.25, 6.6)
+material = ExtResource("e7")
+
+[node name="RoofRampWest" type="CSGPolygon3D" parent="Geometry"]
+transform = Transform3D(-1.0, 0, 0.0, 0, 1, 0, -0.0, 0, -1.0, -20.5, 0, -12.9)
+material_overlay = ExtResource("e2")
+use_collision = true
+polygon = PackedVector2Array(0, 0, 14, 5.2, 14, 0)
+depth = 2.6
+material = ExtResource("e8")
+
+[node name="CatwalkWest" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-14.4, 5.1, -16.5)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(15.2, 0.25, 2.6)
+material = ExtResource("e12")
+
+[node name="LandingWest" type="CSGBox3D" parent="Geometry"]
+position = Vector3(-35, 5.1, -11.7)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(1.6, 0.25, 2.9)
+material = ExtResource("e12")
 
 [node name="CoverWest" type="CSGBox3D" parent="Geometry"]
-position = Vector3(-25, 1.25, 17)
+position = Vector3(-25, 1.1, 17)
+material_overlay = ExtResource("e2")
 use_collision = true
-size = Vector3(9, 2.5, 1)
-material = ExtResource("metal")
-
-[node name="CoverEast" type="CSGBox3D" parent="Geometry"]
-position = Vector3(25, 1.25, 17)
-use_collision = true
-size = Vector3(9, 2.5, 1)
-material = ExtResource("metal")
+size = Vector3(9, 2.2, 1.2)
+material = ExtResource("e7")
 
 [node name="CoverHomeWest" type="CSGBox3D" parent="Geometry"]
-position = Vector3(-9, 0.6, 21)
+position = Vector3(-9.5, 0.6, 21)
+material_overlay = ExtResource("e2")
 use_collision = true
-size = Vector3(5, 1.2, 1)
-material = ExtResource("deck")
+size = Vector3(4.5, 1.2, 1)
+material = ExtResource("e7")
+
+[node name="WarehouseEast" type="CSGBox3D" parent="Geometry"]
+position = Vector3(29, 2.5, -16)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(14, 5, 6)
+material = ExtResource("e12")
+
+[node name="RoofEast" type="CSGBox3D" parent="Geometry"]
+position = Vector3(29, 5.1, -16)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(14.6, 0.25, 6.6)
+material = ExtResource("e7")
+
+[node name="RoofRampEast" type="CSGPolygon3D" parent="Geometry"]
+transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 20.5, 0, -10.299999999999999)
+material_overlay = ExtResource("e2")
+use_collision = true
+polygon = PackedVector2Array(0, 0, 14, 5.2, 14, 0)
+depth = 2.6
+material = ExtResource("e8")
+
+[node name="CatwalkEast" type="CSGBox3D" parent="Geometry"]
+position = Vector3(14.4, 5.1, -16.5)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(15.2, 0.25, 2.6)
+material = ExtResource("e12")
+
+[node name="LandingEast" type="CSGBox3D" parent="Geometry"]
+position = Vector3(35, 5.1, -11.7)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(1.6, 0.25, 2.9)
+material = ExtResource("e12")
+
+[node name="CoverEast" type="CSGBox3D" parent="Geometry"]
+position = Vector3(25, 1.1, 17)
+material_overlay = ExtResource("e2")
+use_collision = true
+size = Vector3(9, 2.2, 1.2)
+material = ExtResource("e7")
 
 [node name="CoverHomeEast" type="CSGBox3D" parent="Geometry"]
-position = Vector3(9, 0.6, 21)
+position = Vector3(9.5, 0.6, 21)
+material_overlay = ExtResource("e2")
 use_collision = true
-size = Vector3(5, 1.2, 1)
-material = ExtResource("deck")
-
-[node name="RailNorth" type="CSGBox3D" parent="Geometry"]
-position = Vector3(0, 3.5, -30.75)
-use_collision = true
-size = Vector3(16, 1, 0.5)
-material = ExtResource("deck")
-
-[node name="Ramp" type="CSGPolygon3D" parent="Geometry"]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2, 0, -4)
-use_collision = true
-polygon = PackedVector2Array(0, 0, 9, 3, 9, 0)
-depth = 4.0
-material = ExtResource("deck")
+size = Vector3(4.5, 1.2, 1)
+material = ExtResource("e7")
 
 [node name="ContainerBody1" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(-31, 1.55, -34)
+position = Vector3(-32, 1.55, -34)
 use_collision = true
 size = Vector3(2.6, 3.1, 6.2)
-material = ExtResource("metal")
 
 [node name="ContainerBody2" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(31, 1.55, -34)
+position = Vector3(32, 1.55, -34)
 use_collision = true
 size = Vector3(2.6, 3.1, 6.2)
-material = ExtResource("metal")
 
 [node name="ContainerBody3" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(-31, 4.67, -34)
+position = Vector3(32, 4.67, -34)
 use_collision = true
 size = Vector3(2.6, 3.1, 6.2)
-material = ExtResource("metal")
 
 [node name="ContainerBody4" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(-32, 1.55, 5)
+position = Vector3(-33, 1.55, 8)
 use_collision = true
 size = Vector3(2.6, 3.1, 6.2)
-material = ExtResource("metal")
 
 [node name="ContainerBody5" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(32, 1.55, 5)
+position = Vector3(33, 1.55, 8)
 use_collision = true
 size = Vector3(2.6, 3.1, 6.2)
-material = ExtResource("metal")
 
 [node name="ContainerBody6" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(32, 4.67, 5)
+position = Vector3(33, 4.67, 8)
 use_collision = true
 size = Vector3(2.6, 3.1, 6.2)
-material = ExtResource("metal")
 
 [node name="ContainerBody7" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(-19, 1.55, 34)
+position = Vector3(-20, 1.55, 36)
 use_collision = true
 size = Vector3(6.2, 3.1, 2.6)
-material = ExtResource("metal")
 
 [node name="ContainerBody8" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(19, 1.55, 34)
+position = Vector3(-20, 4.67, 36)
 use_collision = true
 size = Vector3(6.2, 3.1, 2.6)
-material = ExtResource("metal")
 
 [node name="ContainerBody9" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(19, 4.67, 34)
+position = Vector3(20, 1.55, 36)
 use_collision = true
 size = Vector3(6.2, 3.1, 2.6)
-material = ExtResource("metal")
 
-[node name="ContainerBody10" type="CSGBox3D" parent="Geometry"]
+[node name="TruckBody" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(-19, 1.55, 37)
+position = Vector3(21, 2, 28)
+rotation = Vector3(0, 0.5, 0)
 use_collision = true
-size = Vector3(6.2, 3.1, 2.6)
-material = ExtResource("metal")
+size = Vector3(4, 4, 6.6)
+
+[node name="BoulderBody1" type="CSGBox3D" parent="Geometry"]
+visible = false
+position = Vector3(-22, 0.6, -28)
+use_collision = true
+size = Vector3(2.2, 1.4, 2.0)
+
+[node name="BoulderBody2" type="CSGBox3D" parent="Geometry"]
+visible = false
+position = Vector3(27, 0.54, -8)
+use_collision = true
+size = Vector3(1.9800000000000002, 1.26, 1.8)
+
+[node name="BoulderBody3" type="CSGBox3D" parent="Geometry"]
+visible = false
+position = Vector3(-27, 0.66, 14)
+use_collision = true
+size = Vector3(2.4200000000000004, 1.54, 2.2)
+
+[node name="BoulderBody4" type="CSGBox3D" parent="Geometry"]
+visible = false
+position = Vector3(17, 0.42, 9)
+use_collision = true
+size = Vector3(1.54, 0.9799999999999999, 1.4)
+
+[node name="BoulderBody7" type="CSGBox3D" parent="Geometry"]
+visible = false
+position = Vector3(-9, 0.72, 38)
+use_collision = true
+size = Vector3(2.64, 1.68, 2.4)
+
+[node name="BoulderBody8" type="CSGBox3D" parent="Geometry"]
+visible = false
+position = Vector3(11, 0.78, 39)
+use_collision = true
+size = Vector3(2.8600000000000003, 1.8199999999999998, 2.6)
 
 [node name="Decor" type="Node3D" parent="."]
+script = ExtResource("e26")
+snow = ExtResource("e2")
+
+[node name="Gate1Hole" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-24.000, 3.5, -52.200)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx0")
+surface_material_override/0 = ExtResource("e4")
+
+[node name="Gate1SideL" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-28.100, 3.6, -52.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx1")
+surface_material_override/0 = ExtResource("e5")
+
+[node name="Gate1SideR" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-19.900, 3.6, -52.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx1")
+surface_material_override/0 = ExtResource("e5")
+
+[node name="Gate1Top" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-24.000, 7.3, -52.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx2")
+surface_material_override/0 = ExtResource("e5")
+
+[node name="Gate1Light" type="OmniLight3D" parent="Decor"]
+position = Vector3(-24, 3.5, -48.5)
+light_color = Color(1, 0.2, 0.1, 1)
+light_energy = 5
+omni_range = 12
+light_specular = 0.3
+
+[node name="Gate2Hole" type="MeshInstance3D" parent="Decor"]
+position = Vector3(0.000, 3.5, -52.200)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx0")
+surface_material_override/0 = ExtResource("e4")
+
+[node name="Gate2SideL" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-4.100, 3.6, -52.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx1")
+surface_material_override/0 = ExtResource("e5")
+
+[node name="Gate2SideR" type="MeshInstance3D" parent="Decor"]
+position = Vector3(4.100, 3.6, -52.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx1")
+surface_material_override/0 = ExtResource("e5")
+
+[node name="Gate2Top" type="MeshInstance3D" parent="Decor"]
+position = Vector3(0.000, 7.3, -52.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx2")
+surface_material_override/0 = ExtResource("e5")
+
+[node name="Gate2Light" type="OmniLight3D" parent="Decor"]
+position = Vector3(0, 3.5, -48.5)
+light_color = Color(1, 0.2, 0.1, 1)
+light_energy = 5
+omni_range = 12
+light_specular = 0.3
+
+[node name="Gate3Hole" type="MeshInstance3D" parent="Decor"]
+position = Vector3(24.000, 3.5, -52.200)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx0")
+surface_material_override/0 = ExtResource("e4")
+
+[node name="Gate3SideL" type="MeshInstance3D" parent="Decor"]
+position = Vector3(19.900, 3.6, -52.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx1")
+surface_material_override/0 = ExtResource("e5")
+
+[node name="Gate3SideR" type="MeshInstance3D" parent="Decor"]
+position = Vector3(28.100, 3.6, -52.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx1")
+surface_material_override/0 = ExtResource("e5")
+
+[node name="Gate3Top" type="MeshInstance3D" parent="Decor"]
+position = Vector3(24.000, 7.3, -52.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx2")
+surface_material_override/0 = ExtResource("e5")
+
+[node name="Gate3Light" type="OmniLight3D" parent="Decor"]
+position = Vector3(24, 3.5, -48.5)
+light_color = Color(1, 0.2, 0.1, 1)
+light_energy = 5
+omni_range = 12
+light_specular = 0.3
+
+[node name="Cliff1" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(-0.12640, 0, -1.32319, 0, 1.39298, 0, 1.32319, 0, -0.12640, -39.636, -0.6, -43.000)
+
+[node name="Cliff2" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(-0.03386, 0, -1.43319, 0, 1.78027, 0, 1.43319, 0, -0.03386, -39.467, -0.6, -23.500)
+
+[node name="Cliff3" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(-0.09052, 0, -1.35431, 0, 1.46601, 0, 1.35431, 0, -0.09052, -40.165, -0.6, -4.000)
+
+[node name="Cliff4" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(-0.12202, 0, -1.28711, 0, 1.85649, 0, 1.28711, 0, -0.12202, -39.573, -0.6, 15.500)
+
+[node name="Cliff5" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(0.10368, 0, -1.40627, 0, 1.41606, 0, 1.40627, 0, 0.10368, -40.229, -0.6, 35.000)
+
+[node name="Cliff6" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(-0.04255, 0, 1.39573, 0, 1.81279, 0, -1.39573, 0, -0.04255, 39.710, -0.6, -43.000)
+
+[node name="Cliff7" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(0.13578, 0, 1.36443, 0, 1.70302, 0, -1.36443, 0, 0.13578, 40.280, -0.6, -23.500)
+
+[node name="Cliff8" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(0.10388, 0, 1.34070, 0, 1.35361, 0, -1.34070, 0, 0.10388, 39.906, -0.6, -4.000)
+
+[node name="Cliff9" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(-0.11910, 0, 1.35430, 0, 1.48015, 0, -1.35430, 0, -0.11910, 40.335, -0.6, 15.500)
+
+[node name="Cliff10" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(-0.02477, 0, 1.42625, 0, 1.80883, 0, -1.42625, 0, -0.02477, 40.309, -0.6, 35.000)
+
+[node name="Cliff11" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(1.25000, 0, 0.00209, 0, 1.55697, 0, -0.00209, 0, 1.25000, -29.000, -0.6, 47.600)
+
+[node name="Cliff12" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(1.24976, 0, 0.02473, 0, 1.56552, 0, -0.02473, 0, 1.24976, -9.500, -0.6, 47.600)
+
+[node name="Cliff13" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(1.24713, 0, -0.08461, 0, 1.50256, 0, 0.08461, 0, 1.24713, 10.000, -0.6, 47.600)
+
+[node name="Cliff14" parent="Decor" instance=ExtResource("e6")]
+transform = Transform3D(1.24756, 0, 0.07810, 0, 1.37162, 0, -0.07810, 0, 1.24756, 29.500, -0.6, 47.600)
+
+[node name="EdgeLightW" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-5.020, 1.0, -14.500)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx3")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="EdgeLightE" type="MeshInstance3D" parent="Decor"]
+position = Vector3(5.020, 1.0, -14.500)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx3")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="Train" parent="Decor" instance=ExtResource("e10")]
+transform = Transform3D(0.00000, 0, 1.00000, 0, 1.00000, 0, -1.00000, 0, 0.00000, 0.000, 1.5, -27.500)
+
+[node name="Wagon" parent="Decor" instance=ExtResource("e11")]
+transform = Transform3D(0.00000, 0, 1.00000, 0, 1.00000, 0, -1.00000, 0, 0.00000, 0.000, 1.5, -1.000)
+
+[node name="TrainBeam" type="MeshInstance3D" parent="Decor"]
+position = Vector3(0.000, 7.0, -12.500)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx4")
+surface_material_override/0 = ExtResource("e12")
+
+[node name="ArchTop1" type="MeshInstance3D" parent="Decor"]
+position = Vector3(0.000, 7.75, -37.500)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx5")
+surface_material_override/0 = ExtResource("e12")
+
+[node name="ArchLight1W" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-6.300, 3.6, -37.500)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx6")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="ArchLight1E" type="MeshInstance3D" parent="Decor"]
+position = Vector3(6.300, 3.6, -37.500)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx6")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="ArchTop2" type="MeshInstance3D" parent="Decor"]
+position = Vector3(0.000, 7.75, -24.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx5")
+surface_material_override/0 = ExtResource("e12")
+
+[node name="ArchLight2W" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-6.300, 3.6, -24.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx6")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="ArchLight2E" type="MeshInstance3D" parent="Decor"]
+position = Vector3(6.300, 3.6, -24.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx6")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="ArchTop3" type="MeshInstance3D" parent="Decor"]
+position = Vector3(0.000, 7.75, -10.500)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx5")
+surface_material_override/0 = ExtResource("e12")
+
+[node name="ArchLight3W" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-6.300, 3.6, -10.500)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx6")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="ArchLight3E" type="MeshInstance3D" parent="Decor"]
+position = Vector3(6.300, 3.6, -10.500)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx6")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="ArchTop4" type="MeshInstance3D" parent="Decor"]
+position = Vector3(0.000, 7.75, 2.500)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx5")
+surface_material_override/0 = ExtResource("e12")
+
+[node name="ArchLight4W" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-6.300, 3.6, 2.500)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx6")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="ArchLight4E" type="MeshInstance3D" parent="Decor"]
+position = Vector3(6.300, 3.6, 2.500)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx6")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="ArchTop5" type="MeshInstance3D" parent="Decor"]
+position = Vector3(0.000, 7.75, 12.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx5")
+surface_material_override/0 = ExtResource("e12")
+
+[node name="ArchLight5W" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-6.300, 3.6, 12.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx6")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="ArchLight5E" type="MeshInstance3D" parent="Decor"]
+position = Vector3(6.300, 3.6, 12.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx6")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="PlatformLight1W" type="OmniLight3D" parent="Decor"]
+position = Vector3(-7.8, 4.6, -30)
+light_color = Color(1, 0.75, 0.45, 1)
+light_energy = 3
+omni_range = 11
+light_specular = 0.3
+
+[node name="PlatformLight1E" type="OmniLight3D" parent="Decor"]
+position = Vector3(7.8, 4.6, -30)
+light_color = Color(1, 0.75, 0.45, 1)
+light_energy = 3
+omni_range = 11
+light_specular = 0.3
+
+[node name="PlatformLight2W" type="OmniLight3D" parent="Decor"]
+position = Vector3(-7.8, 4.6, -4)
+light_color = Color(1, 0.75, 0.45, 1)
+light_energy = 3
+omni_range = 11
+light_specular = 0.3
+
+[node name="PlatformLight2E" type="OmniLight3D" parent="Decor"]
+position = Vector3(7.8, 4.6, -4)
+light_color = Color(1, 0.75, 0.45, 1)
+light_energy = 3
+omni_range = 11
+light_specular = 0.3
+
+[node name="RailWestA" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-14.400, 6.2, -17.800)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx7")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="RailWestB" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-14.400, 6.2, -15.200)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx7")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="WindowWest1" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-25.000, 2.9, -19.020)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx8")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="WindowWest2" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-29.000, 2.9, -19.020)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx8")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="WindowWest3" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-33.000, 2.9, -19.020)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx8")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="WarehouseLightWest" type="OmniLight3D" parent="Decor"]
+position = Vector3(-27, 4, -21.5)
+light_color = Color(1, 0.72, 0.4, 1)
+light_energy = 3
+omni_range = 11
+light_specular = 0.3
+
+[node name="RailEastA" type="MeshInstance3D" parent="Decor"]
+position = Vector3(14.400, 6.2, -17.800)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx7")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="RailEastB" type="MeshInstance3D" parent="Decor"]
+position = Vector3(14.400, 6.2, -15.200)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx7")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="WindowEast1" type="MeshInstance3D" parent="Decor"]
+position = Vector3(25.000, 2.9, -19.020)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx8")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="WindowEast2" type="MeshInstance3D" parent="Decor"]
+position = Vector3(29.000, 2.9, -19.020)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx8")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="WindowEast3" type="MeshInstance3D" parent="Decor"]
+position = Vector3(33.000, 2.9, -19.020)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = SubResource("bx8")
+surface_material_override/0 = ExtResource("e9")
+
+[node name="WarehouseLightEast" type="OmniLight3D" parent="Decor"]
+position = Vector3(27, 4, -21.5)
+light_color = Color(1, 0.72, 0.4, 1)
+light_energy = 3
+omni_range = 11
+light_specular = 0.3
 
 [node name="Container1" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -31, 0, -34)
-mesh = ExtResource("cont")
+position = Vector3(-32.000, 0, -34.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e13")
+surface_material_override/0 = ExtResource("e14")
 
 [node name="Container2" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 31, 0, -34)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+position = Vector3(32.000, 0, -34.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e13")
 
 [node name="Container3" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -31, 3.12, -34)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+position = Vector3(32.000, 3.12, -34.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e13")
+surface_material_override/0 = ExtResource("e14")
 
 [node name="Container4" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -32, 0, 5)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+position = Vector3(-33.000, 0, 8.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e13")
 
 [node name="Container5" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 32, 0, 5)
-mesh = ExtResource("cont")
+position = Vector3(33.000, 0, 8.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e13")
+surface_material_override/0 = ExtResource("e14")
 
 [node name="Container6" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 32, 3.12, 5)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+position = Vector3(33.000, 3.12, 8.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e13")
 
 [node name="Container7" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(-0.0, 0, 1.0, 0, 1, 0, -1.0, 0, -0.0, -19, 0, 34)
-mesh = ExtResource("cont")
+position = Vector3(-20.000, 0, 36.000)
+rotation = Vector3(0.000, 1.5708, 0)
+mesh = ExtResource("e13")
+surface_material_override/0 = ExtResource("e14")
 
 [node name="Container8" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(-0.0, 0, 1.0, 0, 1, 0, -1.0, 0, -0.0, 19, 0, 34)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+position = Vector3(-20.000, 3.12, 36.000)
+rotation = Vector3(0.000, 1.5708, 0)
+mesh = ExtResource("e13")
 
 [node name="Container9" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(-0.0, 0, 1.0, 0, 1, 0, -1.0, 0, -0.0, 19, 3.12, 34)
-mesh = ExtResource("cont")
+position = Vector3(20.000, 0, 36.000)
+rotation = Vector3(0.000, 1.5708, 0)
+mesh = ExtResource("e13")
 
-[node name="Container10" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(-0.0, 0, 1.0, 0, 1, 0, -1.0, 0, -0.0, -19, 0, 37)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+[node name="Truck" parent="Decor" instance=ExtResource("e15")]
+transform = Transform3D(0.87758, 0, 0.47943, 0, 1.00000, 0, -0.47943, 0, 0.87758, 21.000, 0, 28.000)
 
-[node name="Container11" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 3.12, -48)
-mesh = ExtResource("cont")
+[node name="Prop1" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-22.000, 0, -12.200)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e16")
 
-[node name="Container12" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 0, -48)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+[node name="Prop2" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-21.200, 0, -12.900)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e16")
 
-[node name="Container13" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 3.12, -48)
-mesh = ExtResource("cont")
+[node name="Prop3" type="MeshInstance3D" parent="Decor"]
+position = Vector3(27.000, 0, -34.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e16")
 
-[node name="Container14" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 0, -48)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+[node name="Prop4" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-29.500, 0, -35.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e17")
 
-[node name="Container15" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 0, -40)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+[node name="Prop5" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-28.000, 0, 33.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e18")
 
-[node name="Container16" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 0, -40)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+[node name="Prop6" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-26.000, 0, 34.400)
+rotation = Vector3(0.000, 0.4000, 0)
+mesh = ExtResource("e19")
 
-[node name="Container17" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 0, -32)
-mesh = ExtResource("cont")
+[node name="Prop7" type="MeshInstance3D" parent="Decor"]
+position = Vector3(29.000, 0, -20.600)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e18")
 
-[node name="Container18" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 0, -32)
-mesh = ExtResource("cont")
+[node name="Prop8" type="MeshInstance3D" parent="Decor"]
+position = Vector3(28.000, 0, 33.500)
+rotation = Vector3(0.000, 0.8000, 0)
+mesh = ExtResource("e19")
 
-[node name="Container19" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 3.12, -24)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+[node name="Prop9" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-13.000, 0, 24.000)
+rotation = Vector3(0.000, 0.3000, 0)
+mesh = ExtResource("e20")
 
-[node name="Container20" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 0, -24)
-mesh = ExtResource("cont")
+[node name="Prop10" type="MeshInstance3D" parent="Decor"]
+position = Vector3(14.000, 0, 24.500)
+rotation = Vector3(0.000, -0.3000, 0)
+mesh = ExtResource("e20")
 
-[node name="Container21" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 3.12, -24)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+[node name="Prop11" type="MeshInstance3D" parent="Decor"]
+position = Vector3(-20.000, 0, -44.000)
+rotation = Vector3(0.000, 0.2000, 0)
+mesh = ExtResource("e20")
 
-[node name="Container22" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 0, -24)
-mesh = ExtResource("cont")
-
-[node name="Container23" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 0, -16)
-mesh = ExtResource("cont")
-
-[node name="Container24" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 0, -16)
-mesh = ExtResource("cont")
-
-[node name="Container25" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 0, -8)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container26" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 0, -8)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container27" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 3.12, 0)
-mesh = ExtResource("cont")
-
-[node name="Container28" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 0, 0)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container29" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 3.12, 0)
-mesh = ExtResource("cont")
-
-[node name="Container30" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 0, 0)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container31" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 0, 8)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container32" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 0, 8)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container33" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 0, 16)
-mesh = ExtResource("cont")
-
-[node name="Container34" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 0, 16)
-mesh = ExtResource("cont")
-
-[node name="Container35" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 3.12, 24)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container36" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 0, 24)
-mesh = ExtResource("cont")
-
-[node name="Container37" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 3.12, 24)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container38" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 0, 24)
-mesh = ExtResource("cont")
-
-[node name="Container39" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 0, 32)
-mesh = ExtResource("cont")
-
-[node name="Container40" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 0, 32)
-mesh = ExtResource("cont")
-
-[node name="Container41" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, -40, 0, 40)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container42" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(1.0, 0, 0.0, 0, 1, 0, -0.0, 0, 1.0, 40, 0, 40)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container43" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(-0.0, 0, 1.0, 0, 1, 0, -1.0, 0, -0.0, -31, 3.12, -56)
-mesh = ExtResource("cont")
-
-[node name="Container44" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(-0.0, 0, 1.0, 0, 1, 0, -1.0, 0, -0.0, -22, 0, -56)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container45" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(-0.0, 0, 1.0, 0, 1, 0, -1.0, 0, -0.0, -13, 3.12, -56)
-mesh = ExtResource("cont")
-
-[node name="Container46" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(-0.0, 0, 1.0, 0, 1, 0, -1.0, 0, -0.0, -4, 0, -56)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container47" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(-0.0, 0, 1.0, 0, 1, 0, -1.0, 0, -0.0, 5, 3.12, -56)
-mesh = ExtResource("cont")
-
-[node name="Container48" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(-0.0, 0, 1.0, 0, 1, 0, -1.0, 0, -0.0, 14, 0, -56)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
-
-[node name="Container49" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(-0.0, 0, 1.0, 0, 1, 0, -1.0, 0, -0.0, 23, 3.12, -56)
-mesh = ExtResource("cont")
-
-[node name="Container50" type="MeshInstance3D" parent="Decor"]
-transform = Transform3D(-0.0, 0, 1.0, 0, 1, 0, -1.0, 0, -0.0, 32, 0, -56)
-mesh = ExtResource("cont")
-surface_material_override/0 = ExtResource("cmat1")
+[node name="Prop12" type="MeshInstance3D" parent="Decor"]
+position = Vector3(19.000, 0, -44.000)
+rotation = Vector3(0.000, -0.3000, 0)
+mesh = ExtResource("e20")
 
 [node name="LightTower1" type="MeshInstance3D" parent="Decor"]
-position = Vector3(-38.5, 0, -20)
-mesh = ExtResource("tower")
+position = Vector3(-34.000, 0, -26.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e21")
 
-[node name="Lamp" type="OmniLight3D" parent="Decor/LightTower1"]
-position = Vector3(3, 7, 0)
-light_color = Color(1, 0.86, 0.66, 1)
-light_energy = 5.0
-omni_range = 19.0
+[node name="TowerLight1" type="OmniLight3D" parent="Decor"]
+position = Vector3(-31.959999999999997, 6, -26)
+light_color = Color(1, 0.85, 0.65, 1)
+light_energy = 3.5
+omni_range = 14
+light_specular = 0.3
 
 [node name="LightTower2" type="MeshInstance3D" parent="Decor"]
-position = Vector3(38.5, 0, -20)
-mesh = ExtResource("tower")
+position = Vector3(34.000, 0, -26.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e21")
 
-[node name="Lamp" type="OmniLight3D" parent="Decor/LightTower2"]
-position = Vector3(-3, 7, 0)
-light_color = Color(1, 0.86, 0.66, 1)
-light_energy = 5.0
-omni_range = 19.0
+[node name="TowerLight2" type="OmniLight3D" parent="Decor"]
+position = Vector3(31.959999999999997, 6, -26)
+light_color = Color(1, 0.85, 0.65, 1)
+light_energy = 3.5
+omni_range = 14
+light_specular = 0.3
 
 [node name="LightTower3" type="MeshInstance3D" parent="Decor"]
-position = Vector3(-38.5, 0, 20)
-mesh = ExtResource("tower")
+position = Vector3(-34.000, 0, 24.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e21")
 
-[node name="Lamp" type="OmniLight3D" parent="Decor/LightTower3"]
-position = Vector3(3, 7, 0)
-light_color = Color(1, 0.86, 0.66, 1)
-light_energy = 5.0
-omni_range = 19.0
+[node name="TowerLight3" type="OmniLight3D" parent="Decor"]
+position = Vector3(-31.959999999999997, 6, 24)
+light_color = Color(1, 0.85, 0.65, 1)
+light_energy = 3.5
+omni_range = 14
+light_specular = 0.3
 
 [node name="LightTower4" type="MeshInstance3D" parent="Decor"]
-position = Vector3(38.5, 0, 20)
-mesh = ExtResource("tower")
+position = Vector3(34.000, 0, 24.000)
+rotation = Vector3(0.000, 0.0000, 0)
+mesh = ExtResource("e21")
 
-[node name="Lamp" type="OmniLight3D" parent="Decor/LightTower4"]
-position = Vector3(-3, 7, 0)
-light_color = Color(1, 0.86, 0.66, 1)
-light_energy = 5.0
-omni_range = 19.0
+[node name="TowerLight4" type="OmniLight3D" parent="Decor"]
+position = Vector3(31.959999999999997, 6, 24)
+light_color = Color(1, 0.85, 0.65, 1)
+light_energy = 3.5
+omni_range = 14
+light_specular = 0.3
 
-[node name="Gate1" type="Node3D" parent="Decor"]
-position = Vector3(-24, 0, -50)
+[node name="Boulder1" parent="Decor" instance=ExtResource("e22")]
+transform = Transform3D(1.19738, 0, 0.50624, 0, 1.30000, 0, -0.50624, 0, 1.19738, -22.000, -0.15, -28.000)
 
-[node name="Left" type="MeshInstance3D" parent="Decor/Gate1"]
-position = Vector3(-3.5, 2.7, 0)
-mesh = SubResource("gate_side")
-surface_material_override/0 = ExtResource("orange")
+[node name="Boulder2" parent="Decor" instance=ExtResource("e23")]
+transform = Transform3D(-0.48689, 0, 1.06388, 0, 1.17000, 0, -1.06388, 0, -0.48689, 27.000, -0.15, -8.000)
 
-[node name="Right" type="MeshInstance3D" parent="Decor/Gate1"]
-position = Vector3(3.5, 2.7, 0)
-mesh = SubResource("gate_side")
-surface_material_override/0 = ExtResource("orange")
+[node name="Boulder3" parent="Decor" instance=ExtResource("e22")]
+transform = Transform3D(0.77263, 0, 1.20330, 0, 1.43000, 0, -1.20330, 0, 0.77263, -27.000, -0.15, 14.000)
 
-[node name="Top" type="MeshInstance3D" parent="Decor/Gate1"]
-position = Vector3(0, 5.4, 0)
-mesh = SubResource("gate_top")
-surface_material_override/0 = ExtResource("orange")
+[node name="Boulder4" parent="Decor" instance=ExtResource("e23")]
+transform = Transform3D(-0.90089, 0, 0.12842, 0, 0.91000, 0, -0.12842, 0, -0.90089, 17.000, -0.15, 9.000)
 
-[node name="Light" type="OmniLight3D" parent="Decor/Gate1"]
-position = Vector3(0, 3, 2)
-light_color = Color(1, 0.35, 0.15, 1)
-light_energy = 4.0
-omni_range = 9.0
+[node name="Boulder5" parent="Decor" instance=ExtResource("e22")]
+transform = Transform3D(1.49144, 0, 1.25622, 0, 1.95000, 0, -1.25622, 0, 1.49144, -34.000, -0.15, -6.000)
 
-[node name="Gate2" type="Node3D" parent="Decor"]
-position = Vector3(0, 0, -50)
+[node name="Boulder6" parent="Decor" instance=ExtResource("e23")]
+transform = Transform3D(-1.07107, 0, 1.47146, 0, 1.82000, 0, -1.47146, 0, -1.07107, 33.000, -0.15, 18.000)
 
-[node name="Left" type="MeshInstance3D" parent="Decor/Gate2"]
-position = Vector3(-3.5, 2.7, 0)
-mesh = SubResource("gate_side")
-surface_material_override/0 = ExtResource("orange")
+[node name="Boulder7" parent="Decor" instance=ExtResource("e22")]
+transform = Transform3D(0.11035, 0, 1.55609, 0, 1.56000, 0, -1.55609, 0, 0.11035, -9.000, -0.15, 38.000)
 
-[node name="Right" type="MeshInstance3D" parent="Decor/Gate2"]
-position = Vector3(3.5, 2.7, 0)
-mesh = SubResource("gate_side")
-surface_material_override/0 = ExtResource("orange")
+[node name="Boulder8" parent="Decor" instance=ExtResource("e23")]
+transform = Transform3D(1.65631, 0, 0.33575, 0, 1.69000, 0, -0.33575, 0, 1.65631, 11.000, -0.15, 39.000)
 
-[node name="Top" type="MeshInstance3D" parent="Decor/Gate2"]
-position = Vector3(0, 5.4, 0)
-mesh = SubResource("gate_top")
-surface_material_override/0 = ExtResource("orange")
+[node name="Crystals" type="Node3D" parent="."]
 
-[node name="Light" type="OmniLight3D" parent="Decor/Gate2"]
-position = Vector3(0, 3, 2)
-light_color = Color(1, 0.35, 0.15, 1)
-light_energy = 4.0
-omni_range = 9.0
+[node name="Crystal1_1" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-35.314, 0.42, -44.326)
+rotation = Vector3(0.264, 3.9460, 0)
+mesh = SubResource("cr9")
+surface_material_override/0 = ExtResource("e24")
 
-[node name="Gate3" type="Node3D" parent="Decor"]
-position = Vector3(24, 0, -50)
+[node name="Crystal1_2" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-35.610, 0.81, -43.087)
+rotation = Vector3(0.128, 2.1599, 0)
+mesh = SubResource("cr10")
+surface_material_override/0 = ExtResource("e24")
 
-[node name="Left" type="MeshInstance3D" parent="Decor/Gate3"]
-position = Vector3(-3.5, 2.7, 0)
-mesh = SubResource("gate_side")
-surface_material_override/0 = ExtResource("orange")
+[node name="Crystal1_3" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-34.777, 0.76, -43.264)
+rotation = Vector3(0.161, 1.2768, 0)
+mesh = SubResource("cr11")
+surface_material_override/0 = ExtResource("e24")
 
-[node name="Right" type="MeshInstance3D" parent="Decor/Gate3"]
-position = Vector3(3.5, 2.7, 0)
-mesh = SubResource("gate_side")
-surface_material_override/0 = ExtResource("orange")
+[node name="Crystal1_4" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-35.003, 0.7, -44.489)
+rotation = Vector3(0.273, 4.7057, 0)
+mesh = SubResource("cr12")
+surface_material_override/0 = ExtResource("e24")
 
-[node name="Top" type="MeshInstance3D" parent="Decor/Gate3"]
-position = Vector3(0, 5.4, 0)
-mesh = SubResource("gate_top")
-surface_material_override/0 = ExtResource("orange")
+[node name="Crystal1_5" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-34.795, 1.2, -43.848)
+rotation = Vector3(0.142, 0.6362, 0)
+mesh = SubResource("cr13")
+surface_material_override/0 = ExtResource("e24")
 
-[node name="Light" type="OmniLight3D" parent="Decor/Gate3"]
-position = Vector3(0, 3, 2)
-light_color = Color(1, 0.35, 0.15, 1)
-light_energy = 4.0
-omni_range = 9.0
+[node name="CrystalLight1" type="OmniLight3D" parent="Decor"]
+position = Vector3(-33.25, 1.5, -44)
+light_color = Color(0.3, 0.75, 1, 1)
+light_energy = 2
+omni_range = 7
+light_specular = 0.3
+
+[node name="Crystal2_1" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(34.893, 1.08, -40.278)
+rotation = Vector3(0.182, 3.8772, 0)
+mesh = SubResource("cr14")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal2_2" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(34.969, 0.54, -39.941)
+rotation = Vector3(0.329, 2.8918, 0)
+mesh = SubResource("cr15")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal2_3" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(36.031, 1.2, -40.228)
+rotation = Vector3(0.434, 6.0148, 0)
+mesh = SubResource("cr13")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal2_4" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(34.936, 0.4, -38.964)
+rotation = Vector3(0.360, 1.8207, 0)
+mesh = SubResource("cr16")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal2_5" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(35.915, 0.75, -40.253)
+rotation = Vector3(0.377, 5.9428, 0)
+mesh = SubResource("cr11")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal3_1" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-34.786, 0.65, -1.440)
+rotation = Vector3(0.105, 1.2059, 0)
+mesh = SubResource("cr17")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal3_2" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-34.514, 0.73, -2.111)
+rotation = Vector3(0.054, 6.0594, 0)
+mesh = SubResource("cr12")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal3_3" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-34.564, 0.42, -1.207)
+rotation = Vector3(0.195, 1.0683, 0)
+mesh = SubResource("cr9")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal3_4" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-34.113, 0.64, -1.378)
+rotation = Vector3(0.220, 0.6117, 0)
+mesh = SubResource("cr17")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal3_5" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-34.768, 0.57, -1.909)
+rotation = Vector3(0.117, 0.3738, 0)
+mesh = SubResource("cr18")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="CrystalLight3" type="OmniLight3D" parent="Decor"]
+position = Vector3(-33.25, 1.5, -2)
+light_color = Color(0.3, 0.75, 1, 1)
+light_energy = 2
+omni_range = 7
+light_specular = 0.3
+
+[node name="Crystal4_1" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(35.139, 1.0, 1.192)
+rotation = Vector3(0.246, 0.9427, 0)
+mesh = SubResource("cr19")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal4_2" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(35.310, 0.61, 1.001)
+rotation = Vector3(0.262, 6.2851, 0)
+mesh = SubResource("cr20")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal4_3" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(34.079, 1.09, 1.581)
+rotation = Vector3(0.241, 2.5787, 0)
+mesh = SubResource("cr21")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal4_4" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(34.802, 0.6, 1.123)
+rotation = Vector3(0.218, 2.5869, 0)
+mesh = SubResource("cr20")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal4_5" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(35.737, 0.61, 0.404)
+rotation = Vector3(0.249, 5.6026, 0)
+mesh = SubResource("cr20")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal5_1" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-34.513, 0.41, 31.418)
+rotation = Vector3(0.133, 1.6027, 0)
+mesh = SubResource("cr9")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal5_2" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-34.273, 0.59, 30.764)
+rotation = Vector3(0.071, 5.4792, 0)
+mesh = SubResource("cr20")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal5_3" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-35.497, 1.23, 30.555)
+rotation = Vector3(0.211, 3.5617, 0)
+mesh = SubResource("cr13")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal5_4" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-35.009, 1.2, 30.244)
+rotation = Vector3(0.348, 4.1200, 0)
+mesh = SubResource("cr13")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal5_5" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-34.175, 0.83, 31.215)
+rotation = Vector3(0.400, 0.5853, 0)
+mesh = SubResource("cr22")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="CrystalLight5" type="OmniLight3D" parent="Decor"]
+position = Vector3(-32.775, 1.5, 31)
+light_color = Color(0.3, 0.75, 1, 1)
+light_energy = 2
+omni_range = 7
+light_specular = 0.3
+
+[node name="Crystal6_1" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(35.451, 1.2, 37.777)
+rotation = Vector3(0.313, 5.8248, 0)
+mesh = SubResource("cr13")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal6_2" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(34.424, 1.11, 37.265)
+rotation = Vector3(0.261, 4.0477, 0)
+mesh = SubResource("cr21")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal6_3" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(34.832, 0.98, 37.592)
+rotation = Vector3(0.419, 4.3215, 0)
+mesh = SubResource("cr19")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal6_4" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(35.958, 1.25, 38.485)
+rotation = Vector3(0.435, 0.4686, 0)
+mesh = SubResource("cr23")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal6_5" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(35.970, 0.99, 38.279)
+rotation = Vector3(0.101, 0.2806, 0)
+mesh = SubResource("cr19")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal7_1" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-24.124, 1.26, 41.278)
+rotation = Vector3(0.117, 4.2033, 0)
+mesh = SubResource("cr23")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal7_2" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-24.787, 0.96, 41.125)
+rotation = Vector3(0.421, 3.5860, 0)
+mesh = SubResource("cr24")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal7_3" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-22.970, 0.58, 41.521)
+rotation = Vector3(0.055, 0.0206, 0)
+mesh = SubResource("cr18")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal7_4" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-23.308, 1.18, 42.120)
+rotation = Vector3(0.363, 0.7301, 0)
+mesh = SubResource("cr25")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal7_5" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(-24.938, 1.18, 41.182)
+rotation = Vector3(0.131, 3.4688, 0)
+mesh = SubResource("cr25")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="CrystalLight7" type="OmniLight3D" parent="Decor"]
+position = Vector3(-22.799999999999997, 1.5, 41.5)
+light_color = Color(0.3, 0.75, 1, 1)
+light_energy = 2
+omni_range = 7
+light_specular = 0.3
+
+[node name="Crystal8_1" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(24.509, 0.99, 42.374)
+rotation = Vector3(0.359, 2.0831, 0)
+mesh = SubResource("cr19")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal8_2" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(24.780, 0.81, 41.461)
+rotation = Vector3(0.064, 3.3164, 0)
+mesh = SubResource("cr10")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal8_3" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(24.024, 0.92, 41.561)
+rotation = Vector3(0.293, 3.0796, 0)
+mesh = SubResource("cr26")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal8_4" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(24.417, 0.51, 42.174)
+rotation = Vector3(0.259, 2.2842, 0)
+mesh = SubResource("cr27")
+surface_material_override/0 = ExtResource("e24")
+
+[node name="Crystal8_5" type="MeshInstance3D" parent="Crystals"]
+position = Vector3(25.506, 0.39, 40.702)
+rotation = Vector3(0.084, 5.2774, 0)
+mesh = SubResource("cr16")
+surface_material_override/0 = ExtResource("e24")
 
 [node name="Pads" type="Node3D" parent="." groups=["navigation_source"]]
 
 [node name="Pad1" parent="Pads" instance=ExtResource("pad")]
-position = Vector3(-13, 0, -33)
+position = Vector3(-13, 0, -36)
 
 [node name="Pad2" parent="Pads" instance=ExtResource("pad")]
-position = Vector3(13, 0, -33)
+position = Vector3(13, 0, -36)
 
 [node name="Pad3" parent="Pads" instance=ExtResource("pad")]
-position = Vector3(-31, 0, -24)
+position = Vector3(-31, 0, -26)
 
 [node name="Pad4" parent="Pads" instance=ExtResource("pad")]
-position = Vector3(31, 0, -24)
+position = Vector3(31, 0, -26)
 
 [node name="Pad5" parent="Pads" instance=ExtResource("pad")]
-position = Vector3(-13, 0, -9)
+position = Vector3(-12, 0, -8)
 
 [node name="Pad6" parent="Pads" instance=ExtResource("pad")]
-position = Vector3(13, 0, -9)
+position = Vector3(12, 0, -8)
 
 [node name="Pad7" parent="Pads" instance=ExtResource("pad")]
 position = Vector3(-26, 0, 2)
@@ -599,10 +1509,10 @@ position = Vector3(-26, 0, 2)
 position = Vector3(26, 0, 2)
 
 [node name="Pad9" parent="Pads" instance=ExtResource("pad")]
-position = Vector3(-14, 0, 13)
+position = Vector3(-13, 0, 13)
 
 [node name="Pad10" parent="Pads" instance=ExtResource("pad")]
-position = Vector3(14, 0, 13)
+position = Vector3(13, 0, 13)
 
 [node name="Pad11" parent="Pads" instance=ExtResource("pad")]
 position = Vector3(-6, 0, 25)
@@ -634,7 +1544,6 @@ script = ExtResource("nav")
 [node name="WaveManager" type="Node3D" parent="." node_paths=PackedStringArray("core", "enemies") groups=["wave_manager"]]
 script = ExtResource("waves")
 core = NodePath("../Pads/Core")
-robots_per_wave = Array[int]([5, 9, 14, 20, 28])
 wave_delay = 20.0
 enemies = NodePath("../Enemies")
 

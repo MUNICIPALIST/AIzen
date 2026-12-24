@@ -1,30 +1,45 @@
 class_name Turret
 extends Structure
-## Башня. Сама ищет робота, который ближе всех к базе, и стреляет.
-## Игрок может «вселиться» в неё: тогда целится мышью и стреляет сам.
+## Башня. Сама ищет цель и стреляет, а игрок может «вселиться» в неё
+## и целиться мышью. Здесь только механика: кого выбрать и когда стрелять.
+## Всё, что движется и светится, живёт в TurretModel.
 
 enum Kind {
-	GUN, ## Пулемёт: стреляет часто, бьёт слабо и недалеко.
-	RAIL, ## Рельса: стреляет редко, бьёт сильно и далеко.
+	GUN, ## Пулемёт: стреляет часто, бьёт слабо. Хорош против толпы и дронов.
+	RAIL, ## Рельса: долго заряжается, пробивает всех на линии.
+	MORTAR, ## Мортира: взрыв по площади, но дронов не достаёт.
+	CRYO, ## Крио: замораживает всех вокруг, почти не ранит.
 }
 
-const NAMES: Dictionary[Kind, String] = {Kind.GUN: "Пулемёт", Kind.RAIL: "Рельса"}
-const COSTS: Dictionary[Kind, int] = {Kind.GUN: 100, Kind.RAIL: 175}
-const DAMAGE: Dictionary[Kind, int] = {Kind.GUN: 1, Kind.RAIL: 5}
-const INTERVAL: Dictionary[Kind, float] = {Kind.GUN: 0.7, Kind.RAIL: 2.6}
-const RANGE: Dictionary[Kind, float] = {Kind.GUN: 17.0, Kind.RAIL: 30.0}
+const NAMES: Dictionary[Kind, String] = {
+	Kind.GUN: "Пулемёт", Kind.RAIL: "Рельса", Kind.MORTAR: "Мортира", Kind.CRYO: "Крио",
+}
+const HINTS: Dictionary[Kind, String] = {
+	Kind.GUN: "толпа и дроны", Kind.RAIL: "пробивает насквозь",
+	Kind.MORTAR: "взрыв, не бьёт дронов", Kind.CRYO: "замедляет всех рядом",
+}
+const COSTS: Dictionary[Kind, int] = {Kind.GUN: 100, Kind.RAIL: 175, Kind.MORTAR: 200, Kind.CRYO: 125}
+const DAMAGE: Dictionary[Kind, int] = {Kind.GUN: 1, Kind.RAIL: 8, Kind.MORTAR: 5, Kind.CRYO: 1}
+const INTERVAL: Dictionary[Kind, float] = {Kind.GUN: 0.35, Kind.RAIL: 2.6, Kind.MORTAR: 3.0, Kind.CRYO: 0.8}
+const RANGE: Dictionary[Kind, float] = {Kind.GUN: 18.0, Kind.RAIL: 32.0, Kind.MORTAR: 28.0, Kind.CRYO: 10.0}
 const MAX_LEVEL: int = 3
 ## Каждый уровень ускоряет стрельбу во столько раз.
 const LEVEL_SPEED: float = 1.45
 ## Под управлением игрока башня стреляет быстрее: есть смысл вселяться.
 const MANUAL_SPEED: float = 1.6
 const TURN_SPEED: float = 6.0
-const MIN_PITCH: float = -45.0
-const MAX_PITCH: float = 40.0
+const MIN_PITCH: float = -40.0
+const MAX_PITCH: float = 60.0
 ## Доля потраченных кредитов, которую возвращает продажа.
 const REFUND: float = 0.6
+## Ближе мортира не стреляет: снаряд летит по дуге.
+const MORTAR_MIN_RANGE: float = 6.0
+const CHILL_TIME: float = 1.3
 const LASER_BEAM: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
 const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
+const SHELL: PackedScene = preload("res://scenes/defense/mortar_shell.tscn")
+const RAIL_BEAM: Material = preload("res://scenes/defense/rail_beam.tres")
+const TRACER: Material = preload("res://scenes/defense/tracer.tres")
 ## Стены (слой 1) и точные хитбоксы роботов (слой 3).
 const HIT_LAYERS: int = 1 | 4
 
@@ -38,32 +53,41 @@ var _cooldown: float = 0.0
 var _target: Robot
 var _search_time: float = 0.0
 var _wait_for_trigger_release: bool = false
+var _model: TurretModel
+var _idle_time: float = randf() * 10.0
 
-@onready var camera: Camera3D = $Head/Camera
-@onready var _head: Node3D = $Head
-@onready var _muzzle: Marker3D = $Head/Muzzle
+@onready var camera: Camera3D = $Aim/Camera
+## Куда башня смотрит. Модель повторяет этот поворот.
+@onready var _aim: Node3D = $Aim
 
 
 func _ready() -> void:
 	add_to_group("turrets")
-	$Head/GunBarrels.visible = kind == Kind.GUN
-	$Head/RailBarrel.visible = kind == Kind.RAIL
-	_show_level()
+	_model = TurretModel.new()
+	add_child(_model)
+	_model.setup(kind)
+	_model.set_level(level)
+	health.changed.connect(func(current: int, maximum: int) -> void: _model.set_damaged(current < maximum * 0.5))
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_manual and event is InputEventMouseMotion:
 		var turn: Vector2 = event.screen_relative * deg_to_rad(0.1) * GameSettings.mouse_speed
-		_head.rotation.y -= turn.x
-		_head.rotation.x = clampf(_head.rotation.x - turn.y, deg_to_rad(MIN_PITCH), deg_to_rad(MAX_PITCH))
+		_aim.rotation.y -= turn.x
+		_aim.rotation.x = clampf(_aim.rotation.x - turn.y, deg_to_rad(MIN_PITCH), deg_to_rad(MAX_PITCH))
 
 
 func _physics_process(delta: float) -> void:
+	var interval: float = INTERVAL[kind] / pow(LEVEL_SPEED, level - 1) / (MANUAL_SPEED if is_manual else 1.0)
 	_cooldown -= delta
-	if is_manual:
-		_control_by_player()
-	else:
-		_control_by_itself(delta)
+	var wants_fire: bool = _control_by_player() if is_manual else _control_by_itself(delta)
+	_model.is_active = wants_fire
+	# Рельса копит заряд только тогда, когда есть в кого стрелять.
+	_model.charge = clampf(1.0 - _cooldown / interval, 0.0, 1.0)
+	_model.point(_aim.rotation.y, _get_barrel_pitch())
+	if wants_fire and _cooldown <= 0.0 and _model.is_ready_to_fire():
+		_cooldown = interval
+		_fire()
 
 
 func set_manual(value: bool) -> void:
@@ -84,7 +108,7 @@ func can_upgrade() -> bool:
 func upgrade() -> void:
 	spent += get_upgrade_cost()
 	level += 1
-	_show_level()
+	_model.set_level(level)
 
 
 func get_refund() -> int:
@@ -95,31 +119,31 @@ func get_title() -> String:
 	return "%s, уровень %d" % [NAMES[kind], level]
 
 
-func _control_by_player() -> void:
+func _control_by_player() -> bool:
 	if not Input.is_action_pressed("shoot"):
 		_wait_for_trigger_release = false
-	elif not _wait_for_trigger_release and _cooldown <= 0.0:
-		var from: Vector3 = camera.global_position
-		var to: Vector3 = from - camera.global_basis.z * 90.0
-		var hit: Dictionary = _cast_ray(from, to)
-		_shoot(hit.position if hit else to, MANUAL_SPEED)
+		return false
+	return not _wait_for_trigger_release
 
 
-func _control_by_itself(delta: float) -> void:
+## Наводится сама. Возвращает true, когда пора стрелять.
+func _control_by_itself(delta: float) -> bool:
 	_search_time -= delta
 	if _search_time <= 0.0 or not _is_good_target(_target):
 		_search_time = 0.25
 		_target = _find_target()
 	if _target == null:
-		return
-	var point: Vector3 = _target.global_position + Vector3.UP * 0.9
-	var direction: Vector3 = _muzzle.global_position.direction_to(point) if _head.global_position.distance_to(point) > 2.0 else _head.global_position.direction_to(point)
+		# Медленно осматривается по сторонам.
+		_idle_time += delta
+		_aim.rotation.y = lerp_angle(_aim.rotation.y, sin(_idle_time * 0.4) * 0.9, 1.0 - exp(-1.5 * delta))
+		_aim.rotation.x = lerp_angle(_aim.rotation.x, 0.0, 1.0 - exp(-1.5 * delta))
+		return false
+	var direction: Vector3 = _aim.global_position.direction_to(_target.get_aim_point())
 	var weight: float = 1.0 - exp(-TURN_SPEED * delta)
 	var yaw: float = atan2(-direction.x, -direction.z) - global_rotation.y
-	_head.rotation.y = lerp_angle(_head.rotation.y, yaw, weight)
-	_head.rotation.x = lerp_angle(_head.rotation.x, asin(direction.y), weight)
-	if _cooldown <= 0.0 and (-_head.global_basis.z).dot(direction) > 0.985:
-		_shoot(point, 1.0)
+	_aim.rotation.y = lerp_angle(_aim.rotation.y, yaw, weight)
+	_aim.rotation.x = lerp_angle(_aim.rotation.x, asin(direction.y), weight)
+	return (-_aim.global_basis.z).dot(direction) > 0.985
 
 
 ## Робот, которому ближе всех до базы: он самый опасный.
@@ -141,39 +165,106 @@ func _find_target() -> Robot:
 func _is_good_target(robot: Robot) -> bool:
 	if not is_instance_valid(robot) or not robot.health.is_alive():
 		return false
-	var point: Vector3 = robot.global_position + Vector3.UP * 0.9
-	if _head.global_position.distance_to(point) > RANGE[kind]:
+	var point: Vector3 = robot.get_aim_point()
+	var distance: float = _aim.global_position.distance_to(point)
+	if distance > RANGE[kind]:
 		return false
+	if kind == Kind.CRYO:
+		return true
+	if kind == Kind.MORTAR:
+		# Снаряд перелетает стены, но в воздухе никого не догонит.
+		return not robot.is_flying and distance > MORTAR_MIN_RANGE
 	# Стена между башней и роботом мешает стрелять.
-	var hit: Dictionary = _cast_ray(_head.global_position, point)
+	var hit: Dictionary = _cast_ray(_aim.global_position, point, [get_rid()])
 	return hit.is_empty() or hit.collider.has_method("take_damage")
 
 
-func _shoot(point: Vector3, speed: float) -> void:
-	_cooldown = INTERVAL[kind] / pow(LEVEL_SPEED, level - 1) / speed
-	var from: Vector3 = _muzzle.global_position
-	var end: Vector3 = from + from.direction_to(point) * 90.0
-	var hit: Dictionary = _cast_ray(from, end)
-	if hit:
-		end = hit.position
-		var impact: Impact = IMPACT.instantiate()
-		get_parent().add_child(impact)
-		impact.play(hit.position, hit.normal)
-		if hit.collider.has_method("take_damage"):
-			hit.collider.take_damage(DAMAGE[kind])
-	var beam: LaserBeam = LASER_BEAM.instantiate()
-	get_parent().add_child(beam)
-	beam.show_between(from, end)
-	$ShotSound.pitch_scale = 1.25 if kind == Kind.GUN else 0.6
+## Мортира всегда задирает ствол, остальные целятся прямо.
+func _get_barrel_pitch() -> float:
+	if kind != Kind.MORTAR:
+		return _aim.rotation.x
+	if is_manual:
+		return clampf(1.1 + _aim.rotation.x, 0.7, 1.3)
+	if not is_instance_valid(_target):
+		return 0.9
+	return remap(_aim.global_position.distance_to(_target.global_position), 0.0, RANGE[kind], 1.3, 0.8)
+
+
+func _fire() -> void:
+	_model.fire()
+	match kind:
+		Kind.GUN:
+			_shoot_ray(1, TRACER, 0.7)
+		Kind.RAIL:
+			_shoot_ray(8, RAIL_BEAM, 2.6)
+		Kind.MORTAR:
+			_launch_shell()
+		Kind.CRYO:
+			_chill()
+			return
+	$ShotSound.pitch_scale = {Kind.GUN: 1.35, Kind.RAIL: 0.55, Kind.MORTAR: 0.4}[kind] * randf_range(0.95, 1.05)
 	$ShotSound.play()
 
 
-func _cast_ray(from: Vector3, to: Vector3) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(from, to, HIT_LAYERS, [get_rid()])
+## Луч из прицела. pierce: сколько роботов он может пробить.
+func _shoot_ray(pierce: int, material: Material, width: float) -> void:
+	var from: Vector3 = _aim.global_position
+	var end: Vector3 = from - _aim.global_basis.z * 90.0
+	if is_instance_valid(_target) and not is_manual:
+		end = from + from.direction_to(_target.get_aim_point()) * 90.0
+	var exclude: Array[RID] = [get_rid()]
+	for i in pierce:
+		var hit: Dictionary = _cast_ray(from, end, exclude)
+		if hit.is_empty():
+			break
+		var impact: Impact = IMPACT.instantiate()
+		get_parent().add_child(impact)
+		impact.play(hit.position, hit.normal)
+		if not hit.collider.has_method("take_damage"):
+			end = hit.position
+			break
+		hit.collider.take_damage(DAMAGE[kind])
+		exclude.append(hit.rid)
+		if i == pierce - 1:
+			end = hit.position
+	var beam: LaserBeam = LASER_BEAM.instantiate()
+	get_parent().add_child(beam)
+	beam.set_look(material, width)
+	beam.show_between(_model.get_muzzle(), end)
+
+
+func _launch_shell() -> void:
+	var point: Vector3
+	if is_manual:
+		var from: Vector3 = camera.global_position
+		var hit: Dictionary = _cast_ray(from, from - camera.global_basis.z * 60.0, [get_rid()])
+		point = hit.position if hit else global_position - _aim.global_basis.z * RANGE[kind]
+	else:
+		if not is_instance_valid(_target):
+			return
+		# Снаряд летит долго, поэтому бьём с упреждением.
+		point = _target.global_position + _target.velocity * MortarShell.FLIGHT_TIME
+	var shell: MortarShell = SHELL.instantiate()
+	get_parent().add_child(shell)
+	shell.launch(_model.get_muzzle(), point, DAMAGE[kind])
+
+
+## Замораживает всех вокруг. Под управлением игрока — только впереди,
+## зато ранит втрое сильнее.
+func _chill() -> void:
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var robot := node as Robot
+		if robot == null or not robot.health.is_alive():
+			continue
+		var offset: Vector3 = robot.get_aim_point() - _aim.global_position
+		if offset.length() > RANGE[kind] * (1.4 if is_manual else 1.0):
+			continue
+		if is_manual and (-_aim.global_basis.z).dot(offset.normalized()) < 0.8:
+			continue
+		robot.chill(0.6 - 0.1 * level, CHILL_TIME)
+		robot.take_damage(DAMAGE[kind] * (3 if is_manual else 1))
+
+
+func _cast_ray(from: Vector3, to: Vector3, exclude: Array[RID]) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from, to, HIT_LAYERS, exclude)
 	return get_world_3d().direct_space_state.intersect_ray(query)
-
-
-## Уровень видно по числу огней на корпусе.
-func _show_level() -> void:
-	for i in MAX_LEVEL:
-		$Lights.get_child(i).visible = i < level

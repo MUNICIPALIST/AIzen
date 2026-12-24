@@ -4,6 +4,9 @@ extends StaticBody3D
 ## Урон приходит через take_robot_damage, а не take_damage:
 ## поэтому свой бластер постройкам не вредит.
 
+## Насколько близко можно подойти: от центра до края, в метрах.
+@export var radius: float = 1.0
+
 @onready var health: Health = $Health
 
 

@@ -137,8 +137,8 @@ func _start_next_wave() -> void:
 	wave += 1
 
 
-func _spawn_robot(point: Vector3) -> void:
-	var robot: Robot = ROBOT.instantiate()
+func _spawn_robot(point: Vector3, scene: PackedScene = ROBOT) -> Robot:
+	var robot: Robot = scene.instantiate()
 	# По имени игроки понимают, о каком роботе говорит сервер.
 	_robots_spawned += 1
 	robot.name = "Robot%d" % _robots_spawned
@@ -147,6 +147,7 @@ func _spawn_robot(point: Vector3) -> void:
 	robot.reset_physics_interpolation()
 	robot.state = Robot.State.CHASE
 	robot.health.died.connect(_on_robot_died)
+	return robot
 
 
 ## Выбирает самые далёкие от героев точки, чтобы робот не возник за спиной.

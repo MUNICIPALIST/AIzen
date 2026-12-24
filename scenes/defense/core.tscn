@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scenes/defense/structure.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/health.gd" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/reactor.glb" id="3"]
 
 [sub_resource type="StandardMaterial3D" id="m_dark"]
 albedo_color = Color(0.13, 0.15, 0.19, 1)
@@ -46,6 +47,7 @@ radius = 2.2
 
 [node name="Core" type="StaticBody3D" groups=["core"]]
 script = ExtResource("1")
+radius = 2.6
 
 [node name="Shape" type="CollisionShape3D" parent="."]
 position = Vector3(0, 2.3, 0)
@@ -60,15 +62,8 @@ position = Vector3(0, 0.3, 0)
 mesh = SubResource("base")
 surface_material_override/0 = SubResource("m_dark")
 
-[node name="Reactor" type="MeshInstance3D" parent="."]
-position = Vector3(0, 2.2, 0)
-mesh = SubResource("tube")
-surface_material_override/0 = SubResource("m_glow")
-
-[node name="Cap" type="MeshInstance3D" parent="."]
-position = Vector3(0, 4.2, 0)
-mesh = SubResource("cap")
-surface_material_override/0 = SubResource("m_white")
+[node name="Reactor" parent="." instance=ExtResource("3")]
+transform = Transform3D(1.5, 0, 0, 0, 1.3, 0, 0, 0, 1.5, 0, 0.5, 0)
 
 [node name="Rib1" type="MeshInstance3D" parent="."]
 position = Vector3(1.4, 2.3, 1.4)

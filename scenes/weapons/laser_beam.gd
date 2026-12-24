@@ -5,6 +5,12 @@ extends Node3D
 @export var fade_time: float = 0.12
 
 
+## Другой цвет и толщина, например для рельсы.
+func set_look(material: Material, width: float) -> void:
+	$Mesh.material_override = material
+	$Mesh.scale = Vector3(width, 1.0, width)
+
+
 func show_between(from: Vector3, to: Vector3) -> void:
 	var length: float = from.distance_to(to)
 	if length < 0.01:

@@ -16,6 +16,9 @@ bg_color = Color(0, 0, 0, 0.5)
 [sub_resource type="StyleBoxFlat" id="bar"]
 bg_color = Color(0.3, 0.9, 0.6, 1)
 
+[sub_resource type="StyleBoxFlat" id="bar_boss"]
+bg_color = Color(1, 0.25, 0.2, 1)
+
 [node name="Commander" type="Node3D"]
 physics_interpolation_mode = 2
 script = ExtResource("1")
@@ -61,6 +64,31 @@ theme_override_styles/background = SubResource("bar_bg")
 theme_override_styles/fill = SubResource("bar")
 show_percentage = false
 
+[node name="BossBar" type="ProgressBar" parent="UI"]
+unique_name_in_owner = true
+visible = false
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -320.0
+offset_top = 104.0
+offset_right = 320.0
+offset_bottom = 118.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("bar_bg")
+theme_override_styles/fill = SubResource("bar_boss")
+show_percentage = false
+
+[node name="Label" type="Label" parent="UI/BossBar"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 14.0
+offset_bottom = 40.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_constants/outline_size = 6
+text = "БОСС"
+horizontal_alignment = 1
+
 [node name="Credits" type="Label" parent="UI"]
 unique_name_in_owner = true
 anchor_left = 1
@@ -101,7 +129,7 @@ anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
 offset_left = -290.0
-offset_top = -120.0
+offset_top = -170.0
 offset_right = -26.0
 offset_bottom = 60.0
 grow_vertical = 2
@@ -129,6 +157,20 @@ custom_minimum_size = Vector2(240, 44)
 layout_mode = 2
 focus_mode = 0
 text = "Рельса"
+
+[node name="MortarButton" type="Button" parent="UI/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 44)
+layout_mode = 2
+focus_mode = 0
+text = "Мортира"
+
+[node name="CryoButton" type="Button" parent="UI/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 44)
+layout_mode = 2
+focus_mode = 0
+text = "Крио"
 
 [node name="UpgradeButton" type="Button" parent="UI/Panel/Box"]
 unique_name_in_owner = true

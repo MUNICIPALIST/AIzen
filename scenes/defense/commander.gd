@@ -30,13 +30,18 @@ var _turret: Turret
 var _is_controlled: bool = true
 
 @onready var _camera: Camera3D = $Camera
+@onready var _build_buttons: Dictionary[Turret.Kind, Button] = {
+	Turret.Kind.GUN: %GunButton, Turret.Kind.RAIL: %RailButton,
+	Turret.Kind.MORTAR: %MortarButton, Turret.Kind.CRYO: %CryoButton,
+}
 @onready var _hero: Player = Player.find_local(get_tree())
 
 
 func _ready() -> void:
 	add_to_group("commander")
-	%GunButton.pressed.connect(_build.bind(Turret.Kind.GUN))
-	%RailButton.pressed.connect(_build.bind(Turret.Kind.RAIL))
+	for kind: Turret.Kind in _build_buttons:
+		_build_buttons[kind].pressed.connect(_build.bind(kind))
+	waves.boss_appeared.connect(_watch_boss)
 	%UpgradeButton.pressed.connect(_upgrade)
 	%UseButton.pressed.connect(func() -> void: _use_turret(_pad.turret))
 	%SellButton.pressed.connect(_sell)
@@ -178,7 +183,7 @@ func _update_panel() -> void:
 		return
 	var turret: Turret = _pad.turret
 	%PanelTitle.text = turret.get_title() if turret else "Построить башню"
-	for button: Button in [%GunButton, %RailButton]:
+	for button: Button in _build_buttons.values():
 		button.visible = turret == null
 	for button: Button in [%UpgradeButton, %UseButton, %SellButton]:
 		button.visible = turret != null
@@ -187,10 +192,9 @@ func _update_panel() -> void:
 		%UpgradeButton.disabled = not turret.can_upgrade() or waves.credits < turret.get_upgrade_cost()
 		%SellButton.text = "Продать: +%d" % turret.get_refund()
 	else:
-		%GunButton.text = "Пулемёт: %d" % Turret.COSTS[Turret.Kind.GUN]
-		%RailButton.text = "Рельса: %d" % Turret.COSTS[Turret.Kind.RAIL]
-		%GunButton.disabled = waves.credits < Turret.COSTS[Turret.Kind.GUN]
-		%RailButton.disabled = waves.credits < Turret.COSTS[Turret.Kind.RAIL]
+		for kind: Turret.Kind in _build_buttons:
+			_build_buttons[kind].text = "%s: %d\n%s" % [Turret.NAMES[kind], Turret.COSTS[kind], Turret.HINTS[kind]]
+			_build_buttons[kind].disabled = waves.credits < Turret.COSTS[kind]
 
 
 func _update_labels() -> void:
@@ -208,8 +212,17 @@ func _update_labels() -> void:
 		Mode.TURRET:
 			text = "ЛКМ — огонь     E — выйти     Tab — командир"
 	if waves.is_preparing():
-		text = "Волна через %d с, Enter — начать сейчас\n%s" % [waves.get_seconds_to_wave(), text]
+		text = "Через %d с: %s     Enter — начать сейчас\n%s" % [waves.get_seconds_to_wave(), waves.get_next_wave_text(), text]
 	%Hint.text = text
+
+
+## Показывает здоровье босса, пока он жив.
+func _watch_boss(boss: Monster) -> void:
+	%BossBar.max_value = boss.health.maximum
+	%BossBar.value = boss.health.current
+	%BossBar.show()
+	boss.health.changed.connect(func(current: int, _maximum: int) -> void: %BossBar.value = current)
+	boss.health.died.connect(%BossBar.hide)
 
 
 func _on_core_changed(current: int, maximum: int) -> void:

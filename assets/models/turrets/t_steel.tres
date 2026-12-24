@@ -1,0 +1,14 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/models/arena/textures/tile_painted_gun_metal_normal.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/models/arena/textures/tile_painted_gun_metal_orm.png" id="2"]
+
+[resource]
+albedo_color = Color(0.55, 0.58, 0.64, 1)
+metallic = 0.85
+roughness = 0.6
+roughness_texture = ExtResource("2")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 0.3
+normal_texture = ExtResource("1")

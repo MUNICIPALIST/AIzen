@@ -24,6 +24,10 @@ enum State {
 ## Пауза между выстрелами в секундах.
 @export var attack_interval: float = 1.5
 @export var damage: int = 2
+## Сколько кредитов дают за него в обороне.
+@export var bounty: int = 15
+## На какую высоту целиться, чтобы попасть в середину.
+@export var aim_height: float = 0.9
 
 const BOLT: PackedScene = preload("res://scenes/enemies/robot_bolt.tscn")
 const WRECK: PackedScene = preload("res://scenes/enemies/robot_wreck.tscn")
@@ -49,6 +53,8 @@ const AGGRO_RANGE: float = 10.0
 const FLAG_WARNING: int = 1
 
 var state: State = State.IDLE
+## Летает: стены и земля ему не мешают.
+var is_flying: bool = false
 
 ## Куда идти и что ломать, если героя рядом нет. В режиме волн не задано.
 var goal: Structure
@@ -60,6 +66,9 @@ var _repath_timer: float = 0.0
 var _flash_tween: Tween
 var _last_health: int
 var _charge_time: float = 0.0
+## Замороженный робот медленнее: 1 — обычная скорость, 0.5 — вдвое ниже.
+var _speed_factor: float = 1.0
+var _chill_time: float = 0.0
 
 @onready var health: Health = $Health
 @onready var _agent: NavigationAgent3D = $NavigationAgent3D
@@ -67,7 +76,7 @@ var _charge_time: float = 0.0
 @onready var _muzzle: Marker3D = $Visual/Muzzle
 ## Шар энергии у дула: растёт перед самым выстрелом.
 @onready var _charge: MeshInstance3D = $Visual/Muzzle/Charge
-@onready var _animation: AnimationTree = $AnimationTree
+@onready var _animation: AnimationTree = get_node_or_null("AnimationTree")
 @onready var _motion: NetMotion = $Motion
 @onready var _walk_sound: AudioStreamPlayer3D = $WalkSound
 @onready var _charge_sound: AudioStreamPlayer3D = $ChargeSound
@@ -106,7 +115,8 @@ func _physics_process(delta: float) -> void:
 		_motion.follow(self, _visual, delta)
 		_animate(_motion.net_flags & FLAG_WARNING)
 		return
-	if not is_on_floor():
+	_update_chill(delta)
+	if not is_flying and not is_on_floor():
 		velocity += get_gravity() * delta
 	_think(delta)
 	move_and_slide()
@@ -125,6 +135,28 @@ func take_damage(amount: int) -> void:
 	# Если в робота попали, он знает, что герой рядом.
 	if state == State.IDLE:
 		state = State.CHASE
+
+
+## Точка, в которую целятся башни.
+func get_aim_point() -> Vector3:
+	return global_position + Vector3.UP * aim_height
+
+
+## Замораживает на время. factor: какая доля скорости останется.
+func chill(factor: float, time: float) -> void:
+	_speed_factor = factor
+	_chill_time = time
+	# Иней поверх модели.
+	_flash_material.albedo_color = Color(0.45, 0.8, 1.0, 0.45)
+
+
+func _update_chill(delta: float) -> void:
+	if _chill_time <= 0.0:
+		return
+	_chill_time -= delta
+	if _chill_time <= 0.0:
+		_speed_factor = 1.0
+		_flash_material.albedo_color = Color(1.0, 0.75, 0.6, 0.0)
 
 
 ## Игрок сообщает серверу, что попал в робота.
@@ -178,7 +210,7 @@ func _think(delta: float) -> void:
 		_move(Vector3.ZERO, delta)
 		return
 
-	var distance: float = global_position.distance_to(_target.global_position)
+	var distance: float = _get_distance_to_target()
 	var sees_player: bool = _can_see_player()
 	match state:
 		State.IDLE:
@@ -194,13 +226,21 @@ func _think(delta: float) -> void:
 		State.ATTACK:
 			_move(Vector3.ZERO, delta)
 			_turn_to(_target.global_position - global_position, delta)
-			_attack_timer -= delta
+			_attack_timer -= delta * _speed_factor
 			# Запас в 2 метра, чтобы робот не метался на границе.
 			if not sees_player or distance > attack_range + 2.0:
 				state = State.CHASE
 			elif _attack_timer <= 0.0:
 				_shoot()
 				_attack_timer = attack_interval * randf_range(0.8, 1.2)
+
+
+## У базы и башен считаем до края, а не до центра.
+func _get_distance_to_target() -> float:
+	var offset: Vector3 = _target.global_position - global_position
+	if is_flying:
+		offset.y = 0.0
+	return offset.length() - (_target.radius if _target is Structure else 0.0)
 
 
 ## Пускает невидимый луч от глаз к герою: не мешает ли стена?
@@ -230,7 +270,7 @@ func _direction_along_path(delta: float) -> Vector3:
 
 func _move(direction: Vector3, delta: float) -> void:
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
-	horizontal = horizontal.move_toward(direction * walk_speed, acceleration * delta)
+	horizontal = horizontal.move_toward(direction * walk_speed * _speed_factor, acceleration * delta)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 	if not direction.is_zero_approx():
@@ -258,7 +298,8 @@ func _launch_bolt(body_point: Vector3, from: Vector3, target: Vector3) -> void:
 	get_parent().add_child(bolt)
 	bolt.launch(body_point, from, target, damage, get_rid())
 	$ShotSound.play()
-	_animation.set("parameters/Shoot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	if _animation:
+		_animation.set("parameters/Shoot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 func _animate(is_warning: bool) -> void:
@@ -287,12 +328,16 @@ func _animate(is_warning: bool) -> void:
 
 ## Робот белеет на мгновение и вздрагивает.
 func _flash() -> void:
+	$HitSound.play()
+	if _chill_time > 0.0:
+		return
 	if _flash_tween:
 		_flash_tween.kill()
 	_flash_material.albedo_color.a = 0.3
-	$HitSound.play()
 	_flash_tween = create_tween()
 	_flash_tween.tween_property(_flash_material, "albedo_color:a", 0.0, 0.2)
+	if _animation == null:
+		return
 	# Не начинаем заново, пока он ещё вздрагивает, иначе он застынет.
 	if not _animation.get("parameters/Hit/active"):
 		_animation.set("parameters/Hit/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
@@ -303,23 +348,27 @@ func _die() -> void:
 	# Сквозь погибшего робота можно ходить и стрелять.
 	$CollisionShape3D.set_deferred("disabled", true)
 	$Visual/Hitbox.queue_free()
-	_visual.hide()
-	_animation.active = false
 	_walk_sound.stop()
 	_charge_sound.stop()
-
-	var wreck: RobotWreck = WRECK.instantiate()
-	wreck.transform = Transform3D(_visual.global_basis, global_position)
-	# Обломки живут отдельно: сам робот сразу исчезает.
-	get_parent().add_child(wreck)
-	wreck.reset_physics_interpolation()
+	_show_death()
 
 	# В сетевой игре робота у всех убирает сервер.
 	if not Network.is_host():
 		return
 	var tween: Tween = create_tween()
-	tween.tween_interval(1.0)
+	tween.tween_interval(1.5)
 	tween.tween_callback(queue_free)
+
+
+## Взрыв и обломки.
+func _show_death() -> void:
+	_visual.hide()
+	_animation.active = false
+	var wreck: RobotWreck = WRECK.instantiate()
+	wreck.transform = Transform3D(_visual.global_basis, global_position)
+	# Обломки живут отдельно: сам робот сразу исчезает.
+	get_parent().add_child(wreck)
+	wreck.reset_physics_interpolation()
 
 
 ## Надевает на модель собственный материал и плёнку для вспышки.
