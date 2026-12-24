@@ -20,7 +20,7 @@ var _cooldown: float = 0.0
 var _flash_tween: Tween
 
 @onready var _muzzle: Marker3D = $Muzzle
-@onready var _flash: Node3D = $Muzzle/Flash
+@onready var _flash: Node3D = $Flash
 
 
 func _ready() -> void:
@@ -37,7 +37,9 @@ func can_shoot() -> bool:
 
 ## Стреляет из дула в точку aim_point.
 ## body_point: точка внутри стрелка, exclude: в кого луч не попадает (сам стрелок).
-func shoot(aim_point: Vector3, body_point: Vector3, exclude: Array[RID]) -> void:
+## barrel_tip: откуда рисовать лазер и вспышку. Рука качается на бегу, поэтому
+## попадание считаем от неподвижной точки Muzzle, а рисуем от настоящего ствола.
+func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude: Array[RID]) -> void:
 	_cooldown = fire_interval
 	var from: Vector3 = _muzzle.global_position
 
@@ -53,8 +55,9 @@ func shoot(aim_point: Vector3, body_point: Vector3, exclude: Array[RID]) -> void
 			direction = forward
 		var end: Vector3 = from + direction * max_range
 		hit = _cast_ray(from, end, exclude)
-		_spawn_beam(from, hit.position if hit else end)
+		_spawn_beam(barrel_tip, hit.position if hit else end)
 
+	_flash.global_position = barrel_tip
 	_show_flash()
 	if hit:
 		_spawn_impact(hit.position, hit.normal)

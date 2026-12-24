@@ -1,0 +1,119 @@
+[gd_resource type="AnimationNodeBlendTree" format=3]
+
+[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_mwjyu"]
+
+[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_qok8t"]
+
+[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_r6jx0"]
+filter_enabled = true
+filters = ["Robot_Skeleton/Skeleton3D:SPiston-a1.L", "Robot_Skeleton/Skeleton3D:SPiston-a1.R", "Robot_Skeleton/Skeleton3D:SPiston-a2.L", "Robot_Skeleton/Skeleton3D:SPiston-a2.R", "Robot_Skeleton/Skeleton3D:SPiston-b1.L", "Robot_Skeleton/Skeleton3D:SPiston-b1.R", "Robot_Skeleton/Skeleton3D:SPiston-b2.L", "Robot_Skeleton/Skeleton3D:SPiston-b2.R", "Robot_Skeleton/Skeleton3D:SPiston-c1.L", "Robot_Skeleton/Skeleton3D:SPiston-c1.R", "Robot_Skeleton/Skeleton3D:SPiston-c2.L", "Robot_Skeleton/Skeleton3D:SPiston-c2.R", "Robot_Skeleton/Skeleton3D:boosterpack", "Robot_Skeleton/Skeleton3D:boosterpack-cover", "Robot_Skeleton/Skeleton3D:boosterpack-cover.002", "Robot_Skeleton/Skeleton3D:cannon.R", "Robot_Skeleton/Skeleton3D:cannonflap1.R", "Robot_Skeleton/Skeleton3D:cannonflap2.R", "Robot_Skeleton/Skeleton3D:cannonflap3.R", "Robot_Skeleton/Skeleton3D:cannonrotator.R", "Robot_Skeleton/Skeleton3D:chest", "Robot_Skeleton/Skeleton3D:eyelid.d.L", "Robot_Skeleton/Skeleton3D:eyelid.d.R", "Robot_Skeleton/Skeleton3D:eyelid.u.L", "Robot_Skeleton/Skeleton3D:eyelid.u.R", "Robot_Skeleton/Skeleton3D:eyes", "Robot_Skeleton/Skeleton3D:f_index.01.L", "Robot_Skeleton/Skeleton3D:f_index.01.R", "Robot_Skeleton/Skeleton3D:f_index.02.L", "Robot_Skeleton/Skeleton3D:f_index.02.R", "Robot_Skeleton/Skeleton3D:f_index.03.L", "Robot_Skeleton/Skeleton3D:f_index.03.R", "Robot_Skeleton/Skeleton3D:f_index1scaler-ikt.L", "Robot_Skeleton/Skeleton3D:f_index1scaler-ikt.R", "Robot_Skeleton/Skeleton3D:f_index1scaler.L", "Robot_Skeleton/Skeleton3D:f_index1scaler.R", "Robot_Skeleton/Skeleton3D:f_middle.01.L", "Robot_Skeleton/Skeleton3D:f_middle.01.R", "Robot_Skeleton/Skeleton3D:f_middle.02.L", "Robot_Skeleton/Skeleton3D:f_middle.02.R", "Robot_Skeleton/Skeleton3D:f_middle.03.L", "Robot_Skeleton/Skeleton3D:f_middle.03.R", "Robot_Skeleton/Skeleton3D:f_middle1scaler.L", "Robot_Skeleton/Skeleton3D:f_middle1scaler.R", "Robot_Skeleton/Skeleton3D:f_middle1scalerikt.L", "Robot_Skeleton/Skeleton3D:f_middle1scalerikt.R", "Robot_Skeleton/Skeleton3D:f_ring.01.L", "Robot_Skeleton/Skeleton3D:f_ring.01.R", "Robot_Skeleton/Skeleton3D:f_ring.02.L", "Robot_Skeleton/Skeleton3D:f_ring.02.R", "Robot_Skeleton/Skeleton3D:f_ring.03.L", "Robot_Skeleton/Skeleton3D:f_ring.03.R", "Robot_Skeleton/Skeleton3D:f_ring1scaler.L", "Robot_Skeleton/Skeleton3D:f_ring1scaler.R", "Robot_Skeleton/Skeleton3D:f_ring1scalerikt.L", "Robot_Skeleton/Skeleton3D:f_ring1scalerikt.R", "Robot_Skeleton/Skeleton3D:fa-mod1-cover.R", "Robot_Skeleton/Skeleton3D:fa-mod1-sight.R", "Robot_Skeleton/Skeleton3D:fa-mod1.R", "Robot_Skeleton/Skeleton3D:fa-mod2-thing.R", "Robot_Skeleton/Skeleton3D:fa-mod2.R", "Robot_Skeleton/Skeleton3D:forearm.L", "Robot_Skeleton/Skeleton3D:forearm.L.003", "Robot_Skeleton/Skeleton3D:forearm.R", "Robot_Skeleton/Skeleton3D:forearm.R.001", "Robot_Skeleton/Skeleton3D:forearm.R.003", "Robot_Skeleton/Skeleton3D:forearmslider.R", "Robot_Skeleton/Skeleton3D:hand-coverplate-ikt.L", "Robot_Skeleton/Skeleton3D:hand-coverplate-ikt.R", "Robot_Skeleton/Skeleton3D:hand.L", "Robot_Skeleton/Skeleton3D:hand.R", "Robot_Skeleton/Skeleton3D:head.001", "Robot_Skeleton/Skeleton3D:headcore", "Robot_Skeleton/Skeleton3D:mouth", "Robot_Skeleton/Skeleton3D:neck", "Robot_Skeleton/Skeleton3D:neck.001", "Robot_Skeleton/Skeleton3D:otherarmik", "Robot_Skeleton/Skeleton3D:palm.01.L", "Robot_Skeleton/Skeleton3D:palm.01.R", "Robot_Skeleton/Skeleton3D:palm.02.L", "Robot_Skeleton/Skeleton3D:palm.02.R", "Robot_Skeleton/Skeleton3D:palm.03.L", "Robot_Skeleton/Skeleton3D:palm.03.R", "Robot_Skeleton/Skeleton3D:palm.L", "Robot_Skeleton/Skeleton3D:palm.L.001", "Robot_Skeleton/Skeleton3D:palm.R", "Robot_Skeleton/Skeleton3D:palm.R.001", "Robot_Skeleton/Skeleton3D:shoulder.L", "Robot_Skeleton/Skeleton3D:shoulder.R", "Robot_Skeleton/Skeleton3D:shoulderpad-adjust.L", "Robot_Skeleton/Skeleton3D:shoulderpad-adjust.R", "Robot_Skeleton/Skeleton3D:shoulderpad-ikt.L", "Robot_Skeleton/Skeleton3D:shoulderpad-ikt.R", "Robot_Skeleton/Skeleton3D:shoulderpad.L", "Robot_Skeleton/Skeleton3D:shoulderpad.R", "Robot_Skeleton/Skeleton3D:spine2", "Robot_Skeleton/Skeleton3D:spineflap3", "Robot_Skeleton/Skeleton3D:thumb.01.L", "Robot_Skeleton/Skeleton3D:thumb.01.R", "Robot_Skeleton/Skeleton3D:thumb.02.L", "Robot_Skeleton/Skeleton3D:thumb.02.R", "Robot_Skeleton/Skeleton3D:thumb.03.L", "Robot_Skeleton/Skeleton3D:thumb.03.R", "Robot_Skeleton/Skeleton3D:thumbscaler.L", "Robot_Skeleton/Skeleton3D:thumbscaler.R", "Robot_Skeleton/Skeleton3D:thumbscalerikt.L", "Robot_Skeleton/Skeleton3D:thumbscalerikt.R", "Robot_Skeleton/Skeleton3D:upper_arm.L", "Robot_Skeleton/Skeleton3D:upper_arm.R"]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_0lekh"]
+animation = &"Idlecombat"
+
+[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_mfbki"]
+
+[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_uen7q"]
+filter_enabled = true
+filters = ["Robot_Skeleton/Skeleton3D:eyelid.d.L", "Robot_Skeleton/Skeleton3D:eyelid.d.R", "Robot_Skeleton/Skeleton3D:eyelid.u.L", "Robot_Skeleton/Skeleton3D:eyelid.u.R", "Robot_Skeleton/Skeleton3D:eyes"]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_mlu5g"]
+animation = &"eyes"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_bakx4"]
+animation = &"jump_4_falling"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_u4i8j"]
+animation = &"Idle"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_5tmyf"]
+animation = &"jump_2_upwards"
+
+[sub_resource type="AnimationNodeOneShot" id="AnimationNodeOneShot_ukt5h"]
+fadein_time = 0.05
+fadeout_time = 0.25
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_l32k7"]
+animation = &"jump_5_hardlanding"
+
+[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_ye7st"]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_pm5ar"]
+animation = &"running_nogun"
+
+[sub_resource type="AnimationNodeTimeScale" id="AnimationNodeTimeScale_s5vws"]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_hcn3t"]
+animation = &"Idlecombat"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ny2rp"]
+animation = &"strafe_left"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ler1d"]
+animation = &"strafe_right"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ypma7"]
+animation = &"running_gun"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_rwisr"]
+animation = &"strafe_back"
+
+[sub_resource type="AnimationNodeBlendSpace2D" id="AnimationNodeBlendSpace2D_38u7q"]
+x_label = "вбок"
+y_label = "вперёд"
+sync_mode = 1
+blend_point_0/node = SubResource("AnimationNodeAnimation_hcn3t")
+blend_point_0/pos = Vector2(0, 0)
+blend_point_0/name = &"stand"
+blend_point_1/node = SubResource("AnimationNodeAnimation_ny2rp")
+blend_point_1/pos = Vector2(1, 0)
+blend_point_1/name = &"right"
+blend_point_2/node = SubResource("AnimationNodeAnimation_ler1d")
+blend_point_2/pos = Vector2(-1, 0)
+blend_point_2/name = &"left"
+blend_point_3/node = SubResource("AnimationNodeAnimation_ypma7")
+blend_point_3/pos = Vector2(0, 1)
+blend_point_3/name = &"forward"
+blend_point_4/node = SubResource("AnimationNodeAnimation_rwisr")
+blend_point_4/pos = Vector2(0, -1)
+blend_point_4/name = &"back"
+
+[sub_resource type="AnimationNodeTimeScale" id="AnimationNodeTimeScale_5gmu4"]
+
+[resource]
+nodes/output/position = Vector2(360, 200)
+nodes/Idle/node = SubResource("AnimationNodeAnimation_u4i8j")
+nodes/Idle/position = Vector2(-1400, 0)
+nodes/Run/node = SubResource("AnimationNodeAnimation_pm5ar")
+nodes/Run/position = Vector2(-1600, 160)
+nodes/RunSpeed/node = SubResource("AnimationNodeTimeScale_s5vws")
+nodes/RunSpeed/position = Vector2(-1400, 160)
+nodes/Move/node = SubResource("AnimationNodeBlend2_ye7st")
+nodes/Move/position = Vector2(-1180, 40)
+nodes/Strafe/node = SubResource("AnimationNodeBlendSpace2D_38u7q")
+nodes/Strafe/position = Vector2(-1400, 340)
+nodes/StrafeSpeed/node = SubResource("AnimationNodeTimeScale_5gmu4")
+nodes/StrafeSpeed/position = Vector2(-1180, 340)
+nodes/Aim/node = SubResource("AnimationNodeBlend2_mwjyu")
+nodes/Aim/position = Vector2(-960, 100)
+nodes/JumpUp/node = SubResource("AnimationNodeAnimation_5tmyf")
+nodes/JumpUp/position = Vector2(-1180, 520)
+nodes/Fall/node = SubResource("AnimationNodeAnimation_bakx4")
+nodes/Fall/position = Vector2(-1180, 660)
+nodes/AirPose/node = SubResource("AnimationNodeBlend2_mfbki")
+nodes/AirPose/position = Vector2(-960, 540)
+nodes/Air/node = SubResource("AnimationNodeBlend2_qok8t")
+nodes/Air/position = Vector2(-740, 140)
+nodes/LandClip/node = SubResource("AnimationNodeAnimation_l32k7")
+nodes/LandClip/position = Vector2(-740, 360)
+nodes/Land/node = SubResource("AnimationNodeOneShot_ukt5h")
+nodes/Land/position = Vector2(-520, 160)
+nodes/AirAimClip/node = SubResource("AnimationNodeAnimation_0lekh")
+nodes/AirAimClip/position = Vector2(-520, 380)
+nodes/AirAim/node = SubResource("AnimationNodeBlend2_r6jx0")
+nodes/AirAim/position = Vector2(-300, 180)
+nodes/EyesClip/node = SubResource("AnimationNodeAnimation_mlu5g")
+nodes/EyesClip/position = Vector2(-80, 380)
+nodes/Eyes/node = SubResource("AnimationNodeBlend2_uen7q")
+nodes/Eyes/position = Vector2(140, 180)
+node_connections = [&"output", 0, &"Eyes", &"RunSpeed", 0, &"Run", &"Move", 0, &"Idle", &"Move", 1, &"RunSpeed", &"StrafeSpeed", 0, &"Strafe", &"Aim", 0, &"Move", &"Aim", 1, &"StrafeSpeed", &"AirPose", 0, &"JumpUp", &"AirPose", 1, &"Fall", &"Air", 0, &"Aim", &"Air", 1, &"AirPose", &"Land", 0, &"Air", &"Land", 1, &"LandClip", &"AirAim", 0, &"Land", &"AirAim", 1, &"AirAimClip", &"Eyes", 0, &"AirAim", &"Eyes", 1, &"EyesClip"]

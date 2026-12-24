@@ -3,6 +3,7 @@
 | Что | Автор | Источник | Лицензия | Изменения |
 |---|---|---|---|---|
 | Робот-враг: модель, текстуры, анимации, обломки (`assets/models/robot/`) | © 2018 Juan Linietsky, Fernando Miguel Calabró | [Godot Third Person Shooter Demo](https://github.com/godotengine/tps-demo) | [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/legalcode) | Файлы переименованы, модель в игре уменьшена до 70%, материал пересохранён |
+| Герой: модель, текстуры, анимации (`assets/models/hero/`) | © 2018 Juan Linietsky, Fernando Miguel Calabró | [Godot Third Person Shooter Demo](https://github.com/godotengine/tps-demo) | [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/legalcode) | Файлы переименованы, материал пересохранён, у одной анимации изменено имя |
 
 По словам авторов демо, многие исходные материалы Substance Painter предоставил GameTextures.com.
 

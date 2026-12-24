@@ -3,28 +3,14 @@
 [ext_resource type="Script" path="res://scenes/player/player.gd" id="1_player"]
 [ext_resource type="PackedScene" path="res://scenes/weapons/blaster.tscn" id="2_blaster"]
 [ext_resource type="Script" path="res://scripts/health.gd" id="3_health"]
+[ext_resource type="PackedScene" path="res://assets/models/hero/hero.glb" id="4_model"]
+[ext_resource type="AnimationNodeBlendTree" path="res://scenes/player/hero_animation_tree.tres" id="5_tree"]
+[ext_resource type="Script" path="res://scenes/player/hero_animation.gd" id="6_animation"]
+[ext_resource type="Script" path="res://scenes/player/hero_aim.gd" id="7_aim"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
 height = 1.8
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_body"]
-albedo_color = Color(0.9, 0.45, 0.15, 1)
-roughness = 0.7
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
-material = SubResource("StandardMaterial3D_body")
-radius = 0.4
-height = 1.8
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_visor"]
-albedo_color = Color(0.1, 0.8, 1, 1)
-emission_enabled = true
-emission = Color(0.1, 0.8, 1, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_visor"]
-material = SubResource("StandardMaterial3D_visor")
-size = Vector3(0.5, 0.18, 0.25)
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_camera"]
 radius = 0.1
@@ -39,13 +25,11 @@ shape = SubResource("CapsuleShape3D_body")
 
 [node name="Visual" type="Node3D" parent="."]
 
-[node name="Body" type="MeshInstance3D" parent="Visual"]
-position = Vector3(0, 0.9, 0)
-mesh = SubResource("CapsuleMesh_body")
+[node name="Model" parent="Visual" instance=ExtResource("4_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
 
-[node name="Visor" type="MeshInstance3D" parent="Visual"]
-position = Vector3(0, 1.45, -0.32)
-mesh = SubResource("BoxMesh_visor")
+[node name="Aim" type="SkeletonModifier3D" parent="Visual/Model/Robot_Skeleton/Skeleton3D"]
+script = ExtResource("7_aim")
 
 [node name="Blaster" parent="Visual" instance=ExtResource("2_blaster")]
 position = Vector3(0.48, 1.15, -0.15)
@@ -68,3 +52,13 @@ fov = 70.0
 [node name="Health" type="Node" parent="."]
 script = ExtResource("3_health")
 maximum = 10
+
+[node name="AnimationTree" type="AnimationTree" parent="." node_paths=PackedStringArray("hero_aim")]
+root_node = NodePath("../Visual/Model")
+tree_root = ExtResource("5_tree")
+anim_player = NodePath("../Visual/Model/AnimationPlayer")
+root_motion_track = NodePath("Robot_Skeleton/Skeleton3D:root")
+script = ExtResource("6_animation")
+hero_aim = NodePath("../Visual/Model/Robot_Skeleton/Skeleton3D/Aim")
+
+[editable path="Visual/Model"]

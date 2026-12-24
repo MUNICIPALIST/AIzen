@@ -71,6 +71,7 @@ var _free_shoulder_offset: float = 0.0
 @onready var _spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
 @onready var _camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
 @onready var _blaster: Blaster = $Visual/Blaster
+@onready var _animation: HeroAnimation = $AnimationTree
 
 
 ## Вызывается один раз, когда герой появился в игре.
@@ -112,6 +113,7 @@ func _physics_process(delta: float) -> void:
 	# Двигает тело по velocity и само обрабатывает стены, пол и склоны.
 	move_and_slide()
 	_update_weapon(delta)
+	_update_animation(delta)
 
 	if global_position.y < FALL_LIMIT:
 		_respawn()
@@ -169,7 +171,7 @@ func _is_in_combat_stance() -> bool:
 
 
 func _update_weapon(delta: float) -> void:
-	# Бластер наклоняется вверх и вниз вслед за камерой.
+	# Невидимая линия выстрела наклоняется вверх и вниз вслед за камерой.
 	var target_pitch: float = _spring_arm.rotation.x if _is_in_combat_stance() else 0.0
 	_blaster.rotation.x = lerp_angle(_blaster.rotation.x, target_pitch, 1.0 - exp(-turn_speed * delta))
 
@@ -185,7 +187,14 @@ func _update_weapon(delta: float) -> void:
 		_visual.rotation.y = _camera_pivot.rotation.y
 		_blaster.rotation.x = _spring_arm.rotation.x
 		var body_point: Vector3 = global_position + Vector3.UP * _blaster.position.y
-		_blaster.shoot(_find_aim_point(), body_point, [get_rid()])
+		_animation.raise_gun(_spring_arm.rotation.x)
+		_blaster.shoot(_find_aim_point(), body_point, _animation.get_barrel_tip(), [get_rid()])
+
+
+## Рассказывает анимациям, что сейчас делает герой.
+func _update_animation(delta: float) -> void:
+	var local_velocity: Vector3 = _visual.global_basis.inverse() * velocity
+	_animation.update(local_velocity, is_on_floor(), _is_in_combat_stance(), _spring_arm.rotation.x, delta)
 
 
 ## Находит точку в мире, на которую указывает прицел.
@@ -248,5 +257,7 @@ func _respawn() -> void:
 ## Герой падает. Меню поражения откроет GameMenu.
 func _die() -> void:
 	_is_aiming = false
+	# Замирает в последней позе и падает.
+	_animation.active = false
 	var tween: Tween = create_tween()
 	tween.tween_property(_visual, "rotation:x", PI / 2.0, 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)

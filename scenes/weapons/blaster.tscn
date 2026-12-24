@@ -2,34 +2,11 @@
 
 [ext_resource type="Script" path="res://scenes/weapons/blaster.gd" id="1_blaster"]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dark"]
-albedo_color = Color(0.12, 0.13, 0.16, 1)
-metallic = 0.4
-roughness = 0.5
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_glow"]
 albedo_color = Color(0, 0, 0, 1)
 emission_enabled = true
 emission = Color(1, 0.12, 0.08, 1)
 emission_energy_multiplier = 3.0
-
-[sub_resource type="BoxMesh" id="BoxMesh_body"]
-material = SubResource("StandardMaterial3D_dark")
-size = Vector3(0.1, 0.15, 0.45)
-
-[sub_resource type="BoxMesh" id="BoxMesh_grip"]
-material = SubResource("StandardMaterial3D_dark")
-size = Vector3(0.07, 0.2, 0.1)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_barrel"]
-material = SubResource("StandardMaterial3D_dark")
-top_radius = 0.03
-bottom_radius = 0.03
-height = 0.25
-
-[sub_resource type="BoxMesh" id="BoxMesh_cell"]
-material = SubResource("StandardMaterial3D_glow")
-size = Vector3(0.11, 0.04, 0.25)
 
 [sub_resource type="SphereMesh" id="SphereMesh_flash"]
 material = SubResource("StandardMaterial3D_glow")
@@ -41,32 +18,16 @@ rings = 4
 [node name="Blaster" type="Node3D"]
 script = ExtResource("1_blaster")
 
-[node name="Body" type="MeshInstance3D" parent="."]
-mesh = SubResource("BoxMesh_body")
-
-[node name="Grip" type="MeshInstance3D" parent="."]
-position = Vector3(0, -0.15, 0.12)
-mesh = SubResource("BoxMesh_grip")
-
-[node name="Barrel" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.02, -0.33)
-rotation = Vector3(1.5707964, 0, 0)
-mesh = SubResource("CylinderMesh_barrel")
-
-[node name="EnergyCell" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.03, 0.02)
-mesh = SubResource("BoxMesh_cell")
-
 [node name="Muzzle" type="Marker3D" parent="."]
 position = Vector3(0, 0.02, -0.47)
 
-[node name="Flash" type="Node3D" parent="Muzzle"]
+[node name="Flash" type="Node3D" parent="."]
 
-[node name="Mesh" type="MeshInstance3D" parent="Muzzle/Flash"]
+[node name="Mesh" type="MeshInstance3D" parent="Flash"]
 cast_shadow = 0
 mesh = SubResource("SphereMesh_flash")
 
-[node name="Light" type="OmniLight3D" parent="Muzzle/Flash"]
+[node name="Light" type="OmniLight3D" parent="Flash"]
 light_color = Color(1, 0.3, 0.2, 1)
 light_energy = 2.0
 omni_range = 4.0
