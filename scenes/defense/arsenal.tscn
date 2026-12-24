@@ -21,6 +21,12 @@ content_margin_top = 16.0
 content_margin_right = 22.0
 content_margin_bottom = 18.0
 
+[sub_resource type="StyleBoxFlat" id="bar_bg"]
+bg_color = Color(0, 0, 0, 0.45)
+
+[sub_resource type="StyleBoxFlat" id="bar"]
+bg_color = Color(0.35, 0.8, 1, 1)
+
 [node name="Arsenal" type="CanvasLayer"]
 script = ExtResource("1")
 
@@ -62,30 +68,153 @@ theme_override_styles/panel = SubResource("back")
 
 [node name="Box" type="VBoxContainer" parent="Shop/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 12
 
-[node name="Title" type="Label" parent="Shop/Panel/Box"]
+[node name="Header" type="HBoxContainer" parent="Shop/Panel/Box"]
 layout_mode = 2
+
+[node name="Title" type="Label" parent="Shop/Panel/Box/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 30
 text = "Магазин"
-horizontal_alignment = 1
 
-[node name="ShopCredits" type="Label" parent="Shop/Panel/Box"]
+[node name="ShopCredits" type="Label" parent="Shop/Panel/Box/Header"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
-theme_override_font_sizes/font_size = 21
-horizontal_alignment = 1
+theme_override_font_sizes/font_size = 22
 
-[node name="Rows" type="VBoxContainer" parent="Shop/Panel/Box"]
+[node name="Columns" type="HBoxContainer" parent="Shop/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Cards" type="VBoxContainer" parent="Shop/Panel/Box/Columns"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
 
+[node name="Item" type="VBoxContainer" parent="Shop/Panel/Box/Columns"]
+layout_mode = 2
+custom_minimum_size = Vector2(400, 0)
+theme_override_constants/separation = 8
+
+[node name="ItemView" type="SubViewportContainer" parent="Shop/Panel/Box/Columns/Item"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(400, 180)
+size_flags_vertical = 3
+stretch = true
+
+[node name="ItemTitle" type="Label" parent="Shop/Panel/Box/Columns/Item"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+
+[node name="ItemHint" type="Label" parent="Shop/Panel/Box/Columns/Item"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(400, 0)
+theme_override_colors/font_color = Color(0.75, 0.83, 0.92, 1)
+autowrap_mode = 2
+
+[node name="Stats" type="GridContainer" parent="Shop/Panel/Box/Columns/Item"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 14
+
+[node name="DamageLabel" type="Label" parent="Shop/Panel/Box/Columns/Item/Stats"]
+layout_mode = 2
+text = "Урон за выстрел"
+
+[node name="DamageBar" type="ProgressBar" parent="Shop/Panel/Box/Columns/Item/Stats"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 10)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("bar_bg")
+theme_override_styles/fill = SubResource("bar")
+max_value = 1.0
+step = 0.01
+show_percentage = false
+
+[node name="SpeedLabel" type="Label" parent="Shop/Panel/Box/Columns/Item/Stats"]
+layout_mode = 2
+text = "Скорострельность"
+
+[node name="SpeedBar" type="ProgressBar" parent="Shop/Panel/Box/Columns/Item/Stats"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 10)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("bar_bg")
+theme_override_styles/fill = SubResource("bar")
+max_value = 1.0
+step = 0.01
+show_percentage = false
+
+[node name="AccuracyLabel" type="Label" parent="Shop/Panel/Box/Columns/Item/Stats"]
+layout_mode = 2
+text = "Точность"
+
+[node name="AccuracyBar" type="ProgressBar" parent="Shop/Panel/Box/Columns/Item/Stats"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 10)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("bar_bg")
+theme_override_styles/fill = SubResource("bar")
+max_value = 1.0
+step = 0.01
+show_percentage = false
+
+[node name="PierceLabel" type="Label" parent="Shop/Panel/Box/Columns/Item/Stats"]
+layout_mode = 2
+text = "Пробивает насквозь"
+
+[node name="PierceBar" type="ProgressBar" parent="Shop/Panel/Box/Columns/Item/Stats"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 10)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("bar_bg")
+theme_override_styles/fill = SubResource("bar")
+max_value = 1.0
+step = 0.01
+show_percentage = false
+
+[node name="BuyButton" type="Button" parent="Shop/Panel/Box/Columns/Item"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 52)
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+
+[node name="Hero" type="VBoxContainer" parent="Shop/Panel/Box/Columns"]
+layout_mode = 2
+
+[node name="HeroView" type="SubViewportContainer" parent="Shop/Panel/Box/Columns/Hero"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(290, 400)
+size_flags_vertical = 3
+stretch = true
+
+[node name="HeroHint" type="Label" parent="Shop/Panel/Box/Columns/Hero"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.83, 0.92, 1)
+text = "Так на герое. Крути мышью"
+horizontal_alignment = 1
+
 [node name="CloseButton" type="Button" parent="Shop/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
 focus_mode = 0
 text = "Вернуться в бой (B)"
 

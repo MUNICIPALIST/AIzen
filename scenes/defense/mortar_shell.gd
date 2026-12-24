@@ -10,6 +10,9 @@ const BLAST: PackedScene = preload("res://scenes/defense/blast.tscn")
 var flight_time: float = FLIGHT_TIME
 var arc_height: float = 9.0
 
+## Ранит ли взрыв. У остальных игроков тот же снаряд летит только для вида.
+var is_real: bool = true
+
 var _from: Vector3
 var _to: Vector3
 var _damage: int
@@ -38,7 +41,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _explode() -> void:
-	for node: Node in get_tree().get_nodes_in_group("enemies"):
+	for node: Node in get_tree().get_nodes_in_group("enemies") if is_real else []:
 		var robot := node as Robot
 		if robot == null or not robot.health.is_alive() or robot.is_flying:
 			continue

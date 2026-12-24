@@ -40,7 +40,7 @@ func watch(player: Player) -> void:
 	player.health.changed.connect(_on_health_changed)
 	player.hit_confirmed.connect(_on_hit_confirmed)
 	if Network.is_online():
-		player.health.died.connect(show_status.bind("Тебя сбили! Вернёшься с новой волной"))
+		player.health.died.connect(show_status.bind("Тебя сбили! Скоро вернёшься" if Network.is_defense else "Тебя сбили! Вернёшься с новой волной"))
 		player.health.revived.connect(_announce.bind("Снова в бою!"))
 		_announce("Приготовься!")
 

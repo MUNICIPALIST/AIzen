@@ -10,7 +10,7 @@ uniform sampler2D road_orm : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lanes : filter_linear, repeat_disable;
 uniform sampler2D noise_texture : filter_linear_mipmap, repeat_enable;
 // Прямоугольник карты в мире: левый верхний угол и размер.
-uniform vec4 area = vec4(-36.5, -52.5, 73.0, 97.0);
+uniform vec4 area = vec4(-36.5, -52.5, 73.0, 105.0);
 
 varying vec3 world_point;
 

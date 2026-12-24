@@ -2,69 +2,75 @@ class_name Arsenal
 extends CanvasLayer
 ## Снаряжение героя в обороне: оружие (клавиши 1–4 или колёсико),
 ## граната (G) и магазин (B). Покупки действуют до конца боя.
+## В магазине два 3D-показа: сам товар и герой, на котором он надет.
+## Покупает не он, а DefenseWaves: по сети решает сервер.
 
 @export var waves: DefenseWaves
 @export var commander: Commander
-## Первое оружие есть сразу, остальные продаются.
-@export var weapons: Array[WeaponData]
 
-const GRENADE: PackedScene = preload("res://scenes/defense/mortar_shell.tscn")
 const GRENADE_COOLDOWN: float = 8.0
 const GRENADE_RANGE: float = 24.0
-const GRENADE_DAMAGE: int = 6
-## Каждая ступень улучшений прибавляет столько.
-const FIRE_SPEED_STEP: float = 0.2
-const ARMOR_STEP: int = 5
-const CORE_REPAIR: int = 30
-## Саморемонт: сколько секунд без урона ждать и как часто лечить.
-const REGEN_DELAY: float = 5.0
-const REGEN_INTERVAL: float = 1.0
-
-## Цены улучшений по ступеням.
-const PRICES: Dictionary[String, Array] = {
-	"speed": [120, 200, 300],
-	"armor": [100, 175, 250],
-	"regen": [150],
+const STAGE: PackedScene = preload("res://scenes/defense/model_stage.tscn")
+const HERO_MODEL: PackedScene = preload("res://assets/models/hero/hero.glb")
+const CORE_MODEL: PackedScene = preload("res://assets/models/center_base/citadel.glb")
+const SKELETON: NodePath = ^"Robot_Skeleton/Skeleton3D"
+## Порядок карточек в магазине.
+const ITEMS: Array[String] = ["shotgun", "storm", "needle", "armor", "speed", "regen", "core"]
+const TITLES: Dictionary[String, String] = {
+	"armor": "Броня", "speed": "Ускоритель", "regen": "Саморемонт", "core": "Ремонт базы",
 }
+const HINTS: Dictionary[String, String] = {
+	"armor": "Каждая ступень: +5 здоровья. Герой носит её на себе.",
+	"speed": "Каждая ступень: любое оружие стреляет на 20% быстрее.",
+	"regen": "Ранец лечит, если герой 5 секунд не получал урона.",
+	"core": "Возвращает базе 30 здоровья.",
+}
+## Как лучше повернуть героя, чтобы покупку было видно.
+const HERO_YAWS: Dictionary[String, float] = {"armor": 0.35, "speed": 0.5, "regen": 2.6, "core": 0.35}
 
 var levels: Dictionary[String, int] = {"speed": 0, "armor": 0, "regen": 0}
 
-var _owned: Array[WeaponData] = []
+## Номера купленного оружия по порядку. Нулевое есть сразу.
+var _owned: Array[int] = [0]
 var _index: int = 0
 var _grenade_time: float = 0.0
-var _regen_time: float = 0.0
-var _last_health: int = 0
-var _rows: Dictionary[String, Button] = {}
+var _selected: String = "shotgun"
+var _cards: Dictionary[String, Button] = {}
+var _item_stage: ModelStage
+var _hero_stage: ModelStage
+var _doll: Skeleton3D
 
+## В сетевой игре герой появляется не сразу.
 @onready var _hero: Player = Player.find_local(get_tree())
 
 
 func _ready() -> void:
+	add_to_group("player_ui")
 	%Shop.hide()
-	_owned.append(weapons[0])
-	_last_health = _hero.health.current
-	_hero.health.changed.connect(_on_health_changed)
+	%Bar.hide()
 	waves.credits_changed.connect(func(_credits: int) -> void: _update_shop())
+	waves.bought.connect(_on_bought)
+	waves.buy_refused.connect(func() -> void: %DenySound.play())
 	waves.all_waves_cleared.connect(close_shop)
 	waves.team_defeated.connect(close_shop)
-	for weapon: WeaponData in weapons.slice(1):
-		_add_row(weapon.title, _buy_weapon.bind(weapon))
-	_add_row("speed", _buy_level.bind("speed"))
-	_add_row("armor", _buy_level.bind("armor"))
-	_add_row("regen", _buy_level.bind("regen"))
-	_add_row("core", _repair_core)
+	waves.match_restarted.connect(_on_match_restarted)
+	waves.core.health.changed.connect(func(_current: int, _maximum: int) -> void: _update_shop())
+	for item: String in ITEMS:
+		_add_card(item)
+	%BuyButton.pressed.connect(func() -> void: waves.request_buy(_selected))
 	%CloseButton.pressed.connect(close_shop)
-	_update_shop()
+
+
+## Наш герой вошёл в сетевую игру.
+func watch(hero: Player) -> void:
+	_hero = hero
 
 
 func _process(delta: float) -> void:
 	_grenade_time = maxf(_grenade_time - delta, 0.0)
-	_regen_time -= delta
-	if levels.regen > 0 and _regen_time <= 0.0 and _hero.health.is_alive() and _hero.health.current < _hero.health.maximum:
-		_regen_time = REGEN_INTERVAL
-		_hero.health.current += 1
-	%Bar.visible = commander.mode == Commander.Mode.HERO and not %Shop.visible
-	_update_bar()
+	%Bar.visible = _hero != null and commander.mode == Commander.Mode.HERO and not %Shop.visible
+	if %Bar.visible:
+		_update_bar()
 
 
 ## Магазин ловит Esc раньше меню паузы.
@@ -77,16 +83,16 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if waves.outcome != WaveManager.Outcome.NONE:
+	if _hero == null or waves.outcome != WaveManager.Outcome.NONE:
 		return
 	if event.is_action_pressed("shop") and commander.is_controlled() and commander.mode != Commander.Mode.TURRET:
 		open_shop()
 		return
 	if not _hero.is_controlled() or not _hero.health.is_alive():
 		return
-	for i in weapons.size():
+	for i in HeroGear.WEAPONS.size():
 		if event.is_action_pressed("slot_%d" % (i + 1)):
-			select(_owned.find(weapons[i]))
+			select(_owned.find(i))
 	if event.is_action_pressed("grenade"):
 		_throw_grenade()
 	elif event is InputEventMouseButton and event.pressed:
@@ -102,22 +108,38 @@ func select(index: int) -> void:
 	if index < 0 or index == _index:
 		return
 	_index = index
-	_hero.set_weapon(_owned[index])
+	_hero.set_weapon(HeroGear.WEAPONS[_owned[index]])
 
 
 func open_shop() -> void:
 	%Shop.show()
 	commander.set_controlled(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_update_shop()
+	_open_stages()
+	show_item(_selected)
 
 
 func close_shop() -> void:
 	if not %Shop.visible:
 		return
 	%Shop.hide()
+	# Закрытый магазин не должен занимать видеокарту.
+	_item_stage.queue_free()
+	_hero_stage.queue_free()
 	if waves.outcome == WaveManager.Outcome.NONE:
 		commander.set_controlled(true)
+
+
+## Показывает товар: модель, описание и героя, на котором он надет.
+func show_item(item: String) -> void:
+	_selected = item
+	_item_stage.show_model(_create_model(item))
+	var weapon: int = HeroGear.WEAPON_IDS.find(item)
+	if weapon > 0:
+		_hero_stage.turn_to(-0.9)
+	else:
+		_hero_stage.turn_to(HERO_YAWS[item])
+	_update_shop()
 
 
 func _throw_grenade() -> void:
@@ -133,99 +155,168 @@ func _throw_grenade() -> void:
 	var ground: Dictionary = _hero.get_world_3d().direct_space_state.intersect_ray(query)
 	if ground:
 		target = ground.position
-	var grenade: MortarShell = GRENADE.instantiate()
-	grenade.flight_time = 0.75
-	grenade.arc_height = 2.2
-	grenade.scale = Vector3.ONE * 0.7
-	_hero.get_parent().add_child(grenade)
-	grenade.launch(from, target, GRENADE_DAMAGE)
+	_hero.throw_grenade(from, target)
 	$ThrowSound.play()
 
 
-func _buy_weapon(weapon: WeaponData) -> void:
-	if weapon in _owned or not _pay(weapon.price):
+## Покупка состоялась: берём оружие в руки или надеваем улучшение.
+func _on_bought(item: String, count: int) -> void:
+	%BuySound.play()
+	var weapon: int = HeroGear.WEAPON_IDS.find(item)
+	if weapon > 0:
+		_owned.append(weapon)
+		# Порядок клавиш всегда один и тот же.
+		_owned.sort()
+		_index = _owned.find(weapon)
+		_hero.set_weapon(HeroGear.WEAPONS[weapon])
+	elif item in levels:
+		levels[item] = count
+		_hero.set_gear_levels(levels)
+	if %Shop.visible:
+		show_item(_selected)
+
+
+## Новый сетевой бой: покупки прошлого боя пропадают.
+func _on_match_restarted() -> void:
+	if waves.is_endless or _hero == null:
 		return
-	# Порядок клавиш всегда один и тот же, как в списке weapons.
-	var current: WeaponData = _owned[_index]
-	_owned.append(weapon)
-	_owned.sort_custom(func(a: WeaponData, b: WeaponData) -> bool: return weapons.find(a) < weapons.find(b))
-	_index = _owned.find(current)
-	select(_owned.find(weapon))
-	_update_shop()
+	_owned = [0]
+	_index = 0
+	for item: String in levels:
+		levels[item] = 0
+	_hero.set_weapon(HeroGear.WEAPONS[0])
+	_hero.set_gear_levels(levels)
 
 
-func _buy_level(id: String) -> void:
-	if levels[id] >= PRICES[id].size() or not _pay(PRICES[id][levels[id]]):
-		return
-	levels[id] += 1
-	match id:
-		"speed":
-			_hero.set_fire_speed(1.0 + FIRE_SPEED_STEP * levels.speed)
-		"armor":
-			_hero.health.maximum += ARMOR_STEP
-			if _hero.health.is_alive():
-				_hero.health.restore()
-	_update_shop()
+# --- Окно магазина ---
+
+func _add_card(item: String) -> void:
+	var card := Button.new()
+	card.custom_minimum_size = Vector2(260, 62)
+	card.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	card.focus_mode = Control.FOCUS_NONE
+	card.toggle_mode = true
+	card.add_theme_constant_override("icon_max_width", 54)
+	card.add_theme_font_size_override("font_size", 14)
+	card.add_theme_constant_override("h_separation", 14)
+	card.pressed.connect(show_item.bind(item))
+	%Cards.add_child(card)
+	_cards[item] = card
+	var stage: ModelStage = STAGE.instantiate()
+	add_child(stage)
+	card.icon = stage.take_picture(_create_model(item), 128)
 
 
-func _repair_core() -> void:
-	var health: Health = waves.core.health
-	if health.current < health.maximum and _pay(100):
-		health.current = mini(health.current + CORE_REPAIR, health.maximum)
-		_update_shop()
+func _open_stages() -> void:
+	_item_stage = _create_stage(%ItemView)
+	_hero_stage = _create_stage(%HeroView)
+	var model: Node3D = HERO_MODEL.instantiate()
+	_hero_stage.show_figure(model, 1.95, 0.35)
+	_hero_stage.is_spinning = false
+	_doll = model.get_node(SKELETON)
+	var player: AnimationPlayer = model.get_node("AnimationPlayer")
+	player.get_animation("Idlecombat").loop_mode = Animation.LOOP_LINEAR
+	player.play("Idlecombat")
 
 
-func _pay(price: int) -> bool:
-	var is_paid: bool = waves.pay(price)
-	(%BuySound if is_paid else %DenySound).play()
-	return is_paid
+func _create_stage(view: SubViewportContainer) -> ModelStage:
+	var stage: ModelStage = STAGE.instantiate()
+	view.add_child(stage)
+	# Модель крутят, протягивая по ней мышью.
+	if view.gui_input.get_connections().is_empty():
+		view.gui_input.connect(_on_view_input.bind(view))
+	return stage
 
 
-func _add_row(id: String, action: Callable) -> void:
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(460, 50)
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(action)
-	%Rows.add_child(button)
-	_rows[id] = button
+func _on_view_input(event: InputEvent, view: SubViewportContainer) -> void:
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		(_item_stage if view == %ItemView else _hero_stage).drag(event.relative.x)
+
+
+func _create_model(item: String) -> Node3D:
+	if item == "core":
+		return CORE_MODEL.instantiate()
+	var weapon: int = HeroGear.WEAPON_IDS.find(item)
+	if weapon > 0:
+		var gun: Node3D = HeroGear.WEAPONS[weapon].model.instantiate()
+		gun.find_child("Arm").hide()
+		return gun
+	# Для улучшения показываем детали ступени, которую можно купить.
+	var next: int = mini(levels[item] + 1, HeroGear.PRICES[item].size())
+	var parts: Node3D = HeroGear.PARTS.instantiate()
+	for part: Node3D in parts.find_children("*", "MeshInstance3D", true, false):
+		var place: Array = HeroGear.PLACES[String(part.name)]
+		part.visible = place[0] == item and place[1] == next
+	return parts
+
+
+## Одевает куклу так, будто выбранный товар уже куплен.
+func _dress_doll() -> void:
+	var preview: Dictionary[String, int] = levels.duplicate()
+	if _selected in preview:
+		preview[_selected] = mini(preview[_selected] + 1, HeroGear.PRICES[_selected].size())
+	HeroGear.wear(_doll, preview)
+	var weapon: int = maxi(HeroGear.WEAPON_IDS.find(_selected), 0)
+	HeroGear.hold(_doll, HeroGear.WEAPONS[weapon if weapon > 0 else _owned[_index]])
+
+
+func _get_count(item: String) -> int:
+	if item in levels:
+		return levels[item]
+	return int(HeroGear.WEAPON_IDS.find(item) in _owned)
+
+
+func _get_title(item: String) -> String:
+	var weapon: int = HeroGear.WEAPON_IDS.find(item)
+	return HeroGear.WEAPONS[weapon].title if weapon > 0 else TITLES[item]
 
 
 func _update_shop() -> void:
+	if not %Shop.visible:
+		return
 	%ShopCredits.text = "Кредиты: %d" % waves.credits
-	for i in range(1, weapons.size()):
-		var weapon: WeaponData = weapons[i]
-		_show_row(weapon.title, "%s — %s" % [weapon.title, weapon.hint], weapon.price, weapon in _owned, "куплено, клавиша %d" % (i + 1))
-	_show_level("speed", "Скорострельность +20%")
-	_show_level("armor", "Броня: +%d здоровья" % ARMOR_STEP)
-	_show_level("regen", "Саморемонт: лечит, когда не ранят")
-	var health: Health = waves.core.health
-	_show_row("core", "Ремонт базы +%d" % CORE_REPAIR, 100, health.current >= health.maximum, "база цела")
+	for item: String in ITEMS:
+		var state: String = _get_state(item)
+		_cards[item].text = "%s\n%s" % [_get_title(item), state if state else "%d кредитов" % HeroGear.get_price(item, _get_count(item))]
+		_cards[item].set_pressed_no_signal(item == _selected)
+	_dress_doll()
+	%ItemTitle.text = _get_title(_selected)
+	var weapon: int = HeroGear.WEAPON_IDS.find(_selected)
+	%ItemHint.text = _start_big(HeroGear.WEAPONS[weapon].hint) if weapon > 0 else HINTS[_selected]
+	%Stats.visible = weapon > 0
+	if weapon > 0:
+		_show_stats(HeroGear.WEAPONS[weapon])
+	var problem: String = _get_state(_selected)
+	var price: int = HeroGear.get_price(_selected, _get_count(_selected))
+	%BuyButton.disabled = problem != "" or waves.credits < price
+	%BuyButton.text = _start_big(problem) if problem else "Купить: %d" % price
 
 
-func _show_level(id: String, text: String) -> void:
-	var prices: Array = PRICES[id]
-	var is_done: bool = levels[id] >= prices.size()
-	if prices.size() > 1:
-		text += "  (%d из %d)" % [levels[id], prices.size()]
-	_show_row(id, text, 0 if is_done else prices[levels[id]], is_done, "куплено")
+## Почему купить нельзя. Пустая строка — товар продаётся.
+func _get_state(item: String) -> String:
+	if item == "core":
+		return "база цела" if waves.core.health.current >= waves.core.health.maximum else ""
+	if HeroGear.get_price(item, _get_count(item)) >= 0:
+		return ""
+	var weapon: int = HeroGear.WEAPON_IDS.find(item)
+	return "куплено, клавиша %d" % (weapon + 1) if weapon > 0 else "куплено всё"
 
 
-func _show_row(id: String, text: String, price: int, is_done: bool, done_text: String) -> void:
-	_rows[id].text = "  %s:  %s" % [text, done_text if is_done else str(price)]
-	_rows[id].disabled = is_done or waves.credits < price
+func _start_big(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
+
+
+func _show_stats(weapon: WeaponData) -> void:
+	%DamageBar.value = weapon.damage * weapon.pellets / 8.0
+	%SpeedBar.value = 0.16 / weapon.fire_interval / 2.2
+	%AccuracyBar.value = 1.0 - weapon.spread / 8.0
+	%PierceBar.value = weapon.pierce / 4.0
 
 
 func _update_bar() -> void:
 	var parts: PackedStringArray = []
-	for weapon: WeaponData in _owned:
-		var text: String = "%d %s" % [weapons.find(weapon) + 1, weapon.title]
-		parts.append("[b][color=#ffd24d]%s[/color][/b]" % text if weapon == _owned[_index] else "[color=#b8c4d0]%s[/color]" % text)
+	for i in _owned:
+		var text: String = "%d %s" % [i + 1, HeroGear.WEAPONS[i].title]
+		parts.append("[b][color=#ffd24d]%s[/color][/b]" % text if i == _owned[_index] else "[color=#b8c4d0]%s[/color]" % text)
 	var grenade: String = "[color=#7dff9a]G Граната[/color]" if _grenade_time <= 0.0 else "[color=#8a94a0]G Граната %d[/color]" % ceili(_grenade_time)
 	%Weapons.text = "[right]%s\n%s     [color=#7de0ff]B Магазин[/color][/right]" % ["   ".join(parts), grenade]
-
-
-func _on_health_changed(current: int, _maximum: int) -> void:
-	if current < _last_health:
-		_regen_time = REGEN_DELAY
-	_last_health = current

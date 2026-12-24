@@ -74,6 +74,7 @@ func _skip_update() -> void:
 
 
 func _play_solo() -> void:
+	Network.is_defense = false
 	_open(Network.Mode.SOLO)
 
 
@@ -86,12 +87,15 @@ func _join() -> void:
 		return
 	Network.address = parts[0]
 	Network.port = port_text.to_int()
+	Network.is_defense = "--waves" not in OS.get_cmdline_user_args()
 	_open(Network.Mode.CLIENT)
 
 
 ## Ключи пишутся после «--», например: AIzen.exe --headless -- --server --port=7777
 func _read_arguments() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
+	# Старые волны на арене по сети: ключ нужен и серверу, и игрокам.
+	Network.is_defense = "--waves" not in arguments
 	for argument: String in arguments:
 		var value: String = argument.get_slice("=", 1)
 		if argument.begins_with("--port="):

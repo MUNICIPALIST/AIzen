@@ -51,8 +51,10 @@ const HIT_LAYERS: int = 1 | 4
 var kind: Kind = Kind.GUN
 var level: int = 1
 var spent: int = 0
-## Башней сейчас управляет игрок.
+## Башней управляет игрок за этим компьютером.
 var is_manual: bool = false
+## Номер игрока, который сел за башню. Ноль — стреляет сама.
+var driver: int = 0
 
 var _cooldown: float = 0.0
 var _target: Robot
@@ -60,6 +62,10 @@ var _search_time: float = 0.0
 var _wait_for_trigger_release: bool = false
 var _model: TurretModel
 var _idle_time: float = randf() * 10.0
+## Куда целится и стреляет ли товарищ, который сидит в этой башне.
+var _driver_aim: Vector2 = Vector2.ZERO
+var _driver_fires: bool = false
+var _publish_time: float = 0.0
 
 @onready var camera: Camera3D = $Aim/Camera
 ## Куда башня смотрит. Модель повторяет этот поворот.
@@ -87,9 +93,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var interval: float = INTERVAL[kind] / pow(LEVEL_SPEED, level - 1) / (MANUAL_SPEED if is_manual else 1.0)
+	var interval: float = INTERVAL[kind] / pow(LEVEL_SPEED, level - 1) / (MANUAL_SPEED if driver != 0 else 1.0)
 	_cooldown -= delta
-	var wants_fire: bool = _control_by_player() if is_manual else _control_by_itself(delta)
+	var wants_fire: bool
+	if is_manual:
+		wants_fire = _control_by_player()
+		_publish_aim(wants_fire, delta)
+	elif driver != 0:
+		wants_fire = _control_by_teammate(delta)
+	else:
+		wants_fire = _control_by_itself(delta)
 	_model.is_active = wants_fire
 	# Рельса копит заряд только тогда, когда есть в кого стрелять.
 	_model.charge = clampf(1.0 - _cooldown / interval, 0.0, 1.0)
@@ -101,6 +114,7 @@ func _physics_process(delta: float) -> void:
 
 func set_manual(value: bool) -> void:
 	is_manual = value
+	_driver_aim = Vector2(_aim.rotation.y, _aim.rotation.x)
 	_wait_for_trigger_release = value
 	camera.current = value
 	_target = null
@@ -127,6 +141,33 @@ func get_refund() -> int:
 
 func get_title() -> String:
 	return "%s, уровень %d" % [NAMES[kind], level]
+
+
+## Урон наносит только одна копия башни: у того, кто за ней сидит,
+## а если никого — там, где решается игра. Остальные только показывают выстрел.
+func _is_real() -> bool:
+	return is_manual or (driver == 0 and Network.is_host())
+
+
+func _publish_aim(is_firing: bool, delta: float) -> void:
+	_publish_time -= delta
+	if Network.is_online() and _publish_time <= 0.0:
+		_publish_time = 0.06
+		_show_aim.rpc(_aim.rotation.y, _aim.rotation.x, is_firing)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func _show_aim(yaw: float, pitch: float, is_firing: bool) -> void:
+	if multiplayer.get_remote_sender_id() == driver:
+		_driver_aim = Vector2(yaw, pitch)
+		_driver_fires = is_firing
+
+
+func _control_by_teammate(delta: float) -> bool:
+	var weight: float = 1.0 - exp(-18.0 * delta)
+	_aim.rotation.y = lerp_angle(_aim.rotation.y, _driver_aim.x, weight)
+	_aim.rotation.x = lerp_angle(_aim.rotation.x, _driver_aim.y, weight)
+	return _driver_fires
 
 
 func _control_by_player() -> bool:
@@ -193,7 +234,7 @@ func _is_good_target(robot: Robot) -> bool:
 func _get_barrel_pitch() -> float:
 	if kind != Kind.MORTAR:
 		return _aim.rotation.x
-	if is_manual:
+	if driver != 0:
 		return clampf(1.1 + _aim.rotation.x, 0.7, 1.3)
 	if not is_instance_valid(_target):
 		return 0.9
@@ -219,23 +260,27 @@ func _fire() -> void:
 func _shoot_ray(pierce: int, material: Material, width: float) -> void:
 	var from: Vector3 = _aim.global_position
 	var end: Vector3 = from - _aim.global_basis.z * 90.0
-	if is_instance_valid(_target) and not is_manual:
+	if is_instance_valid(_target) and driver == 0:
 		end = from + from.direction_to(_target.get_aim_point()) * 90.0
 	var exclude: Array[RID] = [get_rid()]
 	for i in pierce:
 		var hit: Dictionary = _cast_ray(from, end, exclude)
 		if hit.is_empty():
 			break
-		var impact: Impact = IMPACT.instantiate()
-		get_parent().add_child(impact)
-		impact.play(hit.position, hit.normal)
+		if Network.mode != Network.Mode.SERVER:
+			var impact: Impact = IMPACT.instantiate()
+			get_parent().add_child(impact)
+			impact.play(hit.position, hit.normal)
 		if not hit.collider.has_method("take_damage"):
 			end = hit.position
 			break
-		hit.collider.take_damage(DAMAGE[kind])
+		if _is_real():
+			hit.collider.take_damage(DAMAGE[kind])
 		exclude.append(hit.rid)
 		if i == pierce - 1:
 			end = hit.position
+	if Network.mode == Network.Mode.SERVER:
+		return
 	var beam: LaserBeam = LASER_BEAM.instantiate()
 	get_parent().add_child(beam)
 	beam.set_look(material, width)
@@ -244,7 +289,7 @@ func _shoot_ray(pierce: int, material: Material, width: float) -> void:
 
 func _launch_shell() -> void:
 	var point: Vector3
-	if is_manual:
+	if driver != 0:
 		var from: Vector3 = camera.global_position
 		var hit: Dictionary = _cast_ray(from, from - camera.global_basis.z * 60.0, [get_rid()])
 		point = hit.position if hit else global_position - _aim.global_basis.z * RANGE[kind]
@@ -254,6 +299,7 @@ func _launch_shell() -> void:
 		# Снаряд летит долго, поэтому бьём с упреждением.
 		point = _target.global_position + _target.velocity * MortarShell.FLIGHT_TIME
 	var shell: MortarShell = SHELL.instantiate()
+	shell.is_real = _is_real()
 	get_parent().add_child(shell)
 	shell.launch(_model.get_muzzle(), point, DAMAGE[kind])
 
@@ -266,12 +312,13 @@ func _chill() -> void:
 		if robot == null or not robot.health.is_alive():
 			continue
 		var offset: Vector3 = robot.get_aim_point() - _aim.global_position
-		if offset.length() > RANGE[kind] * (1.4 if is_manual else 1.0):
+		if offset.length() > RANGE[kind] * (1.4 if driver != 0 else 1.0):
 			continue
-		if is_manual and (-_aim.global_basis.z).dot(offset.normalized()) < 0.8:
+		if driver != 0 and (-_aim.global_basis.z).dot(offset.normalized()) < 0.8:
 			continue
 		robot.chill(0.6 - 0.1 * level, CHILL_TIME)
-		robot.take_damage(DAMAGE[kind] * (3 if is_manual else 1))
+		if _is_real():
+			robot.take_damage(DAMAGE[kind] * (3 if is_manual else 1))
 
 
 func _cast_ray(from: Vector3, to: Vector3, exclude: Array[RID]) -> Dictionary:

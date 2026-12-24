@@ -45,9 +45,3 @@ shape = SubResource("shape")
 position = Vector3(0, 0.2, 0)
 mesh = SubResource("base")
 surface_material_override/0 = SubResource("m_dark")
-
-[node name="Ring" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.42, 0)
-mesh = SubResource("ring")
-surface_material_override/0 = SubResource("m_glow")
-

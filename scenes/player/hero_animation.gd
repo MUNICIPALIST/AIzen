@@ -78,21 +78,12 @@ func set_head_hidden(value: bool) -> void:
 ## Надевает на руку насадку выбранного оружия.
 func set_weapon(weapon: WeaponData) -> void:
 	hero_aim.barrel_length = weapon.barrel_length
-	var skeleton: Skeleton3D = hero_aim.get_skeleton()
-	var mount: BoneAttachment3D = skeleton.get_node_or_null("WeaponMount")
-	if mount == null:
-		mount = BoneAttachment3D.new()
-		mount.name = "WeaponMount"
-		mount.bone_name = HeroAim.HAND_BONE
-		skeleton.add_child(mount)
-	for child: Node in mount.get_children():
-		child.queue_free()
-	if weapon.has_module:
-		var model: Node3D = weapon.model.instantiate()
-		# Ствол насадки смотрит в минус Z, а кисть — вдоль своей оси Y.
-		model.rotation.x = PI / 2.0
-		model.find_child("Arm").hide()
-		mount.add_child(model)
+	HeroGear.hold(hero_aim.get_skeleton(), weapon)
+
+
+## Надевает броню и модули.
+func wear(levels: Dictionary[String, int]) -> void:
+	HeroGear.wear(hero_aim.get_skeleton(), levels)
 
 
 ## Конец ствола в мире: отсюда рисуем лазер.

@@ -1,13 +1,16 @@
 class_name TowerPad
 extends Marker3D
-## Место, где можно построить башню. Его можно двигать в редакторе.
+## Башня вместе с основанием. Появляется там, где её поставил командир.
+## Создаёт и убирает её DefenseWaves, сразу у всех игроков.
 
 const TURRET: PackedScene = preload("res://scenes/defense/turret.tscn")
-
 const WRECK: PackedScene = preload("res://scenes/enemies/robot_wreck.tscn")
-## Высота площадки: роботы на неё не заходят.
+## Высота основания: роботы на него не заходят.
 const HEIGHT: float = 0.4
 
+## Номер башни, одинаковый у сервера и всех игроков.
+var id: int = 0
+## Пусто, если башню уже убрали и остались только обломки.
 var turret: Turret
 
 
@@ -17,25 +20,28 @@ func _ready() -> void:
 
 func build(kind: Turret.Kind) -> Turret:
 	turret = TURRET.instantiate()
+	turret.name = "Turret"
 	turret.kind = kind
 	turret.spent = Turret.COSTS[kind]
 	turret.position.y = HEIGHT
 	add_child(turret)
-	turret.health.died.connect(_on_turret_died)
-	$Ring.hide()
 	return turret
 
 
-## Башню разрушили: место снова свободно, кредиты не возвращаются.
-func _on_turret_died() -> void:
-	var wreck: Node3D = WRECK.instantiate()
-	wreck.position = turret.position
-	add_child(wreck)
-	CameraShake.add(get_viewport().get_camera_3d(), global_position, 0.6)
-	sell()
-
-
-func sell() -> void:
+## is_destroyed: башню сломали роботы, а не продал командир.
+func remove(is_destroyed: bool) -> void:
+	remove_from_group("tower_pads")
 	turret.queue_free()
 	turret = null
-	$Ring.show()
+	$Body.queue_free()
+	$Base.hide()
+	if not is_destroyed:
+		queue_free()
+		return
+	var wreck: Node3D = WRECK.instantiate()
+	wreck.position.y = HEIGHT
+	add_child(wreck)
+	CameraShake.add(get_viewport().get_camera_3d(), global_position, 0.6)
+	# Обломкам нужно время разлететься.
+	await get_tree().create_timer(4.0, false).timeout
+	queue_free()

@@ -28,7 +28,7 @@ func _strike() -> void:
 	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
 		var offset: Vector3 = robot.global_position - global_position
 		# Луч бьёт сверху, поэтому достаёт и летающих.
-		if Vector2(offset.x, offset.z).length() < RADIUS and robot.health.is_alive():
+		if Network.is_host() and Vector2(offset.x, offset.z).length() < RADIUS and robot.health.is_alive():
 			robot.take_damage(DAMAGE)
 	var blast: Blast = BLAST.instantiate()
 	get_parent().add_child(blast)

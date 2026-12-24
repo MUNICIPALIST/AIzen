@@ -111,11 +111,11 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		return
+	_update_chill(delta)
 	if not Network.is_host():
 		_motion.follow(self, _visual, delta)
 		_animate(_motion.net_flags & FLAG_WARNING)
 		return
-	_update_chill(delta)
 	if not is_flying and not is_on_floor():
 		velocity += get_gravity() * delta
 	_think(delta)

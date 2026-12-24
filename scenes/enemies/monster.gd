@@ -42,10 +42,10 @@ var _stomp_time: float = 0.0
 func _physics_process(delta: float) -> void:
 	_age += delta
 	if state != State.DEAD:
-		if is_flying:
+		if is_flying and Network.is_host():
 			var height: float = hover_height + sin(_age * 2.0) * 0.4
 			velocity.y = clampf((height - global_position.y) * 2.5, -5.0, 5.0)
-		if help_count > 0 and state != State.IDLE:
+		if help_count > 0 and state != State.IDLE and Network.is_host():
 			_help_time -= delta
 			if _help_time <= 0.0:
 				_help_time = help_interval
@@ -107,9 +107,8 @@ func _move(direction: Vector3, delta: float) -> void:
 
 
 func _shoot() -> void:
-	_play_once("Attack")
+	_show_attack.rpc()
 	if is_melee:
-		$ShotSound.play()
 		if _target is Structure:
 			_target.take_robot_damage(damage)
 		elif _target is Player:
@@ -119,7 +118,14 @@ func _shoot() -> void:
 	var body_point := Vector3(global_position.x, _muzzle.global_position.y, global_position.z)
 	for i in bolts:
 		var offset: Vector3 = side * (i - (bolts - 1) * 0.5)
-		_launch_bolt(body_point + offset, _muzzle.global_position + offset, _target.get_aim_point() + offset * 0.4)
+		_launch_bolt.rpc(body_point + offset, _muzzle.global_position + offset, _target.get_aim_point() + offset * 0.4)
+
+
+@rpc("authority", "call_local", "unreliable")
+func _show_attack() -> void:
+	_play_once("Attack")
+	if is_melee:
+		$ShotSound.play()
 
 
 func _animate(is_warning: bool) -> void:

@@ -61,14 +61,14 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 0
-text = "Играть одному"
+text = "Арена: волны роботов"
 
 [node name="DefenseButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 0
-text = "Оборона базы"
+text = "Оборона базы одному"
 
 [node name="Separator" type="HSeparator" parent="Center/Panel/Box"]
 layout_mode = 2
@@ -88,7 +88,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 0
-text = "Подключиться"
+text = "Оборона базы с друзьями"
 
 [node name="Message" type="Label" parent="Center/Panel/Box"]
 unique_name_in_owner = true

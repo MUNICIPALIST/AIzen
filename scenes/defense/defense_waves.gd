@@ -2,9 +2,16 @@ class_name DefenseWaves
 extends WaveManager
 ## Волны для режима «Оборона»: мобы выходят из ворот по одному и идут к базе.
 ## За каждого дают кредиты. Поражение — когда разрушена база, а не когда погиб герой.
+##
+## Здесь же решаются все покупки и постройки. Функции request_* вызывает игрок:
+## в одиночной игре они срабатывают сразу, а по сети просьба уходит на сервер.
+## Кредиты и башни у команды общие.
 
 signal credits_changed(credits: int)
 signal boss_appeared(boss: Monster)
+## Наша покупка удалась: предмет и сколько ступеней теперь есть.
+signal bought(item: String, count: int)
+signal buy_refused
 
 const SCENES: Dictionary[String, PackedScene] = {
 	"robot": preload("res://scenes/enemies/robot.tscn"),
@@ -13,12 +20,27 @@ const SCENES: Dictionary[String, PackedScene] = {
 	"strider": preload("res://scenes/enemies/strider.tscn"),
 	"boss": preload("res://scenes/enemies/boss.tscn"),
 }
+const PAD: PackedScene = preload("res://scenes/defense/tower_pad.tscn")
+const STRIKE: PackedScene = preload("res://scenes/defense/orbital_strike.tscn")
+const STRIKE_COST: int = 150
+const STRIKE_COOLDOWN: float = 25.0
+const MAX_TOWERS: int = 40
+## Ближе к порталу башню не поставить.
+const PORTAL_GAP: float = 9.0
+## Сколько места нужно башне: радиус основания.
+const TOWER_RADIUS: float = 1.4
+## Стены, роботы и герои мешают стройке.
+const BLOCKING_LAYERS: int = 1 | 2 | 8
 const BLAST: PackedScene = preload("res://scenes/defense/blast.tscn")
 const NAMES: Dictionary[String, String] = {
 	"robot": "Робот", "spider": "Паук", "drone": "Дрон", "strider": "Шагатель", "boss": "БОСС",
 }
 
 @export var core: Structure
+## Узел, в который складываем башни.
+@export var towers: Node3D
+## Земля карты: левый верхний угол и размер (x и z).
+@export var area := Rect2(-36, -50, 72, 100)
 ## Состав волн: «кто сколько» через запятую. Можно добавить свою строку.
 @export var waves: Array[String] = [
 	"spider 4, robot 2",
@@ -35,6 +57,11 @@ const NAMES: Dictionary[String, String] = {
 @export var spawn_interval: float = 0.8
 ## На какую долю мобы крепче с каждой новой волной.
 @export var health_growth: float = 0.15
+## Сколько порталов открыто в каждой волне. Последнее число — для всех дальше.
+@export var portals_per_wave: Array[int] = [1, 2, 2, 3, 3, 4, 4, 5, 6]
+## На какую долю больше мобов за каждого товарища и сколько кредитов он приносит.
+@export var mobs_per_teammate: float = 0.5
+@export var credits_per_teammate: int = 150
 ## Через сколько секунд погибший герой возвращается.
 @export var hero_respawn_delay: float = 5.0
 
@@ -43,54 +70,131 @@ var credits: int = 0:
 		credits = value
 		credits_changed.emit(credits)
 
-## Сколько мобов уничтожил сам герой: выстрелами, без башен.
+## Сколько мобов уничтожил герой за этим компьютером: выстрелами, без башен.
 var hero_kills: int = 0
 
-var _kills: int = 0
-var _earned: int = 0
-var _fight_time: float = 0.0
-var _next_wave_time: float = 0.0
+# Эти числа сервер рассылает игрокам, список в scenes/net/net_defense.tres.
+var kills: int = 0
+var earned: int = 0
+var fight_time: float = 0.0
+var next_wave_time: float = 0.0
+## Какие порталы открыты: по одному биту на портал.
+var open_portals: int = 0:
+	set(value):
+		open_portals = value
+		var portals: Array[Marker3D] = get_portals()
+		for i in portals.size():
+			if portals[i] is EnemyPortal:
+				portals[i].is_open = value >> i & 1
+
+## Через сколько секунд снова можно ударить с орбиты.
+var strike_time: float = 0.0
+
+var _first_waves: Array[String] = []
+var _towers: Dictionary[int, TowerPad] = {}
+var _last_tower_id: int = 0
+var _portal_order: Array = []
+## Что купил каждый игрок: номер игрока -> предмет -> сколько ступеней.
+var _purchases: Dictionary[int, Dictionary] = {}
 
 
 func _ready() -> void:
 	credits = start_credits
-	robots_per_wave.clear()
-	for text: String in waves:
-		robots_per_wave.append(_read_wave(text).size())
-	core.health.died.connect(func() -> void: _finish(Outcome.DEFEAT))
+	_first_waves = waves.duplicate()
+	_count_waves()
+	enemies.child_entered_tree.connect(_on_robot_entered)
 	core.health.died.connect(_blow_up_core)
+	if Network.is_host():
+		core.health.died.connect(func() -> void: _finish(Outcome.DEFEAT))
+		core.health.changed.connect(_send_health.bind(0))
 	var hero: Player = Player.find_local(get_tree())
-	hero.hit_confirmed.connect(func(is_kill: bool) -> void: hero_kills += int(is_kill))
-	hero.health.died.connect(_return_hero.bind(hero))
+	if hero:
+		watch(hero)
+		hero_joined(hero)
 	super()
 
 
+## Герой за этим компьютером.
+func watch(hero: Player) -> void:
+	hero.hit_confirmed.connect(func(is_kill: bool) -> void: hero_kills += int(is_kill))
+
+
+## Любой герой вошёл в бой. Вызывается там, где решается игра.
+func hero_joined(hero: Player) -> void:
+	hero.health.died.connect(_return_hero.bind(hero))
+	hero.health.changed.connect(func(_current: int, _maximum: int) -> void: hero.regen_wait = Player.REGEN_DELAY)
+	if Network.is_online():
+		_receive_state.rpc_id(hero.peer_id, core.health.current, _describe_towers())
+		if get_tree().get_nodes_in_group("player").size() > 1:
+			credits += credits_per_teammate
+
+
+## Товарищ вышел: башня, за которой он сидел, снова стреляет сама.
+func hero_left(peer: int) -> void:
+	_purchases.erase(peer)
+	for id: int in _towers:
+		if _towers[id].turret.driver == peer:
+			_set_driver.rpc(id, 0)
+
+
 func _physics_process(delta: float) -> void:
-	_next_wave_time = maxf(_next_wave_time - delta, 0.0)
+	strike_time = maxf(strike_time - delta, 0.0)
+	if not Network.is_host() or not _is_running:
+		return
+	next_wave_time = maxf(next_wave_time - delta, 0.0)
 	if outcome == Outcome.NONE:
-		_fight_time += delta
+		fight_time += delta
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("start_wave") and is_preparing():
-		_timer.kill()
-		_start_next_wave()
+		request_start()
 
 
 ## Сейчас передышка: можно строить и начать волну раньше.
 func is_preparing() -> bool:
-	return outcome == Outcome.NONE and _next_wave_time > 0.0
+	return outcome == Outcome.NONE and next_wave_time > 0.0
 
 
 func get_seconds_to_wave() -> int:
-	return ceili(_next_wave_time)
+	return ceili(next_wave_time)
+
+
+func get_portals() -> Array[Marker3D]:
+	var portals: Array[Marker3D] = []
+	for node: Node in get_children():
+		if node is Marker3D:
+			portals.append(node)
+	return portals
+
+
+func get_open_portals() -> Array[Marker3D]:
+	var portals: Array[Marker3D] = get_portals()
+	var result: Array[Marker3D] = []
+	for i in portals.size():
+		if open_portals >> i & 1:
+			result.append(portals[i])
+	return result if result else portals
+
+
+## Откуда ждать врагов, например «север, юг».
+func get_portals_text() -> String:
+	var names: PackedStringArray = []
+	for portal: Marker3D in get_open_portals():
+		if portal is EnemyPortal:
+			names.append(portal.title)
+	return "со всех сторон" if names.size() > 4 else ", ".join(names)
 
 
 ## Кто придёт в следующей волне, например «Паук ×4, Робот ×2».
 func get_next_wave_text() -> String:
 	var parts: PackedStringArray = []
+	# Бесконечные волны сервер придумывает по ходу, у нас они получаются такими же.
+	while waves.size() <= wave:
+		_add_endless_wave()
 	for part: String in waves[wave].split(", "):
-		parts.append("%s ×%s" % [NAMES[part.get_slice(" ", 0)], part.get_slice(" ", 1)])
+		var kind: String = part.get_slice(" ", 0)
+		parts.append("%s ×%d" % [NAMES[kind], _scale_count(kind, part.get_slice(" ", 1).to_int())])
 	return ", ".join(parts)
 
 
@@ -109,11 +213,14 @@ func get_summary() -> String:
 	if outcome == Outcome.VICTORY:
 		stars = 3 if part >= 0.9 else (2 if part >= 0.5 else 1)
 	var text: String = "%s%s\n" % ["★".repeat(stars), "☆".repeat(3 - stars)] if outcome != Outcome.NONE and not is_endless else ""
-	return text + "Уничтожено: %d, из них тобой: %d\nЗаработано кредитов: %d\nВремя: %d:%02d" % [_kills, hero_kills, _earned, int(_fight_time) / 60, int(_fight_time) % 60]
+	return text + "Уничтожено: %d, из них тобой: %d\nЗаработано кредитов: %d\nВремя: %d:%02d" % [kills, hero_kills, earned, int(fight_time) / 60, int(fight_time) % 60]
 
 
 ## После победы волны продолжаются, пока база не падёт.
 func continue_endless() -> void:
+	if outcome != Outcome.VICTORY:
+		return
+	_timer.kill()
 	is_endless = true
 	_add_endless_wave()
 	outcome = Outcome.NONE
@@ -139,12 +246,27 @@ func _blow_up_core() -> void:
 		await get_tree().create_timer(0.22, false).timeout
 
 
+## Чем больше героев, тем больше мобов. Босс всегда один.
+func _scale_count(kind: String, count: int) -> int:
+	if kind == "boss":
+		return count
+	var teammates: int = maxi(get_tree().get_nodes_in_group("player").size() - 1, 0)
+	return ceili(count * (1.0 + mobs_per_teammate * teammates))
+
+
+func _count_waves() -> void:
+	robots_per_wave.clear()
+	for text: String in waves:
+		robots_per_wave.append(_read_wave(text).size())
+
+
 ## Превращает строку в список видов: босс первым, остальные вперемешку.
 func _read_wave(text: String) -> Array[String]:
 	var kinds: Array[String] = []
 	for part: String in text.split(", "):
-		for i in part.get_slice(" ", 1).to_int():
-			kinds.append(part.get_slice(" ", 0))
+		var kind: String = part.get_slice(" ", 0)
+		for i in _scale_count(kind, part.get_slice(" ", 1).to_int()):
+			kinds.append(kind)
 	kinds.shuffle()
 	if "boss" in kinds:
 		kinds.erase("boss")
@@ -154,11 +276,26 @@ func _read_wave(text: String) -> Array[String]:
 
 func _schedule_next_wave() -> void:
 	super()
-	_next_wave_time = wave_delay
+	next_wave_time = wave_delay
+	_open_next_portals()
+
+
+## Порталы открываются по одному, и открытые уже не закрываются:
+## можно строить оборону там, где она нужна.
+func _open_next_portals() -> void:
+	var portals: Array[Marker3D] = get_portals()
+	if _portal_order.is_empty():
+		_portal_order = range(portals.size())
+		_portal_order.shuffle()
+	var count: int = mini(portals_per_wave[mini(wave, portals_per_wave.size() - 1)], portals.size())
+	var bits: int = 0
+	for i in count:
+		bits |= 1 << _portal_order[i]
+	open_portals = bits
 
 
 func _start_next_wave() -> void:
-	_next_wave_time = 0.0
+	next_wave_time = 0.0
 	if outcome != Outcome.NONE:
 		return
 	var kinds: Array[String] = _read_wave(waves[wave])
@@ -170,10 +307,10 @@ func _start_next_wave() -> void:
 	# За передышку башни чинятся сами.
 	for turret: Turret in get_tree().get_nodes_in_group("turrets"):
 		turret.health.restore()
-	var gates: Array[Node] = get_children().filter(func(node: Node) -> bool: return node is Marker3D)
+	var gates: Array[Marker3D] = get_open_portals()
 	_timer = create_tween()
 	for i in kinds.size():
-		var gate: Marker3D = gates[1] if kinds[i] == "boss" else gates.pick_random()
+		var gate: Marker3D = gates.pick_random()
 		_timer.tween_callback(_send_robot.bind(kinds[i], gate.global_position))
 		_timer.tween_interval(spawn_interval)
 
@@ -184,19 +321,30 @@ func _send_robot(kind: String, point: Vector3) -> void:
 	robot.health.maximum = roundi(robot.health.maximum * (1.0 + health_growth * (wave - 1)))
 	robot.health.restore()
 	robot.health.died.connect(_pay_bounty.bind(robot))
-	# У босса своя большая полоска наверху экрана.
-	if kind != "boss":
-		HealthBar.attach(robot, robot.health, robot.aim_height * 1.35 + 0.9, 1.1 if kind != "strider" else 2.2, Color(1.0, 0.32, 0.22))
 	if kind == "boss":
 		robot.called_help.connect(_send_help)
+
+
+## Моб появился: у всех игроков вешаем полоску здоровья и готовим надпись с наградой.
+func _on_robot_entered(node: Node) -> void:
+	if not node is Robot or Network.mode == Network.Mode.SERVER:
+		return
+	if not node.is_node_ready():
+		await node.ready
+	var robot: Robot = node
+	robot.health.died.connect(_show_bounty.bind(robot))
+	# У босса своя большая полоска наверху экрана.
+	if robot is Monster and robot.help_count > 0:
 		boss_appeared.emit(robot)
+	else:
+		HealthBar.attach(robot, robot.health, robot.aim_height * 1.35 + 0.9, 1.1 if robot.aim_height < 1.6 else 2.2, Color(1.0, 0.32, 0.22))
 
 
 ## Босс вызвал пауков: выпускаем их из ворот сверх волны.
 func _send_help(count: int) -> void:
 	if outcome != Outcome.NONE:
 		return
-	var gates: Array[Node] = get_children().filter(func(node: Node) -> bool: return node is Marker3D)
+	var gates: Array[Marker3D] = get_open_portals()
 	_robots_left += count
 	for i in count:
 		_send_robot("spider", gates[i % gates.size()].global_position + Vector3(i, 0.0, 0.0))
@@ -204,8 +352,11 @@ func _send_help(count: int) -> void:
 
 func _pay_bounty(robot: Robot) -> void:
 	credits += robot.bounty
-	_kills += 1
-	_earned += robot.bounty
+	kills += 1
+	earned += robot.bounty
+
+
+func _show_bounty(robot: Robot) -> void:
 	var label := Label3D.new()
 	label.text = "+%d" % robot.bounty
 	label.modulate = Color(1.0, 0.85, 0.3)
@@ -227,7 +378,7 @@ func _pay_bounty(robot: Robot) -> void:
 func _on_robot_died() -> void:
 	if _robots_left == 1:
 		credits += credits_per_wave
-		_earned += credits_per_wave
+		earned += credits_per_wave
 		if is_endless:
 			_add_endless_wave()
 	super()
@@ -235,6 +386,296 @@ func _on_robot_died() -> void:
 
 func _return_hero(hero: Player) -> void:
 	await get_tree().create_timer(hero_respawn_delay, false).timeout
-	if outcome == Outcome.NONE:
-		hero.health.restore()
+	if outcome != Outcome.NONE or not is_instance_valid(hero) or hero.health.is_alive():
+		return
+	hero.health.restore()
+	if hero.is_local:
 		hero.respawn()
+	else:
+		hero.respawn.rpc_id(hero.peer_id)
+
+
+## Новый сетевой бой: всё с начала, башни и покупки тоже.
+func stop_match() -> void:
+	_clear_towers.rpc()
+	_purchases.clear()
+	_portal_order.clear()
+	is_endless = false
+	waves = _first_waves.duplicate()
+	_count_waves()
+	var heroes: Array[Node] = get_tree().get_nodes_in_group("player")
+	credits = start_credits + credits_per_teammate * maxi(heroes.size() - 1, 0)
+	for hero: Player in heroes:
+		hero.health.maximum = Player.BASE_HEALTH
+		hero.has_regen = false
+	kills = 0
+	earned = 0
+	fight_time = 0.0
+	next_wave_time = 0.0
+	core.health.restore()
+	super()
+
+
+# --- Просьбы игроков ---
+
+func request_start() -> void:
+	_ask_start.rpc_id(1)
+
+
+func request_endless() -> void:
+	_ask_endless.rpc_id(1)
+
+
+func request_tower(kind: Turret.Kind, point: Vector3) -> void:
+	_ask_tower.rpc_id(1, kind, point)
+
+
+func request_upgrade(id: int) -> void:
+	_ask_upgrade.rpc_id(1, id)
+
+
+func request_sell(id: int) -> void:
+	_ask_sell.rpc_id(1, id)
+
+
+## Сесть за башню или, если id = 0, выйти из неё.
+func request_drive(id: int) -> void:
+	_ask_drive.rpc_id(1, id)
+
+
+func request_strike(point: Vector3) -> void:
+	_ask_strike.rpc_id(1, point)
+
+
+func request_buy(item: String) -> void:
+	_ask_buy.rpc_id(1, item)
+
+
+# --- Решает сервер (или сама игра, если игрок один) ---
+
+## Кто просит. Ноль — тот, кто не участвует в бою: его не слушаем.
+func _get_asker() -> int:
+	if not Network.is_host():
+		return 0
+	var id: int = multiplayer.get_remote_sender_id() if Network.is_online() else 1
+	return id if _find_hero(id) else 0
+
+
+func _find_hero(peer: int) -> Player:
+	for hero: Player in get_tree().get_nodes_in_group("player"):
+		if hero.peer_id == peer:
+			return hero
+	return null
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_start() -> void:
+	if _get_asker() and is_preparing():
+		_timer.kill()
+		_start_next_wave()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_endless() -> void:
+	if _get_asker():
+		continue_endless()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_tower(kind: int, point: Vector3) -> void:
+	if not _get_asker() or outcome != Outcome.NONE or not Turret.COSTS.has(kind) or not point.is_finite():
+		return
+	if get_place_problem(point) or not pay(Turret.COSTS[kind]):
+		return
+	_last_tower_id += 1
+	_add_tower.rpc(_last_tower_id, kind, point, 1, Turret.COSTS[kind], -1, 0)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_upgrade(id: int) -> void:
+	if not _get_asker() or not _towers.has(id):
+		return
+	var turret: Turret = _towers[id].turret
+	if turret.can_upgrade() and pay(turret.get_upgrade_cost()):
+		_upgrade_tower.rpc(id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_sell(id: int) -> void:
+	if _get_asker() and _towers.has(id):
+		credits += _towers[id].turret.get_refund()
+		_remove_tower.rpc(id, false)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_drive(id: int) -> void:
+	var peer: int = _get_asker()
+	if peer == 0:
+		return
+	for other: int in _towers:
+		if _towers[other].turret.driver == peer:
+			_set_driver.rpc(other, 0)
+	if _towers.has(id) and _towers[id].turret.driver == 0:
+		_set_driver.rpc(id, peer)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_strike(point: Vector3) -> void:
+	if _get_asker() and point.is_finite() and strike_time <= 0.0 and outcome == Outcome.NONE and pay(STRIKE_COST):
+		_launch_strike.rpc(point)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_buy(item: String) -> void:
+	var peer: int = _get_asker()
+	if peer == 0:
+		return
+	var owned: Dictionary = _purchases.get_or_add(peer, {})
+	var count: int = owned.get(item, 0)
+	var price: int = HeroGear.get_price(item, count)
+	var is_useless: bool = item == "core" and core.health.current >= core.health.maximum
+	if price < 0 or is_useless or outcome != Outcome.NONE or not pay(price):
+		_answer_buy.rpc_id(peer, item, -1)
+		return
+	owned[item] = count + 1
+	var hero: Player = _find_hero(peer)
+	match item:
+		"core":
+			core.health.current = mini(core.health.current + HeroGear.CORE_REPAIR, core.health.maximum)
+		"armor":
+			hero.health.maximum += HeroGear.ARMOR_STEP
+			if hero.health.is_alive():
+				hero.health.restore()
+		"regen":
+			hero.has_regen = true
+	_answer_buy.rpc_id(peer, item, count + 1)
+
+
+## Почему здесь нельзя строить. Пустая строка — можно.
+func get_place_problem(point: Vector3) -> String:
+	if _towers.size() >= MAX_TOWERS:
+		return "Больше башен не поставить"
+	if not area.has_point(Vector2(point.x, point.z)) or point.y > 9.0:
+		return "За краем карты"
+	for portal: Marker3D in get_portals():
+		if portal.global_position.distance_to(point) < PORTAL_GAP:
+			return "Слишком близко к порталу"
+	# Под основанием должно быть ровно: проверяем середину и четыре края.
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	for side: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var top: Vector3 = point + side * TOWER_RADIUS * 0.85 + Vector3.UP * 0.3
+		var ground: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 0.5, 1))
+		if ground.is_empty() or ground.normal.y < 0.97:
+			return "Здесь неровно"
+	var shape := CylinderShape3D.new()
+	shape.radius = TOWER_RADIUS
+	shape.height = 1.7
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform.origin = point + Vector3.UP * 1.05
+	query.collision_mask = BLOCKING_LAYERS
+	return "Место занято" if space.intersect_shape(query, 1) else ""
+
+
+# --- Происходит у всех ---
+
+@rpc("authority", "call_local", "reliable")
+func _add_tower(id: int, kind: int, point: Vector3, level: int, spent: int, health: int, driver: int) -> void:
+	var pad: TowerPad = PAD.instantiate()
+	pad.id = id
+	pad.name = "Tower%d" % id
+	pad.position = towers.to_local(point)
+	towers.add_child(pad)
+	_towers[id] = pad
+	var turret: Turret = pad.build(kind)
+	turret.driver = driver
+	for i in level - 1:
+		turret.upgrade()
+	turret.spent = spent
+	if health > 0:
+		turret.health.current = health
+	if Network.is_host():
+		turret.health.changed.connect(_send_health.bind(id))
+		turret.health.died.connect(func() -> void: _remove_tower.rpc(id, true))
+		_rebuild_paths()
+
+
+@rpc("authority", "call_local", "reliable")
+func _upgrade_tower(id: int) -> void:
+	if _towers.has(id):
+		_towers[id].turret.upgrade()
+
+
+@rpc("authority", "call_local", "reliable")
+func _remove_tower(id: int, is_destroyed: bool) -> void:
+	if not _towers.has(id):
+		return
+	_towers[id].remove(is_destroyed)
+	_towers.erase(id)
+	_rebuild_paths()
+
+
+@rpc("authority", "call_local", "reliable")
+func _clear_towers() -> void:
+	for id: int in _towers.keys():
+		_remove_tower(id, false)
+
+
+@rpc("authority", "call_local", "reliable")
+func _set_driver(id: int, peer: int) -> void:
+	if _towers.has(id):
+		_towers[id].turret.driver = peer
+
+
+@rpc("authority", "call_local", "reliable")
+func _launch_strike(point: Vector3) -> void:
+	strike_time = STRIKE_COOLDOWN
+	var strike: OrbitalStrike = STRIKE.instantiate()
+	strike.position = point
+	get_parent().add_child(strike)
+
+
+## Ответ на покупку приходит только тому, кто покупал.
+@rpc("authority", "call_local", "reliable")
+func _answer_buy(item: String, count: int) -> void:
+	if count < 0:
+		buy_refused.emit()
+	else:
+		bought.emit(item, count)
+
+
+## Новичку рассказываем, что уже построено.
+@rpc("authority", "call_remote", "reliable")
+func _receive_state(core_health: int, list: Array) -> void:
+	core.health.current = core_health
+	for tower: Array in list:
+		_add_tower.callv(tower)
+
+
+func _describe_towers() -> Array:
+	var list: Array = []
+	for id: int in _towers:
+		var turret: Turret = _towers[id].turret
+		list.append([id, turret.kind, _towers[id].global_position, turret.level, turret.spent, turret.health.current, turret.driver])
+	return list
+
+
+## Номер 0 — база, остальные — башни.
+func _send_health(current: int, _maximum: int, id: int) -> void:
+	if Network.is_online():
+		_set_health.rpc(id, current)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _set_health(id: int, current: int) -> void:
+	if id == 0:
+		core.health.current = current
+	elif _towers.has(id):
+		_towers[id].turret.health.current = current
+
+
+func _rebuild_paths() -> void:
+	# Старая башня исчезает только в конце кадра.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	get_tree().call_group("navigation_area", "rebuild")

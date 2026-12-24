@@ -57,6 +57,12 @@ extends CharacterBody3D
 
 ## Ниже этой высоты считаем, что герой выпал с уровня.
 const FALL_LIMIT: float = -20.0
+const BASE_HEALTH: int = 10
+## Саморемонт: сколько секунд без урона ждать и как часто лечить.
+const REGEN_DELAY: float = 5.0
+const REGEN_INTERVAL: float = 1.0
+const GRENADE: PackedScene = preload("res://scenes/defense/mortar_shell.tscn")
+const GRENADE_DAMAGE: int = 6
 ## Сколько секунд после выстрела герой ещё смотрит туда, куда целился.
 const COMBAT_STANCE_TIME: float = 0.6
 ## Дальность, на которой ищем точку под прицелом.
@@ -71,6 +77,8 @@ const ARMOR: StandardMaterial3D = preload("res://assets/models/hero/hero_materia
 ## Признаки, которые передаём по сети одним числом.
 const FLAG_ON_FLOOR: int = 1
 const FLAG_COMBAT: int = 2
+## Выше этого бита в том же числе лежит снаряжение, см. HeroGear.pack.
+const GEAR_SHIFT: int = 4
 
 ## Наш выстрел попал во врага.
 signal hit_confirmed(is_kill: bool)
@@ -85,6 +93,13 @@ var is_local: bool = true
 ## Смотрим глазами героя. Выбор живёт до выхода из игры.
 static var is_first_person: bool = false
 
+## Купил саморемонт. Лечит тот, кто решает игру.
+var has_regen: bool = false
+var regen_wait: float = 0.0
+
+## Оружие и ступени улучшений одним числом.
+var _gear: int = 0
+var _last_flash: int = 0
 var _spawn_transform: Transform3D
 ## Курсор захвачен игрой, значит, игрок управляет героем.
 var _is_controlled: bool = false
@@ -177,6 +192,7 @@ func _process(delta: float) -> void:
 
 ## Вызывается ровно 60 раз в секунду. Всё движение считаем здесь.
 func _physics_process(delta: float) -> void:
+	_regenerate(delta)
 	if not is_local:
 		_follow_network(delta)
 		return
@@ -209,6 +225,8 @@ func _follow_network(delta: float) -> void:
 	var local_velocity: Vector3 = _visual.global_basis.inverse() * velocity
 	var on_floor: bool = _motion.net_flags & FLAG_ON_FLOOR
 	var in_combat: bool = _motion.net_flags & FLAG_COMBAT
+	if _motion.net_flags >> GEAR_SHIFT != _gear:
+		_apply_gear(_motion.net_flags >> GEAR_SHIFT)
 	_animation.update(local_velocity, on_floor, in_combat, _motion.net_pitch, delta)
 	_sounds.update(velocity, on_floor)
 
@@ -220,6 +238,7 @@ func _publish() -> void:
 	var flags: int = FLAG_ON_FLOOR if is_on_floor() else 0
 	if _is_in_combat_stance():
 		flags |= FLAG_COMBAT
+	flags |= _gear << GEAR_SHIFT
 	_motion.publish(self, _visual.rotation.y, _spring_arm.rotation.x, flags)
 
 
@@ -326,11 +345,65 @@ func _update_weapon(delta: float) -> void:
 
 ## Меняет оружие. Пользуется им магазин обороны.
 func set_weapon(weapon: WeaponData) -> void:
-	_blaster.set_weapon(weapon)
-	_view_model.set_weapon(weapon)
-	_animation.set_weapon(weapon)
-	# Новая насадка тоже должна спрятаться, если смотрим из глаз.
-	_apply_view()
+	_apply_gear(HeroGear.pack(HeroGear.WEAPONS.find(weapon), HeroGear.unpack_levels(_gear)))
+
+
+## Надевает улучшения: броню, ранец, ускоритель.
+func set_gear_levels(levels: Dictionary[String, int]) -> void:
+	_apply_gear(HeroGear.pack(HeroGear.unpack_weapon(_gear), levels))
+
+
+func get_gear() -> int:
+	return _gear
+
+
+## Одинаково работает для своего героя и для товарища по сети.
+func _apply_gear(value: int) -> void:
+	var weapon: WeaponData = HeroGear.WEAPONS[HeroGear.unpack_weapon(value)]
+	if weapon != _blaster.weapon:
+		_blaster.set_weapon(weapon)
+		_view_model.set_weapon(weapon)
+		_animation.set_weapon(weapon)
+	var levels: Dictionary[String, int] = HeroGear.unpack_levels(value)
+	if levels != HeroGear.unpack_levels(_gear):
+		_animation.wear(levels)
+		set_fire_speed(1.0 + HeroGear.FIRE_SPEED_STEP * levels.speed)
+	_gear = value
+	if is_local:
+		# Новые детали тоже должны спрятаться, если смотрим из глаз.
+		_apply_view()
+
+
+func _regenerate(delta: float) -> void:
+	if not has_regen or not Network.is_host():
+		return
+	regen_wait -= delta
+	if regen_wait <= 0.0 and health.is_alive() and health.current < health.maximum:
+		health.current += 1
+		regen_wait = REGEN_INTERVAL
+
+
+## Бросает гранату. Урон считает тот, кто бросил, остальные видят полёт.
+func throw_grenade(from: Vector3, to: Vector3) -> void:
+	_launch_grenade(from, to, true)
+	if Network.is_online():
+		_show_grenade.rpc(from, to)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _show_grenade(from: Vector3, to: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() == peer_id and Network.mode != Network.Mode.SERVER:
+		_launch_grenade(from, to, false)
+
+
+func _launch_grenade(from: Vector3, to: Vector3, is_real: bool) -> void:
+	var grenade: MortarShell = GRENADE.instantiate()
+	grenade.is_real = is_real
+	grenade.flight_time = 0.75
+	grenade.arc_height = 2.2
+	grenade.scale = Vector3.ONE * 0.7
+	get_parent().add_child(grenade)
+	grenade.launch(from, to, GRENADE_DAMAGE)
 
 
 func get_weapon() -> WeaponData:
@@ -379,7 +452,11 @@ func _show_shot(to: Vector3, has_hit: bool, normal: Vector3) -> void:
 	if multiplayer.get_remote_sender_id() != peer_id or not health.is_alive():
 		return
 	_animation.raise_gun(_motion.net_pitch)
-	_blaster.show_shot(_animation.get_barrel_tip(), to, has_hit, normal)
+	# У дробовика много лучей за раз, а вспышка и звук одни.
+	var is_new_shot: bool = Time.get_ticks_msec() - _last_flash > 45
+	if is_new_shot:
+		_last_flash = Time.get_ticks_msec()
+	_blaster.show_shot(_animation.get_barrel_tip(), to, has_hit, normal, is_new_shot)
 
 
 ## Находит точку в мире, на которую указывает прицел.

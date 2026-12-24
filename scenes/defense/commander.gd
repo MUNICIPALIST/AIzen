@@ -2,6 +2,9 @@ class_name Commander
 extends Node3D
 ## Режим командира: вид сверху, стройка и выбор, кем управлять.
 ## Tab — герой или вид сверху. E — сесть за башню или выйти из неё.
+## Башню можно поставить на любое ровное место: выбери её кнопкой или
+## клавишей 1–4, и за курсором пойдёт прозрачная модель.
+## Сам ничего не покупает, а просит DefenseWaves: по сети решает сервер.
 
 enum Mode {
 	HERO, ## Бегаем героем.
@@ -13,18 +16,19 @@ enum Mode {
 @export var move_speed: float = 26.0
 ## Высота камеры: ближе и дальше колёсиком мыши.
 @export var min_height: float = 14.0
-@export var max_height: float = 60.0
+@export var max_height: float = 80.0
 ## Границы, за которые камера не улетает.
-@export var limits := Rect2(-34, -48, 68, 88)
+@export var limits := Rect2(-34, -48, 68, 98)
 
 ## Ближе этого герой может сесть за башню.
 const USE_DISTANCE: float = 3.5
-## На каком расстоянии от площадки (в пикселях) засчитываем клик.
+## На каком расстоянии от башни (в пикселях) засчитываем клик.
 const CLICK_DISTANCE: float = 55.0
 
-const STRIKE: PackedScene = preload("res://scenes/defense/orbital_strike.tscn")
-const STRIKE_COST: int = 150
-const STRIKE_COOLDOWN: float = 25.0
+const STAGE: PackedScene = preload("res://scenes/defense/model_stage.tscn")
+const CAN_BUILD := Color(0.35, 1.0, 0.55, 0.5)
+const CANNOT_BUILD := Color(1.0, 0.25, 0.2, 0.5)
+const NOWHERE := Vector3(0, -1000, 0)
 
 var mode: Mode = Mode.HERO
 
@@ -34,24 +38,27 @@ var _turret: Turret
 var _is_controlled: bool = true
 ## Командир выбирает, куда ударить с орбиты.
 var _is_striking: bool = false
-var _strike_time: float = 0.0
-## Башня, на кнопку которой наведена мышь: показываем её дальность.
-var _hovered_kind: int = -1
+## Какую башню ставим сейчас. Минус один — никакую.
+var _placing: int = -1
+var _ghost: Node3D
+var _ghost_point: Vector3 = NOWHERE
+var _place_problem: String = ""
 
 @onready var _camera: Camera3D = $Camera
 @onready var _build_buttons: Dictionary[Turret.Kind, Button] = {
 	Turret.Kind.GUN: %GunButton, Turret.Kind.RAIL: %RailButton,
 	Turret.Kind.MORTAR: %MortarButton, Turret.Kind.CRYO: %CryoButton,
 }
+## В сетевой игре герой появляется не сразу.
 @onready var _hero: Player = Player.find_local(get_tree())
 
 
 func _ready() -> void:
 	add_to_group("commander")
+	add_to_group("player_ui")
 	for kind: Turret.Kind in _build_buttons:
-		_build_buttons[kind].pressed.connect(_build.bind(kind))
-		_build_buttons[kind].mouse_entered.connect(_hover.bind(kind))
-		_build_buttons[kind].mouse_exited.connect(_hover.bind(-1))
+		_build_buttons[kind].pressed.connect(_start_placing.bind(kind))
+		_add_icon(kind)
 	waves.boss_appeared.connect(_watch_boss)
 	%UpgradeButton.pressed.connect(_upgrade)
 	%UseButton.pressed.connect(func() -> void: _use_turret(_pad.turret))
@@ -60,26 +67,42 @@ func _ready() -> void:
 	waves.credits_changed.connect(func(_credits: int) -> void: _update_panel())
 	waves.core.health.changed.connect(_on_core_changed)
 	_on_core_changed(waves.core.health.current, waves.core.health.maximum)
+	if _hero:
+		_set_mode(Mode.HERO)
+	else:
+		_select(null)
+
+
+## Наш герой вошёл в сетевую игру.
+func watch(hero: Player) -> void:
+	_hero = hero
+	waves.watch(hero)
 	_set_mode(Mode.HERO)
 
 
 func _process(delta: float) -> void:
-	if mode == Mode.TURRET and not is_instance_valid(_turret):
+	if _hero == null:
+		return
+	if mode == Mode.TURRET and _is_turret_lost():
 		_set_mode(Mode.HERO)
+	if $Selection.visible and (not is_instance_valid(_pad) or _pad.turret == null):
+		# Выбранную башню сломали или продали.
+		_select(null)
 	if mode == Mode.COMMAND and _is_controlled:
 		var input: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		position += Vector3(input.x, 0.0, input.y) * move_speed * (_height / 38.0) * delta
 		position.x = clampf(position.x, limits.position.x, limits.end.x)
 		position.z = clampf(position.z, limits.position.y, limits.end.y)
 	_camera.position = _camera.position.lerp(Vector3(0.0, _height, _height * 0.62), 1.0 - exp(-10.0 * delta))
-	_strike_time = maxf(_strike_time - delta, 0.0)
 	if _is_striking:
 		$StrikeRing.global_position = _get_ground_point(get_viewport().get_mouse_position())
+	if _placing >= 0:
+		_update_ghost()
 	_update_labels()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _is_controlled:
+	if _hero == null or not _is_controlled:
 		return
 	if event.is_action_pressed("commander"):
 		_set_mode(Mode.HERO if mode == Mode.COMMAND else Mode.COMMAND)
@@ -90,7 +113,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	elif event.is_action_pressed("strike"):
 		_toggle_strike()
-	elif event.is_action_pressed("sell") and _pad and _pad.turret:
+	elif event.is_action_pressed("sell") and _pad:
 		_sell()
 	elif event is InputEventMouseMotion and event.button_mask & (MOUSE_BUTTON_MASK_MIDDLE | MOUSE_BUTTON_MASK_RIGHT):
 		# Карту можно тащить мышью.
@@ -100,10 +123,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_LEFT:
 				if _is_striking:
 					_strike(_get_ground_point(event.position))
+				elif _placing >= 0:
+					_place()
 				else:
 					_select(_find_pad(event.position))
 			MOUSE_BUTTON_RIGHT:
 				_set_striking(false)
+				_stop_placing()
 			MOUSE_BUTTON_WHEEL_UP:
 				_height = maxf(_height * 0.88, min_height)
 			MOUSE_BUTTON_WHEEL_DOWN:
@@ -116,18 +142,91 @@ func is_controlled() -> bool:
 	return _is_controlled
 
 
-## Клавиши 1–4: на пустой площадке строят, у башни 1 — улучшить.
+## Клавиши 1–4 выбирают, что строить. Если выбрана башня, 1 её улучшает.
 func _press_slot(event: InputEvent) -> void:
-	if _pad == null:
-		return
 	for i in _build_buttons.size():
 		if not event.is_action_pressed("slot_%d" % (i + 1)):
 			continue
-		if _pad.turret == null:
-			_build(_build_buttons.keys()[i])
+		if _pad == null:
+			_start_placing(i)
 		elif i == 0:
 			_upgrade()
 
+
+# --- Стройка ---
+
+func _start_placing(kind: int) -> void:
+	if waves.credits < Turret.COSTS[kind]:
+		%DenySound.play()
+		return
+	_set_striking(false)
+	_stop_placing()
+	_select(null)
+	_placing = kind
+	_ghost = Node3D.new()
+	_ghost.top_level = true
+	var model: Node3D = TurretModel.MODELS[kind].instantiate()
+	model.position.y = TowerPad.HEIGHT
+	_ghost.add_child(model)
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = $GhostBase.get_surface_override_material(0)
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for part: String in ["L2", "L3"]:
+		model.find_child(part).hide()
+	add_child(_ghost)
+	$GhostBase.show()
+	_update_ghost()
+	_update_panel()
+
+
+func _stop_placing() -> void:
+	if _placing < 0:
+		return
+	_placing = -1
+	_ghost.queue_free()
+	$GhostBase.hide()
+	_update_panel()
+
+
+## Ведёт прозрачную башню за курсором и проверяет, можно ли здесь строить.
+func _update_ghost() -> void:
+	var mouse: Vector2 = get_viewport().get_mouse_position()
+	var from: Vector3 = _camera.project_ray_origin(mouse)
+	var query := PhysicsRayQueryParameters3D.create(from, from + _camera.project_ray_normal(mouse) * 300.0, 1)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	_ghost_point = hit.position if hit else NOWHERE
+	_place_problem = waves.get_place_problem(_ghost_point) if hit else "За краем карты"
+	if _place_problem.is_empty() and waves.credits < Turret.COSTS[_placing]:
+		_place_problem = "Не хватает кредитов"
+	_ghost.global_position = _ghost_point
+	$GhostBase.global_position = _ghost_point + Vector3.UP * TowerPad.HEIGHT * 0.5
+	var material: StandardMaterial3D = $GhostBase.get_surface_override_material(0)
+	material.albedo_color = CAN_BUILD if _place_problem.is_empty() else CANNOT_BUILD
+	_update_range()
+
+
+func _place() -> void:
+	_update_ghost()
+	if _place_problem:
+		%DenySound.play()
+		return
+	waves.request_tower(_placing, _ghost_point)
+	# Остаёмся в стройке, пока хватает на ещё одну такую же.
+	if waves.credits < Turret.COSTS[_placing] * (2 if Network.is_online() else 1):
+		_stop_placing()
+
+
+## Маленькая картинка башни на кнопке.
+func _add_icon(kind: Turret.Kind) -> void:
+	var stage: ModelStage = STAGE.instantiate()
+	add_child(stage)
+	var model: Node3D = TurretModel.MODELS[kind].instantiate()
+	for part: String in ["L2", "L3"]:
+		model.find_child(part).hide()
+	_build_buttons[kind].icon = stage.take_picture(model, 96)
+
+
+# --- Удар с орбиты ---
 
 ## Точка на земле под курсором.
 func _get_ground_point(point: Vector2) -> Vector3:
@@ -138,45 +237,42 @@ func _get_ground_point(point: Vector2) -> Vector3:
 
 
 func _toggle_strike() -> void:
-	_set_striking(not _is_striking and _strike_time <= 0.0 and waves.credits >= STRIKE_COST)
+	_set_striking(not _is_striking and waves.strike_time <= 0.0 and waves.credits >= DefenseWaves.STRIKE_COST)
 
 
 func _set_striking(value: bool) -> void:
 	_is_striking = value
 	$StrikeRing.visible = value
 	if value:
+		_stop_placing()
 		_select(null)
 
 
 func _strike(point: Vector3) -> void:
 	_set_striking(false)
-	if not waves.pay(STRIKE_COST):
-		return
-	_strike_time = STRIKE_COOLDOWN
-	var strike: OrbitalStrike = STRIKE.instantiate()
-	strike.position = point
-	get_parent().add_child(strike)
-
-
-func _hover(kind: int) -> void:
-	_hovered_kind = kind
-	_update_range()
+	waves.request_strike(point)
 
 
 ## Круг дальности: у выбранной башни или у той, которую хотим построить.
 func _update_range() -> void:
-	var kind: int = _hovered_kind
-	if _pad and _pad.turret:
+	var kind: int = -1
+	var point: Vector3 = _ghost_point
+	if _placing >= 0:
+		kind = _placing
+	elif _pad and _pad.turret:
 		kind = _pad.turret.kind
-	$RangeRing.visible = _pad != null and kind >= 0
-	if $RangeRing.visible:
-		$RangeRing.global_position = _pad.global_position + Vector3.UP * 0.2
+		point = _pad.global_position
+	$RangeRing.visible = kind >= 0
+	if kind >= 0:
+		$RangeRing.global_position = point + Vector3.UP * 0.2
 		$RangeRing.scale = Vector3.ONE * Turret.RANGE[kind]
 
 
 ## Меню паузы забирает управление и возвращает его обратно.
 func set_controlled(value: bool) -> void:
 	_is_controlled = value
+	if _hero == null:
+		return
 	if value:
 		_set_mode(mode)
 	else:
@@ -184,8 +280,10 @@ func set_controlled(value: bool) -> void:
 
 
 func _set_mode(value: Mode) -> void:
-	if is_instance_valid(_turret):
+	if is_instance_valid(_turret) and value != Mode.TURRET:
 		_turret.set_manual(false)
+		if mode == Mode.TURRET:
+			waves.request_drive(0)
 	mode = value
 	_hero.set_controlled(mode == Mode.HERO)
 	match mode:
@@ -199,6 +297,7 @@ func _set_mode(value: Mode) -> void:
 			_turret.set_manual(true)
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_set_striking(false)
+	_stop_placing()
 	_select(null)
 	%StrikeButton.visible = mode == Mode.COMMAND
 	get_tree().call_group("crosshair", "set_visible", mode != Mode.COMMAND)
@@ -215,10 +314,16 @@ func _interact() -> void:
 
 
 func _use_turret(turret: Turret) -> void:
-	if turret:
+	if turret and turret.driver == 0:
 		_set_mode(Mode.HERO)
 		_turret = turret
 		_set_mode(Mode.TURRET)
+		waves.request_drive((turret.get_parent() as TowerPad).id)
+
+
+## Башню разрушили, продали, или товарищ успел сесть в неё первым.
+func _is_turret_lost() -> bool:
+	return not is_instance_valid(_turret) or _turret.is_queued_for_deletion() or _turret.driver not in [0, _hero.peer_id]
 
 
 ## Башня, до которой герой может дотянуться.
@@ -231,7 +336,7 @@ func _find_near_turret() -> Turret:
 	return null
 
 
-## Площадка под курсором.
+## Башня под курсором.
 func _find_pad(point: Vector2) -> TowerPad:
 	var best: TowerPad = null
 	var best_distance: float = CLICK_DISTANCE
@@ -253,44 +358,32 @@ func _select(pad: TowerPad) -> void:
 	_update_panel()
 
 
-func _build(kind: Turret.Kind) -> void:
-	if _pad and _pad.turret == null and waves.pay(Turret.COSTS[kind]):
-		_pad.build(kind)
-		_update_panel()
-
-
 func _upgrade() -> void:
-	if _pad.turret.can_upgrade() and waves.pay(_pad.turret.get_upgrade_cost()):
-		_pad.turret.upgrade()
-		_update_panel()
+	waves.request_upgrade(_pad.id)
 
 
 func _sell() -> void:
-	var refund: int = _pad.turret.get_refund()
-	_pad.sell()
-	waves.credits += refund
-	_update_panel()
+	waves.request_sell(_pad.id)
 
 
 func _update_panel() -> void:
 	_update_range()
-	%Panel.visible = _pad != null
-	if _pad == null:
-		return
-	var turret: Turret = _pad.turret
+	%Panel.visible = mode == Mode.COMMAND
+	var turret: Turret = _pad.turret if _pad else null
 	%PanelTitle.text = turret.get_title() if turret else "Построить башню"
-	for button: Button in _build_buttons.values():
-		button.visible = turret == null
 	for button: Button in [%UpgradeButton, %UseButton, %SellButton]:
 		button.visible = turret != null
+	for kind: Turret.Kind in _build_buttons:
+		var button: Button = _build_buttons[kind]
+		button.visible = turret == null
+		button.text = "%d  %s: %d\n%s" % [kind + 1, Turret.NAMES[kind], Turret.COSTS[kind], Turret.HINTS[kind]]
+		button.disabled = waves.credits < Turret.COSTS[kind]
+		button.set_pressed_no_signal(kind == _placing)
 	if turret:
 		%UpgradeButton.text = "1  Улучшить: %d" % turret.get_upgrade_cost() if turret.can_upgrade() else "Лучший уровень"
 		%UpgradeButton.disabled = not turret.can_upgrade() or waves.credits < turret.get_upgrade_cost()
+		%UseButton.disabled = turret.driver != 0
 		%SellButton.text = "X  Продать: +%d" % turret.get_refund()
-	else:
-		for kind: Turret.Kind in _build_buttons:
-			_build_buttons[kind].text = "%d  %s: %d\n%s" % [kind + 1, Turret.NAMES[kind], Turret.COSTS[kind], Turret.HINTS[kind]]
-			_build_buttons[kind].disabled = waves.credits < Turret.COSTS[kind]
 
 
 func _update_labels() -> void:
@@ -304,15 +397,19 @@ func _update_labels() -> void:
 			if not _hero.health.is_alive():
 				text = "Герой вернётся через несколько секунд     Tab — командир"
 		Mode.COMMAND:
-			text = "Клик по кругу — башня     WASD и мышь — камера     Tab — герой"
+			text = "1–4 — построить     Клик по башне — улучшить     WASD и колёсико — камера     Tab — герой"
 			if _is_striking:
 				text = "Клик — ударить сюда     Правая кнопка — отмена"
-			%StrikeButton.text = "R  Удар с орбиты: %d" % STRIKE_COST if _strike_time <= 0.0 else "Удар с орбиты через %d с" % ceili(_strike_time)
-			%StrikeButton.disabled = _strike_time > 0.0 or waves.credits < STRIKE_COST
+			elif _placing >= 0:
+				text = "%s     Правая кнопка — отмена" % (_place_problem if _place_problem else "Клик — построить здесь")
+			var wait: float = waves.strike_time
+			%StrikeButton.text = "R  Удар с орбиты: %d" % DefenseWaves.STRIKE_COST if wait <= 0.0 else "Удар с орбиты через %d с" % ceili(wait)
+			%StrikeButton.disabled = wait > 0.0 or waves.credits < DefenseWaves.STRIKE_COST
 		Mode.TURRET:
 			text = "ЛКМ — огонь     E — выйти     Tab — командир"
 	if waves.is_preparing():
-		text = "Через %d с: %s     Enter — начать сейчас\n%s" % [waves.get_seconds_to_wave(), waves.get_next_wave_text(), text]
+		var from: String = waves.get_portals_text()
+		text = "Через %d с: %s     Enter — начать сейчас\n%s%s" % [waves.get_seconds_to_wave(), waves.get_next_wave_text(), "Порталы: %s\n" % from if from else "", text]
 	%Hint.text = text
 
 
@@ -330,6 +427,9 @@ func _watch_boss(boss: Monster) -> void:
 
 ## Гибель босса видна в замедлении.
 func _slow_down() -> void:
+	# По сети замедлять нельзя: у товарищей время идёт как обычно.
+	if Network.is_online():
+		return
 	Engine.time_scale = 0.3
 	await get_tree().create_timer(1.1, true, false, true).timeout
 	Engine.time_scale = 1.0

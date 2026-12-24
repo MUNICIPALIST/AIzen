@@ -2,7 +2,7 @@ extends Control
 ## Мини-карта: база, башни, мобы и герой. Рисуется простыми фигурами.
 
 ## Какой кусок мира показываем: x и z.
-@export var area := Rect2(-37, -50, 74, 92)
+@export var area := Rect2(-58, -58, 116, 116)
 
 const ENEMY := Color(1.0, 0.3, 0.25)
 const FLYER := Color(1.0, 0.6, 0.2)
@@ -17,7 +17,6 @@ var _redraw_time: float = 0.0
 var _health: Dictionary[int, int] = {}
 var _alerts: Dictionary[int, float] = {}
 
-@onready var _hero: Player = Player.find_local(get_tree())
 
 
 func _process(delta: float) -> void:
@@ -50,8 +49,12 @@ func _get_structures() -> Array[Node]:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.07, 0.11, 0.62))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.6, 0.8, 1.0, 0.35), false, 1.5)
-	for pad: TowerPad in get_tree().get_nodes_in_group("tower_pads"):
-		draw_arc(_to_map(pad.global_position), 3.0, 0.0, TAU, 12, Color(1, 1, 1, 0.3), 1.0)
+	# Открытые порталы мигают: оттуда придёт волна.
+	for portal: EnemyPortal in get_tree().get_nodes_in_group("enemy_portals"):
+		var place: Vector2 = _to_map(portal.global_position)
+		if portal.is_open:
+			draw_circle(place, 5.0 + sin(Time.get_ticks_msec() * 0.006) * 1.5, Color(ENEMY, 0.55))
+		draw_arc(place, 6.0, 0.0, TAU, 16, ENEMY if portal.is_open else Color(1, 1, 1, 0.3), 1.5)
 	for structure: Structure in _get_structures():
 		var is_core: bool = structure.is_in_group("core")
 		var point: Vector2 = _to_map(structure.global_position)
@@ -61,17 +64,21 @@ func _draw() -> void:
 	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
 		if robot.health.is_alive():
 			draw_circle(_to_map(robot.global_position), clampf(robot.bounty / 18.0, 2.0, 6.0), FLYER if robot.is_flying else ENEMY)
-	_draw_hero()
+	for hero: Player in get_tree().get_nodes_in_group("player"):
+		if hero.is_local:
+			_draw_hero(hero)
+		elif hero.health.is_alive():
+			draw_circle(_to_map(hero.global_position), 4.0, Player.SLOT_COLORS[hero.slot])
 
 
 ## Герой — стрелка, которая показывает, куда он смотрит.
-func _draw_hero() -> void:
-	if not _hero.health.is_alive():
+func _draw_hero(hero: Player) -> void:
+	if not hero.health.is_alive():
 		return
-	var forward: Vector3 = -_hero.get_camera().global_basis.z
+	var forward: Vector3 = -hero.get_camera().global_basis.z
 	var ahead := Vector2(forward.x, forward.z).normalized()
 	var side := ahead.orthogonal()
-	var point: Vector2 = _to_map(_hero.global_position)
+	var point: Vector2 = _to_map(hero.global_position)
 	draw_colored_polygon(PackedVector2Array([point + ahead * 9.0, point - ahead * 5.0 + side * 5.0, point - ahead * 5.0 - side * 5.0]), Color.WHITE)
 
 

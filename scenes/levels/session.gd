@@ -55,6 +55,7 @@ func _request_join(protocol: String) -> void:
 	var is_first: bool = _heroes.is_empty()
 	_heroes[id] = spawner.spawn({"id": id, "slot": slot})
 	print("Вошёл игрок %d. Всего: %d" % [slot + 1, _heroes.size()])
+	waves.hero_joined(_heroes[id])
 	if is_first:
 		waves.restart_match()
 
@@ -65,6 +66,7 @@ func _on_peer_left(id: int) -> void:
 	print("Вышел игрок %d. Осталось: %d" % [_heroes[id].slot + 1, _heroes.size() - 1])
 	_heroes[id].queue_free()
 	_heroes.erase(id)
+	waves.hero_left(id)
 	if _heroes.is_empty():
 		waves.stop_match()
 

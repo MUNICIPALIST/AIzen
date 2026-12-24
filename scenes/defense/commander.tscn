@@ -5,6 +5,19 @@
 [ext_resource type="Shader" path="res://scenes/defense/range_ring.gdshader" id="ring"]
 [ext_resource type="Script" path="res://scenes/defense/minimap.gd" id="map"]
 [ext_resource type="AudioStream" path="res://assets/audio/alarm.wav" id="alarm"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_deny.wav" id="deny"]
+
+[sub_resource type="StandardMaterial3D" id="ghost_m"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.35, 1, 0.55, 0.5)
+rim_enabled = true
+
+[sub_resource type="CylinderMesh" id="ghost_b"]
+top_radius = 1.3
+bottom_radius = 1.5
+height = 0.4
+radial_segments = 24
 
 [sub_resource type="ShaderMaterial" id="strike_m"]
 shader = ExtResource("ring")
@@ -54,6 +67,19 @@ top_level = true
 visible = false
 cast_shadow = 0
 mesh = SubResource("ring_q")
+
+[node name="GhostBase" type="MeshInstance3D" parent="."]
+top_level = true
+visible = false
+cast_shadow = 0
+mesh = SubResource("ghost_b")
+surface_material_override/0 = SubResource("ghost_m")
+
+[node name="DenySound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("deny")
+volume_db = -14.0
+bus = &"SFX"
 
 [node name="StrikeRing" type="MeshInstance3D" parent="."]
 transform = Transform3D(7, 0, 0, 0, 7, 0, 0, 0, 7, 0, 0, 0)
@@ -163,8 +189,8 @@ anchor_left = 1.0
 anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
-offset_left = -290.0
-offset_top = -170.0
+offset_left = -300.0
+offset_top = -200.0
 offset_right = -26.0
 offset_bottom = 60.0
 grow_vertical = 2
@@ -181,28 +207,44 @@ horizontal_alignment = 1
 
 [node name="GunButton" type="Button" parent="UI/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(240, 44)
+custom_minimum_size = Vector2(264, 72)
+toggle_mode = true
+alignment = 0
+theme_override_constants/icon_max_width = 64
+theme_override_font_sizes/font_size = 15
 layout_mode = 2
 focus_mode = 0
 text = "Пулемёт"
 
 [node name="RailButton" type="Button" parent="UI/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(240, 44)
+custom_minimum_size = Vector2(264, 72)
+toggle_mode = true
+alignment = 0
+theme_override_constants/icon_max_width = 64
+theme_override_font_sizes/font_size = 15
 layout_mode = 2
 focus_mode = 0
 text = "Рельса"
 
 [node name="MortarButton" type="Button" parent="UI/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(240, 44)
+custom_minimum_size = Vector2(264, 72)
+toggle_mode = true
+alignment = 0
+theme_override_constants/icon_max_width = 64
+theme_override_font_sizes/font_size = 15
 layout_mode = 2
 focus_mode = 0
 text = "Мортира"
 
 [node name="CryoButton" type="Button" parent="UI/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(240, 44)
+custom_minimum_size = Vector2(264, 72)
+toggle_mode = true
+alignment = 0
+theme_override_constants/icon_max_width = 64
+theme_override_font_sizes/font_size = 15
 layout_mode = 2
 focus_mode = 0
 text = "Крио"
@@ -244,7 +286,7 @@ text = "Удар с орбиты"
 [node name="Minimap" type="Control" parent="UI"]
 offset_left = 20.0
 offset_top = 44.0
-offset_right = 184.0
+offset_right = 224.0
 offset_bottom = 248.0
 mouse_filter = 2
 script = ExtResource("map")

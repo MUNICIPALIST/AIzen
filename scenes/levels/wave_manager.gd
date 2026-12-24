@@ -85,6 +85,15 @@ func _physics_process(_delta: float) -> void:
 	_finish(Outcome.DEFEAT)
 
 
+## Герой вошёл в игру и вышел из неё. Нужно только обороне.
+func hero_joined(_hero: Player) -> void:
+	pass
+
+
+func hero_left(_peer: int) -> void:
+	pass
+
+
 ## Начинает бой с первой волны. Вызывается только на сервере.
 func restart_match() -> void:
 	stop_match()

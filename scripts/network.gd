@@ -12,16 +12,18 @@ enum Mode {
 const MAX_PLAYERS: int = 4
 ## Версия сетевых правил, у сервера и игроков должна совпадать. Меняй её, только
 ## если изменилось то, что передаётся по сети: тогда нужно обновить и сервер.
-const PROTOCOL: String = "0.7.0"
+const PROTOCOL: String = "0.8.0"
 ## Наш сервер в интернете: сюда подключаемся и отсюда берём обновления.
 const SERVER_ADDRESS: String = "56.228.131.45"
 const DEFAULT_PORT: int = 7777
 const LEVEL: String = "res://scenes/levels/test_level.tscn"
-## Режим обороны. Пока только для одного игрока.
+## Режим обороны: в одиночку и по сети.
 const DEFENSE_LEVEL: String = "res://scenes/defense/defense_level.tscn"
 const MENU: String = "res://scenes/ui/main_menu.tscn"
 
 static var mode: Mode = Mode.SOLO
+## Играем в оборону или в старые волны на арене. По сети обычно оборона.
+static var is_defense: bool = true
 static var address: String = SERVER_ADDRESS
 static var port: int = DEFAULT_PORT
 ## С какого адреса сервер принимает игроков. Звёздочка — с любого.
@@ -46,21 +48,23 @@ static func get_version() -> String:
 
 
 static func open_level(tree: SceneTree) -> void:
-	var level: Node = (load(LEVEL) as PackedScene).instantiate()
+	var level: Node = (load(DEFENSE_LEVEL if is_defense else LEVEL) as PackedScene).instantiate()
 	if is_online():
 		# В сетевой игре героев создаёт сервер, готовый нам не нужен.
 		level.get_node("Player").free()
 	if mode == Mode.SERVER:
 		# Картинка и музыка серверу не нужны.
-		for unused: String in ["HUD", "GameMenu", "Decor", "Music"]:
-			level.get_node(unused).free()
+		for unused: String in ["HUD", "GameMenu", "Decor", "Music", "Wind", "Snowfall", "Commander", "Arsenal"]:
+			if level.has_node(unused):
+				level.get_node(unused).free()
 	_replace_scene(tree, level)
 
 
 static func open_defense(tree: SceneTree) -> void:
 	mode = Mode.SOLO
 	message = ""
-	_replace_scene(tree, (load(DEFENSE_LEVEL) as PackedScene).instantiate())
+	is_defense = true
+	open_level(tree)
 
 
 static func open_menu(tree: SceneTree, reason: String = "") -> void:
