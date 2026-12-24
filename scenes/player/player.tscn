@@ -7,6 +7,7 @@
 [ext_resource type="AnimationNodeBlendTree" path="res://scenes/player/hero_animation_tree.tres" id="5_tree"]
 [ext_resource type="Script" path="res://scenes/player/hero_animation.gd" id="6_animation"]
 [ext_resource type="Script" path="res://scenes/player/hero_aim.gd" id="7_aim"]
+[ext_resource type="Script" path="res://scenes/player/hero_stride.gd" id="8_stride"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -27,6 +28,9 @@ shape = SubResource("CapsuleShape3D_body")
 
 [node name="Model" parent="Visual" instance=ExtResource("4_model")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="Stride" type="SkeletonModifier3D" parent="Visual/Model/Robot_Skeleton/Skeleton3D"]
+script = ExtResource("8_stride")
 
 [node name="Aim" type="SkeletonModifier3D" parent="Visual/Model/Robot_Skeleton/Skeleton3D"]
 script = ExtResource("7_aim")
@@ -53,12 +57,13 @@ fov = 70.0
 script = ExtResource("3_health")
 maximum = 10
 
-[node name="AnimationTree" type="AnimationTree" parent="." node_paths=PackedStringArray("hero_aim")]
+[node name="AnimationTree" type="AnimationTree" parent="." node_paths=PackedStringArray("hero_aim", "hero_stride")]
 root_node = NodePath("../Visual/Model")
 tree_root = ExtResource("5_tree")
 anim_player = NodePath("../Visual/Model/AnimationPlayer")
 root_motion_track = NodePath("Robot_Skeleton/Skeleton3D:root")
 script = ExtResource("6_animation")
 hero_aim = NodePath("../Visual/Model/Robot_Skeleton/Skeleton3D/Aim")
+hero_stride = NodePath("../Visual/Model/Robot_Skeleton/Skeleton3D/Stride")
 
 [editable path="Visual/Model"]
