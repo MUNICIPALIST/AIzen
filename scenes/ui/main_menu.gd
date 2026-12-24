@@ -1,5 +1,6 @@
 extends Control
 ## Главное меню: игра в одиночку или подключение к серверу.
+## При первом открытии проверяет, нет ли новой версии игры.
 ## Здесь же игра узнаёт, что её запустили как сервер (ключ --server).
 
 @onready var _address: LineEdit = %Address
@@ -7,9 +8,16 @@ extends Control
 @onready var _solo_button: Button = %SoloButton
 @onready var _join_button: Button = %JoinButton
 @onready var _quit_button: Button = %QuitButton
+@onready var _version_label: Label = %VersionLabel
+@onready var _update_panel: Control = %UpdatePanel
+@onready var _update_label: Label = %UpdateLabel
+@onready var _update_bar: ProgressBar = %UpdateBar
+@onready var _skip_button: Button = %SkipButton
 
 ## Ключи запуска читаем один раз, а не при каждом возврате в меню.
 static var _has_read_arguments: bool = false
+
+var _updater: Updater
 
 
 func _ready() -> void:
@@ -21,9 +29,45 @@ func _ready() -> void:
 	if Network.port != Network.DEFAULT_PORT:
 		_address.text += ":%d" % Network.port
 	_message.text = Network.message
+	_version_label.text = "Версия " + Network.get_version()
+	_skip_button.pressed.connect(_skip_update)
+	set_process(false)
 	if not _has_read_arguments:
 		_has_read_arguments = true
 		_read_arguments()
+
+
+func _process(_delta: float) -> void:
+	_update_bar.value = _updater.get_progress()
+
+
+func _check_for_update(url: String) -> void:
+	Updater.clean_up()
+	_updater = Updater.new()
+	_updater.url = url
+	_updater.update_found.connect(_on_update_found)
+	_updater.finished.connect(_on_update_finished)
+	add_child(_updater)
+	_updater.run()
+
+
+func _on_update_found(version: String) -> void:
+	_update_label.text = "Скачиваем версию %s" % version
+	_update_panel.show()
+	set_process(true)
+
+
+## Сюда попадаем, если обновлять нечего или не получилось:
+## при удаче игра уже перезапускается.
+func _on_update_finished(problem: String) -> void:
+	_message.text = problem if problem else _message.text
+	_skip_update()
+
+
+func _skip_update() -> void:
+	set_process(false)
+	_update_panel.hide()
+	_updater.queue_free()
 
 
 func _play_solo() -> void:
@@ -57,10 +101,20 @@ func _read_arguments() -> void:
 			Network.bind_address = value
 		elif argument.begins_with("--join="):
 			Network.address = value
+	var update_url: String = Updater.DEFAULT_URL
+	for argument: String in arguments:
+		if argument.begins_with("--update-url="):
+			update_url = argument.trim_prefix("--update-url=")
 	if "--server" in arguments:
 		_open(Network.Mode.SERVER)
 	elif Array(arguments).any(func(text: String) -> bool: return text.begins_with("--join=")):
 		_open(Network.Mode.CLIENT)
+	elif Updater.UPDATED_ARGUMENT in arguments:
+		_message.text = "Игра обновлена до версии " + Network.get_version()
+		# Прошлая версия ещё закрывается, её файл удалим чуть позже.
+		get_tree().create_timer(3.0).timeout.connect(Updater.clean_up)
+	elif Updater.is_supported():
+		_check_for_update(update_url)
 
 
 func _is_port(text: String) -> bool:

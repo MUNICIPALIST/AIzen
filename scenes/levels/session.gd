@@ -44,12 +44,12 @@ func _start_server() -> void:
 
 ## Игрок загрузил уровень и просится в игру.
 @rpc("any_peer", "call_remote", "reliable")
-func _request_join(version: String) -> void:
+func _request_join(protocol: String) -> void:
 	var id: int = multiplayer.get_remote_sender_id()
 	if not multiplayer.is_server() or _heroes.has(id):
 		return
-	if version != Network.get_version():
-		_refuse.rpc_id(id, "Версии не совпадают: на сервере %s, у тебя %s" % [Network.get_version(), version])
+	if protocol != Network.PROTOCOL:
+		_refuse.rpc_id(id, "Версии не совпадают: на сервере %s, у тебя %s. Перезапусти игру, она обновится" % [Network.PROTOCOL, protocol])
 		return
 	var slot: int = _find_free_slot()
 	var is_first: bool = _heroes.is_empty()
@@ -86,7 +86,7 @@ func _connect_to_server() -> void:
 		_leave.call_deferred("Неверный адрес сервера")
 		return
 	multiplayer.multiplayer_peer = peer
-	multiplayer.connected_to_server.connect(func() -> void: _request_join.rpc_id(1, Network.get_version()))
+	multiplayer.connected_to_server.connect(func() -> void: _request_join.rpc_id(1, Network.PROTOCOL))
 	multiplayer.connection_failed.connect(_leave.bind("Не удалось подключиться"))
 	multiplayer.server_disconnected.connect(_leave.bind("Связь с сервером потеряна"))
 	await get_tree().create_timer(CONNECT_TIMEOUT).timeout

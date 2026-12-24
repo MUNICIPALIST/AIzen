@@ -10,12 +10,17 @@ enum Mode {
 }
 
 const MAX_PLAYERS: int = 4
+## Версия сетевых правил, у сервера и игроков должна совпадать. Меняй её, только
+## если изменилось то, что передаётся по сети: тогда нужно обновить и сервер.
+const PROTOCOL: String = "0.5.1"
+## Наш сервер в интернете: сюда подключаемся и отсюда берём обновления.
+const SERVER_ADDRESS: String = "56.228.131.45"
 const DEFAULT_PORT: int = 7777
 const LEVEL: String = "res://scenes/levels/test_level.tscn"
 const MENU: String = "res://scenes/ui/main_menu.tscn"
 
 static var mode: Mode = Mode.SOLO
-static var address: String = "127.0.0.1"
+static var address: String = SERVER_ADDRESS
 static var port: int = DEFAULT_PORT
 ## С какого адреса сервер принимает игроков. Звёздочка — с любого.
 static var bind_address: String = "*"
@@ -33,7 +38,7 @@ static func is_host() -> bool:
 	return mode != Mode.CLIENT
 
 
-## У сервера и игроков должна быть одна и та же версия игры.
+## Версия самой игры, по ней работает автообновление.
 static func get_version() -> String:
 	return ProjectSettings.get_setting("application/config/version", "")
 
