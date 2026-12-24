@@ -70,6 +70,11 @@ func raise_gun(pitch: float) -> void:
 	advance(0.0)
 
 
+## Прячет голову, когда смотрим глазами героя.
+func set_head_hidden(value: bool) -> void:
+	hero_aim.is_head_hidden = value
+
+
 ## Конец ствола в мире: отсюда рисуем лазер.
 func get_barrel_tip() -> Vector3:
 	return hero_aim.get_barrel_tip()

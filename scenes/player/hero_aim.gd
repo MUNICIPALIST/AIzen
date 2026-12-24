@@ -15,6 +15,8 @@ const HEAD_FOLLOW: float = 0.5
 var weight: float = 0.0
 ## Наклон прицела в радианах, вверх — плюс.
 var pitch: float = 0.0
+## От первого лица камера стоит на месте головы, поэтому голову прячем.
+var is_head_hidden: bool = false
 
 @onready var _skeleton: Skeleton3D = get_skeleton()
 @onready var _hand: int = _skeleton.find_bone(HAND_BONE)
@@ -23,6 +25,8 @@ var pitch: float = 0.0
 
 
 func _process_modification_with_delta(_delta: float) -> void:
+	if is_head_hidden:
+		_skeleton.set_bone_pose_scale(_neck, Vector3.ONE * 0.001)
 	if weight <= 0.001:
 		return
 	var turn: Quaternion = _get_arm_turn()

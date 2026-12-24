@@ -36,6 +36,13 @@ extends CharacterBody3D
 ## Сдвиг камеры вправо, чтобы герой не закрывал прицел.
 @export var shoulder_offset: float = 0.65
 
+@export_group("От первого лица")
+## Высота глаз и сдвиг камеры вперёд от центра тела.
+@export var eye_height: float = 1.5
+@export var eye_forward: float = 0.26
+@export var first_person_fov: float = 80.0
+@export var aim_first_person_fov: float = 55.0
+
 @export_group("Прицеливание")
 ## Скорость шага с зажатой правой кнопкой мыши.
 @export var aim_walk_speed: float = 3.0
@@ -71,6 +78,9 @@ var peer_id: int = 1
 var slot: int = 0
 ## Этим героем управляют на этом компьютере.
 var is_local: bool = true
+
+## Смотрим глазами героя. Выбор живёт до выхода из игры.
+static var is_first_person: bool = false
 
 var _spawn_transform: Transform3D
 ## Курсор захвачен игрой, значит, игрок управляет героем.
@@ -110,6 +120,8 @@ func _ready() -> void:
 	_apply_slot_look()
 	_camera.current = is_local
 	if is_local:
+		_apply_view()
+	if is_local:
 		set_controlled(true)
 		if Network.is_online():
 			# Здоровье и меню уже ждут своего героя.
@@ -133,6 +145,9 @@ static func find_local(tree: SceneTree) -> Player:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and _is_controlled:
 		_rotate_camera(event.screen_relative)
+	elif event.is_action_pressed("toggle_view") and _is_controlled:
+		is_first_person = not is_first_person
+		_apply_view()
 
 
 ## Вызывается каждый кадр (на твоём мониторе до 180 раз в секунду).
@@ -140,7 +155,11 @@ func _process(delta: float) -> void:
 	# Физика считается 60 раз в секунду, а кадров больше. Берём сглаженное
 	# положение героя, чтобы камера не дёргалась.
 	var body_position: Vector3 = get_global_transform_interpolated().origin
-	_camera_pivot.global_position = body_position + Vector3.UP * camera_height
+	if is_first_person:
+		var forward: Vector3 = -_camera_pivot.global_basis.z
+		_camera_pivot.global_position = body_position + Vector3.UP * eye_height + forward * eye_forward
+	else:
+		_camera_pivot.global_position = body_position + Vector3.UP * camera_height
 	_update_camera_zoom(delta)
 
 
@@ -212,6 +231,11 @@ func _is_player(id: int) -> bool:
 	return get_tree().get_nodes_in_group("player").any(func(hero: Player) -> bool: return hero.peer_id == id)
 
 
+## Камера героя: на неё возвращаемся из режима командира.
+func get_camera() -> Camera3D:
+	return _camera
+
+
 ## Точка, в которую целятся враги: грудь героя.
 func get_aim_point() -> Vector3:
 	return global_position + Vector3.UP * 1.1
@@ -248,6 +272,10 @@ func _apply_movement(delta: float) -> void:
 	velocity.z = horizontal.z
 
 	var is_in_stance: bool = _is_in_combat_stance()
+	if is_first_person:
+		# Тело всегда смотрит туда же, куда глаза, без опоздания.
+		_visual.rotation.y = _camera_pivot.rotation.y
+		return
 	if is_in_stance or not direction.is_zero_approx():
 		# Целится — смотрит вслед за камерой, просто бежит — куда бежит.
 		# В Godot «вперёд» — это минус Z, отсюда минусы.
@@ -257,7 +285,7 @@ func _apply_movement(delta: float) -> void:
 
 
 func _is_in_combat_stance() -> bool:
-	return _is_aiming or _stance_time_left > 0.0
+	return _is_aiming or _stance_time_left > 0.0 or (is_local and is_first_person)
 
 
 func _update_weapon(delta: float) -> void:
@@ -319,6 +347,9 @@ func _measure_shoulder_space() -> void:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _spring_arm.shape
 	query.transform.origin = global_position + Vector3.UP * camera_height
+	if is_first_person:
+		_free_shoulder_offset = 0.0
+		return
 	query.motion = _camera_pivot.global_basis.x * shoulder_offset
 	query.exclude = [get_rid()]
 	# Роботы камере не мешают, только стены.
@@ -329,12 +360,27 @@ func _measure_shoulder_space() -> void:
 
 func _update_camera_zoom(delta: float) -> void:
 	var weight: float = 1.0 - exp(-aim_blend_speed * delta)
+	if is_first_person:
+		_camera.fov = lerpf(_camera.fov, aim_first_person_fov if _is_aiming else first_person_fov, weight)
+		return
 	var distance: float = aim_camera_distance if _is_aiming else camera_distance
 	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, distance, weight)
 	_camera.fov = lerpf(_camera.fov, aim_camera_fov if _is_aiming else camera_fov, weight)
 	# От стены отодвигаемся сразу, обратно возвращаемся плавно.
 	var offset: float = lerpf(_spring_arm.position.x, _free_shoulder_offset, weight)
 	_spring_arm.position.x = minf(offset, _free_shoulder_offset)
+
+
+## Включает выбранный вид: от первого или от третьего лица.
+func _apply_view() -> void:
+	_animation.set_head_hidden(is_first_person)
+	# Рука с пушкой совсем близко: обычная камера её бы срезала.
+	_blaster.set_flash_size(0.35 if is_first_person else 1.0)
+	_camera.near = 0.03 if is_first_person else 0.05
+	if is_first_person:
+		_spring_arm.spring_length = 0.0
+		_spring_arm.position.x = 0.0
+	_camera.fov = first_person_fov if is_first_person else camera_fov
 
 
 ## Захватывает курсор для игры или отпускает его. Вызывает меню.
@@ -346,7 +392,7 @@ func set_controlled(value: bool) -> void:
 
 func _rotate_camera(mouse_delta: Vector2) -> void:
 	# При приближении мышь замедляется, чтобы было легче целиться.
-	mouse_delta *= _camera.fov / camera_fov * GameSettings.mouse_speed
+	mouse_delta *= _camera.fov / (first_person_fov if is_first_person else camera_fov) * GameSettings.mouse_speed
 	# Влево/вправо крутим опору, вверх/вниз — только «палку» с камерой.
 	_camera_pivot.rotation.y -= deg_to_rad(mouse_delta.x * mouse_sensitivity)
 	var pitch: float = _spring_arm.rotation.x - deg_to_rad(mouse_delta.y * mouse_sensitivity)

@@ -47,7 +47,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel") or _is_finished:
 		return
 	# Герой погиб, сейчас появятся итоги боя: пауза помешает.
-	if not Network.is_online() and not _player.health.is_alive():
+	# В обороне герой вернётся сам, там пауза нужна всегда.
+	var is_defense: bool = get_tree().has_group("commander")
+	if not Network.is_online() and not is_defense and not _player.health.is_alive():
 		return
 	if visible:
 		_resume()
@@ -63,8 +65,7 @@ func _open(title: String, can_resume: bool) -> void:
 	_resume_button.visible = can_resume
 	_restart_button.visible = not Network.is_online()
 	show()
-	if _player:
-		_player.set_controlled(false)
+	_give_control(false)
 	# Останавливает всё, кроме узлов с Process Mode = Always.
 	get_tree().paused = not Network.is_online()
 
@@ -74,8 +75,17 @@ func _resume() -> void:
 		%SettingsPanel.close()
 	hide()
 	get_tree().paused = false
-	if _player:
-		_player.set_controlled(true)
+	_give_control(true)
+
+
+## Отдаёт управление игроку или забирает его. В режиме обороны
+## решает командир: сейчас управляют героем, башней или камерой сверху.
+func _give_control(value: bool) -> void:
+	var commander: Commander = get_tree().get_first_node_in_group("commander")
+	if commander:
+		commander.set_controlled(value)
+	elif _player:
+		_player.set_controlled(value)
 
 
 func _finish(title: String) -> void:

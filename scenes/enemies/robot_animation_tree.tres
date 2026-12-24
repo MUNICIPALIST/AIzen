@@ -1,4 +1,4 @@
-[gd_resource type="AnimationNodeBlendTree" format=3]
+[gd_resource type="AnimationNodeBlendTree" format=3 uid="uid://cytchsgemujj7"]
 
 [sub_resource type="AnimationNodeOneShot" id="AnimationNodeOneShot_xrae0"]
 filter_enabled = true

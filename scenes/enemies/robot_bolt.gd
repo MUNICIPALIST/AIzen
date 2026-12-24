@@ -53,6 +53,8 @@ func _check_path(from: Vector3, to: Vector3) -> bool:
 	# засчитывает сам игрок: увернулся на своём экране — значит, увернулся.
 	if hit.collider is Player and hit.collider.is_local:
 		hit.collider.take_damage(_damage)
+	elif hit.collider is Structure and Network.is_host():
+		hit.collider.take_robot_damage(_damage)
 	var impact: Impact = IMPACT.instantiate()
 	get_parent().add_child(impact)
 	impact.play(hit.position, hit.normal)

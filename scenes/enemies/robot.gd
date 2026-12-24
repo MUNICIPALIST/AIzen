@@ -43,12 +43,18 @@ const SIGHT_LAYERS: int = 1 | 8
 ## Другой герой должен быть ближе хотя бы на столько метров,
 ## чтобы робот переключился на него. Иначе он метался бы между двумя.
 const SWITCH_DISTANCE: float = 2.0
+## В режиме обороны робот отвлекается на героя только с такого расстояния.
+const AGGRO_RANGE: float = 10.0
 ## Признак для сети: робот вот-вот выстрелит.
 const FLAG_WARNING: int = 1
 
 var state: State = State.IDLE
 
-var _player: Player
+## Куда идти и что ломать, если героя рядом нет. В режиме волн не задано.
+var goal: Structure
+
+## Герой или постройка, на которую робот сейчас нацелен.
+var _target: PhysicsBody3D
 var _attack_timer: float = 0.0
 var _repath_timer: float = 0.0
 var _flash_tween: Tween
@@ -136,7 +142,7 @@ func _on_health_changed(current: int, _maximum: int) -> void:
 
 ## Выбирает ближайшего живого героя.
 func _choose_target() -> void:
-	var best: Player = _player if is_instance_valid(_player) and _player.health.is_alive() else null
+	var best: Player = _target as Player if is_instance_valid(_target) and _target.health.is_alive() else null
 	var best_distance: float = INF
 	if best:
 		best_distance = global_position.distance_to(best.global_position) - SWITCH_DISTANCE
@@ -145,18 +151,34 @@ func _choose_target() -> void:
 		if hero.health.is_alive() and distance < best_distance:
 			best = hero
 			best_distance = distance
-	_player = best
+	# Далёкий герой не отвлекает от базы.
+	if goal and (best == null or best_distance > AGGRO_RANGE):
+		_target = _find_structure()
+		return
+	_target = best
+
+
+## Башня рядом мешает пройти, её ломаем первой. Иначе идём к базе.
+func _find_structure() -> Structure:
+	var best: Structure = goal if goal.health.is_alive() else null
+	var best_distance: float = AGGRO_RANGE
+	for turret: Turret in get_tree().get_nodes_in_group("turrets"):
+		var distance: float = global_position.distance_to(turret.global_position)
+		if turret.health.is_alive() and distance < best_distance:
+			best = turret
+			best_distance = distance
+	return best
 
 
 ## Решает, что делать прямо сейчас.
 func _think(delta: float) -> void:
 	_choose_target()
-	if _player == null:
+	if _target == null:
 		state = State.IDLE
 		_move(Vector3.ZERO, delta)
 		return
 
-	var distance: float = global_position.distance_to(_player.global_position)
+	var distance: float = global_position.distance_to(_target.global_position)
 	var sees_player: bool = _can_see_player()
 	match state:
 		State.IDLE:
@@ -171,7 +193,7 @@ func _think(delta: float) -> void:
 				_attack_timer = maxf(_attack_timer, WARNING_TIME + 0.2)
 		State.ATTACK:
 			_move(Vector3.ZERO, delta)
-			_turn_to(_player.global_position - global_position, delta)
+			_turn_to(_target.global_position - global_position, delta)
 			_attack_timer -= delta
 			# Запас в 2 метра, чтобы робот не метался на границе.
 			if not sees_player or distance > attack_range + 2.0:
@@ -184,9 +206,10 @@ func _think(delta: float) -> void:
 ## Пускает невидимый луч от глаз к герою: не мешает ли стена?
 func _can_see_player() -> bool:
 	var eyes: Vector3 = global_position + Vector3.UP * EYE_HEIGHT
-	var query := PhysicsRayQueryParameters3D.create(eyes, _player.get_aim_point(), SIGHT_LAYERS)
+	var query := PhysicsRayQueryParameters3D.create(eyes, _target.get_aim_point(), SIGHT_LAYERS)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
-	return not hit.is_empty() and hit.collider is Player
+	# Герой заслонил базу — значит, стрелять всё равно есть в кого.
+	return not hit.is_empty() and (hit.collider is Player or hit.collider == _target)
 
 
 ## Спрашивает у навигации, куда сделать следующий шаг.
@@ -197,7 +220,7 @@ func _direction_along_path(delta: float) -> Vector3:
 	_repath_timer -= delta
 	if _repath_timer <= 0.0:
 		_repath_timer = REPATH_INTERVAL
-		_agent.target_position = _player.global_position
+		_agent.target_position = _target.global_position
 	if _agent.is_navigation_finished():
 		return Vector3.ZERO
 	var direction: Vector3 = _agent.get_next_path_position() - global_position
@@ -221,10 +244,10 @@ func _turn_to(direction: Vector3, delta: float) -> void:
 
 func _shoot() -> void:
 	_choose_target()
-	if _player == null:
+	if _target == null:
 		return
 	var body_point := Vector3(global_position.x, _muzzle.global_position.y, global_position.z)
-	_launch_bolt.rpc(body_point, _muzzle.global_position, _player.get_aim_point())
+	_launch_bolt.rpc(body_point, _muzzle.global_position, _target.get_aim_point())
 
 
 ## Выпускает заряд. Сервер вызывает это сразу у всех игроков.

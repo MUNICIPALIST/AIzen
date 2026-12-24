@@ -17,6 +17,8 @@ const PROTOCOL: String = "0.7.0"
 const SERVER_ADDRESS: String = "56.228.131.45"
 const DEFAULT_PORT: int = 7777
 const LEVEL: String = "res://scenes/levels/test_level.tscn"
+## Режим обороны. Пока только для одного игрока.
+const DEFENSE_LEVEL: String = "res://scenes/defense/defense_level.tscn"
 const MENU: String = "res://scenes/ui/main_menu.tscn"
 
 static var mode: Mode = Mode.SOLO
@@ -53,6 +55,12 @@ static func open_level(tree: SceneTree) -> void:
 		for unused: String in ["HUD", "GameMenu", "Decor", "Music"]:
 			level.get_node(unused).free()
 	_replace_scene(tree, level)
+
+
+static func open_defense(tree: SceneTree) -> void:
+	mode = Mode.SOLO
+	message = ""
+	_replace_scene(tree, (load(DEFENSE_LEVEL) as PackedScene).instantiate())
 
 
 static func open_menu(tree: SceneTree, reason: String = "") -> void:

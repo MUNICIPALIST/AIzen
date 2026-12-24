@@ -36,6 +36,11 @@ func _physics_process(delta: float) -> void:
 	_cooldown -= delta
 
 
+## Глазами героя вспышка совсем рядом и заслоняла бы цель, поэтому её уменьшаем.
+func set_flash_size(size: float) -> void:
+	$Flash/Mesh.scale = Vector3.ONE * size
+
+
 func can_shoot() -> bool:
 	return _cooldown <= 0.0
 

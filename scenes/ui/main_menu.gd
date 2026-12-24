@@ -22,6 +22,7 @@ var _updater: Updater
 
 func _ready() -> void:
 	_solo_button.pressed.connect(_play_solo)
+	%DefenseButton.pressed.connect(func() -> void: Network.open_defense.call_deferred(get_tree()))
 	_join_button.pressed.connect(_join)
 	_quit_button.pressed.connect(get_tree().quit)
 	%SettingsButton.pressed.connect(%SettingsPanel.open)
