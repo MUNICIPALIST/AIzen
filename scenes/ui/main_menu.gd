@@ -24,6 +24,7 @@ func _ready() -> void:
 	_solo_button.pressed.connect(_play_solo)
 	_join_button.pressed.connect(_join)
 	_quit_button.pressed.connect(get_tree().quit)
+	%SettingsButton.pressed.connect(%SettingsPanel.open)
 	_address.text_submitted.connect(func(_text: String) -> void: _join())
 	_address.text = Network.address
 	if Network.port != Network.DEFAULT_PORT:

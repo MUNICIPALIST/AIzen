@@ -349,7 +349,7 @@ func set_controlled(value: bool) -> void:
 
 func _rotate_camera(mouse_delta: Vector2) -> void:
 	# При приближении мышь замедляется, чтобы было легче целиться.
-	mouse_delta *= _camera.fov / camera_fov
+	mouse_delta *= _camera.fov / camera_fov * GameSettings.mouse_speed
 	# Влево/вправо крутим опору, вверх/вниз — только «палку» с камерой.
 	_camera_pivot.rotation.y -= deg_to_rad(mouse_delta.x * mouse_sensitivity)
 	var pitch: float = _spring_arm.rotation.x - deg_to_rad(mouse_delta.y * mouse_sensitivity)

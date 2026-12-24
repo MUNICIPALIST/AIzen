@@ -32,6 +32,7 @@ func _ready() -> void:
 	_restart_button.pressed.connect(_restart)
 	_waves.match_restarted.connect(_on_match_restarted)
 	_main_menu_button.pressed.connect(_go_to_main_menu)
+	%SettingsButton.pressed.connect(%SettingsPanel.open)
 	_quit_button.pressed.connect(get_tree().quit)
 
 
@@ -69,6 +70,8 @@ func _open(title: String, can_resume: bool) -> void:
 
 
 func _resume() -> void:
+	if %SettingsPanel.visible:
+		%SettingsPanel.close()
 	hide()
 	get_tree().paused = false
 	if _player:
