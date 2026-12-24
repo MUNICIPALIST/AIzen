@@ -20,6 +20,9 @@ static var volume: float = 1.0
 static var music_volume: float = 0.6
 ## Во сколько раз мышь быстрее обычной.
 static var mouse_speed: float = 1.0
+## Что выбрали в главном меню в прошлый раз.
+static var last_mode: String = "defense"
+static var last_team: int = -1
 
 
 static func load_file() -> void:
@@ -34,6 +37,8 @@ static func load_file() -> void:
 	volume = clampf(float(file.get_value(SECTION, "volume", volume)), 0.0, 1.0)
 	music_volume = clampf(float(file.get_value(SECTION, "music_volume", music_volume)), 0.0, 1.0)
 	mouse_speed = clampf(float(file.get_value(SECTION, "mouse_speed", mouse_speed)), 0.2, 3.0)
+	last_mode = str(file.get_value(SECTION, "last_mode", last_mode))
+	last_team = clampi(int(file.get_value(SECTION, "last_team", last_team)), -1, 1)
 
 
 static func save_file() -> void:
@@ -46,6 +51,8 @@ static func save_file() -> void:
 	file.set_value(SECTION, "volume", volume)
 	file.set_value(SECTION, "music_volume", music_volume)
 	file.set_value(SECTION, "mouse_speed", mouse_speed)
+	file.set_value(SECTION, "last_mode", last_mode)
+	file.set_value(SECTION, "last_team", last_team)
 	file.save(PATH)
 
 

@@ -34,6 +34,7 @@ func _ready() -> void:
 	_waves.match_restarted.connect(_on_match_restarted)
 	_main_menu_button.pressed.connect(_go_to_main_menu)
 	%SettingsButton.pressed.connect(%SettingsPanel.open)
+	%ControlsButton.pressed.connect(%ControlsPanel.show)
 	_quit_button.pressed.connect(get_tree().quit)
 
 
@@ -80,6 +81,7 @@ func _open(title: String, can_resume: bool) -> void:
 func _resume() -> void:
 	if %SettingsPanel.visible:
 		%SettingsPanel.close()
+	%ControlsPanel.hide()
 	hide()
 	get_tree().paused = false
 	_give_control(true)

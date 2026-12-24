@@ -3,17 +3,36 @@
 [ext_resource type="Script" path="res://scenes/ui/main_menu.gd" id="1_menu"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="2_settings"]
 [ext_resource type="PackedScene" path="res://scenes/ui/credits_panel.tscn" id="3_credits"]
+[ext_resource type="PackedScene" path="res://scenes/ui/controls_panel.tscn" id="4_controls"]
+[ext_resource type="PackedScene" path="res://scenes/ui/mode_card.tscn" id="5_card"]
+[ext_resource type="Theme" path="res://scenes/ui/menu_theme.tres" id="6_theme"]
+[ext_resource type="Texture2D" path="res://assets/menu/defense.jpg" id="p_defense"]
+[ext_resource type="Texture2D" path="res://assets/menu/bases.jpg" id="p_bases"]
+[ext_resource type="Texture2D" path="res://assets/menu/arena.jpg" id="p_arena"]
+[ext_resource type="AudioStream" path="res://assets/audio/music_battle.mp3" id="a_music"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_click.wav" id="a_click"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_hover.wav" id="a_hover"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-content_margin_left = 40.0
-content_margin_top = 32.0
-content_margin_right = 40.0
-content_margin_bottom = 32.0
-bg_color = Color(0.17, 0.2, 0.27, 0.97)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+[sub_resource type="ButtonGroup" id="teams"]
+
+[sub_resource type="Gradient" id="shade"]
+offsets = PackedFloat32Array(0, 0.38, 0.62)
+colors = PackedColorArray(0.03, 0.05, 0.08, 0.93, 0.03, 0.05, 0.08, 0.78, 0.03, 0.05, 0.08, 0)
+
+[sub_resource type="GradientTexture2D" id="shade_tex"]
+gradient = SubResource("shade")
+
+[sub_resource type="ParticleProcessMaterial" id="snow"]
+emission_shape = 3
+emission_box_extents = Vector3(700, 10, 0)
+direction = Vector3(-0.3, 1, 0)
+spread = 12.0
+initial_velocity_min = 40.0
+initial_velocity_max = 110.0
+gravity = Vector3(-6, 6, 0)
+scale_min = 1.0
+scale_max = 3.5
+color = Color(1, 1, 1, 0.55)
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -22,6 +41,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("6_theme")
 script = ExtResource("1_menu")
 
 [node name="Background" type="ColorRect" parent="."]
@@ -31,145 +51,252 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.07, 0.09, 0.13, 1)
+color = Color(0.05, 0.07, 0.1, 1)
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Picture" type="TextureRect" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+texture = ExtResource("p_defense")
 
-[node name="Panel" type="PanelContainer" parent="Center"]
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+[node name="NextPicture" type="TextureRect" parent="."]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
 
-[node name="Box" type="VBoxContainer" parent="Center/Panel"]
-custom_minimum_size = Vector2(340, 0)
-layout_mode = 2
-theme_override_constants/separation = 12
+[node name="Snow" type="GPUParticles2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(640, -20)
+amount = 130
+lifetime = 9.0
+preprocess = 9.0
+visibility_rect = Rect2(-1000, -50, 2000, 1600)
+process_material = SubResource("snow")
 
-[node name="Title" type="Label" parent="Center/Panel/Box"]
+[node name="Shade" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("shade_tex")
+expand_mode = 1
+
+[node name="Left" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+grow_vertical = 2
+theme_override_constants/margin_left = 44
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="Box" type="VBoxContainer" parent="Left"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 44
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Title" type="Label" parent="Left/Box"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.2, 0.7, 1, 0.55)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 0
+theme_override_constants/shadow_outline_size = 14
+theme_override_font_sizes/font_size = 52
 text = "AIzen"
-horizontal_alignment = 1
 
-[node name="SoloButton" type="Button" parent="Center/Panel/Box"]
+[node name="DefenseCard" parent="Left/Box" instance=ExtResource("5_card")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-focus_mode = 0
-text = "Арена: волны роботов"
+button_pressed = true
+mode = "defense"
+title = "Оборона базы"
+subtitle = "Башни, волны, босс"
+description = "База в центре, мобы идут из порталов. Строй башни и стреляй сам. До 4 игроков."
+picture = ExtResource("p_defense")
+has_online = true
 
-[node name="DefenseButton" type="Button" parent="Center/Panel/Box"]
+[node name="BasesCard" parent="Left/Box" instance=ExtResource("5_card")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-focus_mode = 0
-text = "Оборона базы одному"
+mode = "bases"
+title = "Две базы"
+subtitle = "Армия против армии"
+description = "Разрушь чужую базу и сохрани свою. Нанимай бойцов и веди их в бой. С компьютером или друг против друга."
+picture = ExtResource("p_bases")
+has_online = true
 
-[node name="BasesButton" type="Button" parent="Center/Panel/Box"]
+[node name="ArenaCard" parent="Left/Box" instance=ExtResource("5_card")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-focus_mode = 0
-text = "Две базы против компьютера"
+mode = "arena"
+title = "Арена"
+subtitle = "Быстрый бой с роботами"
+description = "Ночной космопорт и четыре волны роботов. Без строительства и покупок, только стрельба."
+picture = ExtResource("p_arena")
+has_online = false
 
-[node name="Separator" type="HSeparator" parent="Center/Panel/Box"]
-layout_mode = 2
-
-[node name="AddressLabel" type="Label" parent="Center/Panel/Box"]
-layout_mode = 2
-text = "Адрес сервера"
-
-[node name="Address" type="LineEdit" parent="Center/Panel/Box"]
+[node name="Description" type="Label" parent="Left/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "56.228.131.45"
+custom_minimum_size = Vector2(400, 64)
+theme_override_font_sizes/font_size = 15
+autowrap_mode = 2
+vertical_alignment = 1
 
-[node name="JoinButton" type="Button" parent="Center/Panel/Box"]
+[node name="PlayRow" type="HBoxContainer" parent="Left/Box"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SoloButton" type="Button" parent="Left/Box/PlayRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-focus_mode = 0
-text = "Оборона базы с друзьями"
-
-[node name="BasesRow" type="HBoxContainer" parent="Center/Panel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="JoinBasesButton" type="Button" parent="Center/Panel/Box/BasesRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
-focus_mode = 0
-text = "Две базы с друзьями"
+custom_minimum_size = Vector2(0, 50)
+theme_type_variation = &"PlayButton"
+text = "Играть одному"
 
-[node name="TeamButton" type="Button" parent="Center/Panel/Box/BasesRow"]
+[node name="JoinButton" type="Button" parent="Left/Box/PlayRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 44)
 layout_mode = 2
-focus_mode = 0
-tooltip_text = "За кого играть"
-text = "любые"
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 50)
+theme_override_font_sizes/font_size = 20
+text = "С друзьями"
 
-[node name="Message" type="Label" parent="Center/Panel/Box"]
+[node name="OnlineRow" type="HBoxContainer" parent="Left/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(340, 48)
 layout_mode = 2
+custom_minimum_size = Vector2(0, 36)
+theme_override_constants/separation = 6
+
+[node name="TeamRow" type="HBoxContainer" parent="Left/Box/OnlineRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="TeamLabel" type="Label" parent="Left/Box/OnlineRow/TeamRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Команда:"
+
+[node name="AnyTeam" type="Button" parent="Left/Box/OnlineRow/TeamRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("teams")
+theme_override_font_sizes/font_size = 14
+text = "Любая"
+
+[node name="BlueTeam" type="Button" parent="Left/Box/OnlineRow/TeamRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("teams")
+theme_override_font_sizes/font_size = 14
+text = "Синие"
+
+[node name="RedTeam" type="Button" parent="Left/Box/OnlineRow/TeamRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("teams")
+theme_override_font_sizes/font_size = 14
+text = "Красные"
+
+[node name="ServerButton" type="Button" parent="Left/Box/OnlineRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 10
+tooltip_text = "Подключиться не к нашему серверу, а к другому"
+toggle_mode = true
+theme_override_font_sizes/font_size = 14
+text = "Сервер"
+
+[node name="Address" type="LineEdit" parent="Left/Box"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(0, 36)
+placeholder_text = "Адрес сервера"
+text = "56.228.131.45"
+
+[node name="Message" type="Label" parent="Left/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(400, 44)
 theme_override_colors/font_color = Color(1, 0.75, 0.4, 1)
-horizontal_alignment = 1
+theme_override_font_sizes/font_size = 15
 autowrap_mode = 2
 
-[node name="SettingsButton" type="Button" parent="Center/Panel/Box"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-focus_mode = 0
-text = "Настройки"
-
-[node name="QuitButton" type="Button" parent="Center/Panel/Box"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-focus_mode = 0
-text = "Выйти из игры"
-
-[node name="VersionLabel" type="Label" parent="."]
-unique_name_in_owner = true
+[node name="Bottom" type="HBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -180.0
-offset_top = -36.0
-offset_right = -16.0
-offset_bottom = -12.0
+offset_left = -40.0
+offset_top = -60.0
+offset_right = -24.0
+offset_bottom = -20.0
 grow_horizontal = 0
 grow_vertical = 0
-theme_override_colors/font_color = Color(1, 1, 1, 0.5)
-horizontal_alignment = 2
+theme_override_constants/separation = 8
 
-[node name="CreditsButton" type="Button" parent="."]
+[node name="SettingsButton" type="Button" parent="Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Настройки"
+
+[node name="ControlsButton" type="Button" parent="Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Управление"
+
+[node name="CreditsButton" type="Button" parent="Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Авторы"
+
+[node name="QuitButton" type="Button" parent="Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Выйти"
+
+[node name="VersionLabel" type="Label" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 16.0
-offset_top = -48.0
-offset_right = 116.0
-offset_bottom = -12.0
-grow_vertical = 0
-focus_mode = 0
-text = "Авторы"
-flat = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -204.0
+offset_top = 14.0
+offset_right = -24.0
+offset_bottom = 40.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(1, 1, 1, 0.7)
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 2
 
 [node name="CreditsPanel" parent="." instance=ExtResource("3_credits")]
 unique_name_in_owner = true
@@ -180,6 +307,58 @@ layout_mode = 1
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
+
+[node name="ControlsPanel" parent="." instance=ExtResource("4_controls")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="Loading" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.05, 0.96)
+
+[node name="Center" type="CenterContainer" parent="Loading"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Box" type="VBoxContainer" parent="Loading/Center"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="LoadingLabel" type="Label" parent="Loading/Center/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "Загрузка"
+horizontal_alignment = 1
+
+[node name="LoadingBar" type="ProgressBar" parent="Loading/Center/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 10)
+max_value = 1.0
+step = 0.001
+show_percentage = false
+
+[node name="Tip" type="Label" parent="Loading/Center/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(420, 0)
+theme_override_colors/font_color = Color(0.75, 0.85, 0.95, 1)
+horizontal_alignment = 1
+autowrap_mode = 2
 
 [node name="UpdatePanel" type="ColorRect" parent="."]
 unique_name_in_owner = true
@@ -228,5 +407,23 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-focus_mode = 0
 text = "Не сейчас"
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("a_music")
+volume_db = -20.0
+autoplay = true
+bus = &"Music"
+
+[node name="Click" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("a_click")
+volume_db = -14.0
+bus = &"SFX"
+
+[node name="Hover" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("a_hover")
+volume_db = -22.0
+bus = &"SFX"
+

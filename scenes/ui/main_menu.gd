@@ -1,13 +1,34 @@
 extends Control
-## Главное меню: игра в одиночку или подключение к серверу.
+## Главное меню: выбираем режим карточкой, потом играем одному или с друзьями.
+## О самих режимах написано в карточках (mode_card.gd).
 ## При первом открытии проверяет, нет ли новой версии игры.
 ## Здесь же игра узнаёт, что её запустили как сервер (ключ --server).
+
+const LEVELS: Dictionary[String, String] = {
+	"defense": Network.DEFENSE_LEVEL,
+	"bases": Network.BASES_LEVEL,
+	"arena": Network.LEVEL,
+}
+const TIPS: Array[String] = [
+	"Попадание в голову убивает сразу. У шагателя и босса это слабое место.",
+	"Присядь (Ctrl) перед выстрелом: разброс станет меньше.",
+	"Красная бочка ранит всех рядом. Подпусти врагов ближе и стреляй.",
+	"На верстаке (F) можно поставить прицел до ×8.",
+	"Мортира не бьёт дронов: рядом нужен пулемёт.",
+	"Крио замедляет врагов, и другие башни успевают больше.",
+	"Мало здоровья? Встань на зелёную ремонтную станцию.",
+]
+## Насколько картинка больше экрана: запас, чтобы она могла плавно двигаться.
+const PICTURE_ZOOM: float = 1.07
 
 @onready var _address: LineEdit = %Address
 @onready var _message: Label = %Message
 @onready var _solo_button: Button = %SoloButton
 @onready var _join_button: Button = %JoinButton
-@onready var _quit_button: Button = %QuitButton
+@onready var _picture: TextureRect = %Picture
+@onready var _next_picture: TextureRect = %NextPicture
+@onready var _cards: Array[Button] = [%DefenseCard, %BasesCard, %ArenaCard]
+@onready var _teams: Dictionary[int, Button] = {-1: %AnyTeam, Team.BLUE: %BlueTeam, Team.RED: %RedTeam}
 @onready var _version_label: Label = %VersionLabel
 @onready var _update_panel: Control = %UpdatePanel
 @onready var _update_label: Label = %UpdateLabel
@@ -18,34 +39,106 @@ extends Control
 static var _has_read_arguments: bool = false
 
 var _updater: Updater
+## Выбранная карточка.
+var _card: Button
+var _time: float = 0.0
+var _fade: Tween
+## Какой уровень сейчас загружается. Пусто — никакой.
+var _loading_path: String = ""
 
 
 func _ready() -> void:
+	# Общая группа: выбрана всегда только одна карточка.
+	var group := ButtonGroup.new()
+	for card: Button in _cards:
+		card.button_group = group
+		card.pressed.connect(_choose.bind(card))
 	_solo_button.pressed.connect(_play_solo)
-	%DefenseButton.pressed.connect(func() -> void: Network.open_defense.call_deferred(get_tree()))
-	%BasesButton.pressed.connect(func() -> void: Network.open_defense.call_deferred(get_tree(), true))
 	_join_button.pressed.connect(_join)
-	%JoinBasesButton.pressed.connect(_join.bind(true))
-	%TeamButton.pressed.connect(_change_team)
-	_show_team()
-	_quit_button.pressed.connect(get_tree().quit)
-	%SettingsButton.pressed.connect(%SettingsPanel.open)
-	%CreditsButton.pressed.connect(%CreditsPanel.show)
 	_address.text_submitted.connect(func(_text: String) -> void: _join())
+	%ServerButton.toggled.connect(func(is_on: bool) -> void: _address.visible = is_on)
+	for team: int in _teams:
+		_teams[team].pressed.connect(_set_team.bind(team))
+		if team >= 0:
+			_teams[team].add_theme_color_override("font_color", Team.COLORS[team].lightened(0.3))
+	%QuitButton.pressed.connect(get_tree().quit)
+	%SettingsButton.pressed.connect(%SettingsPanel.open)
+	%ControlsButton.pressed.connect(%ControlsPanel.show)
+	%CreditsButton.pressed.connect(%CreditsPanel.show)
+	_skip_button.pressed.connect(_skip_update)
+	_connect_sounds()
+
 	_address.text = Network.address
 	if Network.port != Network.DEFAULT_PORT:
 		_address.text += ":%d" % Network.port
+	%ServerButton.button_pressed = _address.text != Network.SERVER_ADDRESS
 	_message.text = Network.message
 	_version_label.text = "Версия " + Network.get_version()
-	_skip_button.pressed.connect(_skip_update)
-	set_process(false)
+	Network.wished_team = GameSettings.last_team
+	_teams[Network.wished_team].button_pressed = true
+	var last: int = _cards.find_custom(func(card: Button) -> bool: return card.mode == GameSettings.last_mode)
+	_choose(_cards[maxi(last, 0)], true)
+	# Enter сразу начинает игру, стрелками можно ходить по кнопкам.
+	_solo_button.grab_focus(true)
+
 	if not _has_read_arguments:
 		_has_read_arguments = true
 		_read_arguments()
 
 
-func _process(_delta: float) -> void:
-	_update_bar.value = _updater.get_progress()
+func _process(delta: float) -> void:
+	_time += delta
+	# Картинка медленно плывёт, а мышь чуть сдвигает её, как в окне с глубиной.
+	var mouse: Vector2 = (get_local_mouse_position() / size - Vector2(0.5, 0.5)).clampf(-0.5, 0.5)
+	var drift := Vector2(sin(_time * 0.11), cos(_time * 0.09)) * 0.008
+	for picture: TextureRect in [_picture, _next_picture]:
+		picture.pivot_offset = size * 0.5
+		picture.scale = Vector2.ONE * PICTURE_ZOOM
+		picture.position = picture.position.lerp((drift - mouse * 0.03) * size, 1.0 - exp(-4.0 * delta))
+	if _updater and %UpdatePanel.visible:
+		_update_bar.value = _updater.get_progress()
+	if _loading_path:
+		_watch_loading()
+
+
+## Показывает режим: картинку, описание и нужные ему кнопки.
+func _choose(card: Button, is_instant: bool = false) -> void:
+	if card == _card:
+		return
+	_card = card
+	card.button_pressed = true
+	%Description.text = card.description
+	_solo_button.text = "Против компьютера" if card.mode == "bases" else ("Играть одному" if card.has_online else "Играть")
+	_solo_button.add_theme_font_size_override("font_size", 19 if card.mode == "bases" else 22)
+	_join_button.visible = card.has_online
+	# Место под строку остаётся, чтобы кнопки не прыгали.
+	%OnlineRow.modulate.a = 1.0 if card.has_online else 0.0
+	%ServerButton.disabled = not card.has_online
+	_address.visible = card.has_online and %ServerButton.button_pressed
+	%TeamRow.visible = card.mode == "bases"
+	%Snow.visible = card.mode != "arena"
+	if _fade:
+		_fade.kill()
+	if is_instant:
+		_picture.texture = card.picture
+		_next_picture.modulate.a = 0.0
+		return
+	if _next_picture.modulate.a > 0.5:
+		_picture.texture = _next_picture.texture
+	_next_picture.texture = card.picture
+	_next_picture.modulate.a = 0.0
+	_fade = create_tween()
+	_fade.tween_property(_next_picture, "modulate:a", 1.0, 0.45)
+
+
+func _set_team(team: int) -> void:
+	Network.wished_team = team
+
+
+func _connect_sounds() -> void:
+	for button: Button in find_children("*", "Button", true, false):
+		button.pressed.connect(%Click.play)
+		button.mouse_entered.connect(%Hover.play)
 
 
 func _check_for_update(url: String) -> void:
@@ -61,7 +154,6 @@ func _check_for_update(url: String) -> void:
 func _on_update_found(version: String) -> void:
 	_update_label.text = "Скачиваем версию %s" % version
 	_update_panel.show()
-	set_process(true)
 
 
 ## Сюда попадаем, если обновлять нечего или не получилось:
@@ -72,29 +164,23 @@ func _on_update_finished(problem: String) -> void:
 
 
 func _skip_update() -> void:
-	set_process(false)
 	_update_panel.hide()
-	_updater.queue_free()
+	if _updater:
+		_updater.queue_free()
+		_updater = null
 
 
 func _play_solo() -> void:
-	Network.is_defense = false
+	_set_mode(_card.mode)
 	_open(Network.Mode.SOLO)
 
 
-## Любые, синие, красные — и снова любые.
-func _change_team() -> void:
-	Network.wished_team = wrapi(Network.wished_team + 1, -1, 2)
-	_show_team()
+func _set_mode(mode: String) -> void:
+	Network.is_defense = mode != "arena"
+	Network.is_bases = mode == "bases"
 
 
-func _show_team() -> void:
-	var team: int = Network.wished_team
-	%TeamButton.text = Team.NAMES[team].to_lower() if team >= 0 else "любые"
-	%TeamButton.add_theme_color_override("font_color", Team.COLORS[team] if team >= 0 else Color.WHITE)
-
-
-func _join(bases: bool = false) -> void:
+func _join() -> void:
 	# Адрес бывает с портом: 127.0.0.1:7777. Без порта берём обычный.
 	var parts: PackedStringArray = _address.text.strip_edges().split(":")
 	var port_text: String = parts[1] if parts.size() == 2 else str(Network.DEFAULT_PORT)
@@ -103,8 +189,7 @@ func _join(bases: bool = false) -> void:
 		return
 	Network.address = parts[0]
 	Network.port = port_text.to_int()
-	Network.is_defense = "--waves" not in OS.get_cmdline_user_args()
-	Network.is_bases = bases
+	_set_mode(_card.mode if "--waves" not in OS.get_cmdline_user_args() else "arena")
 	_open(Network.Mode.CLIENT)
 
 
@@ -146,8 +231,45 @@ func _is_port(text: String) -> bool:
 	return text.is_valid_int() and text.to_int() >= 1 and text.to_int() <= 65535
 
 
+## Уровень загружается в стороне, поэтому полоска двигается, а меню не замирает.
 func _open(mode: Network.Mode) -> void:
+	if _loading_path:
+		return
 	Network.mode = mode
 	Network.message = ""
-	# Откладываем: меню нельзя убрать, пока выполняется его же код.
+	if mode == Network.Mode.SERVER:
+		# Откладываем: меню нельзя убрать, пока выполняется его же код.
+		Network.open_level.call_deferred(get_tree())
+		return
+	if _card:
+		GameSettings.last_mode = _card.mode
+		GameSettings.last_team = Network.wished_team
+		GameSettings.save_file()
+	# Обновление больше не ждём: иначе игра перезапустится посреди боя.
+	_skip_update()
+	%LoadingLabel.text = "Загрузка" if mode == Network.Mode.SOLO else "Загрузка, потом подключимся"
+	%Tip.text = TIPS.pick_random()
+	%LoadingBar.value = 0.0
+	%Loading.show()
+	_loading_path = LEVELS["bases" if Network.is_bases else ("defense" if Network.is_defense else "arena")]
+	ResourceLoader.load_threaded_request(_loading_path)
+
+
+func _watch_loading() -> void:
+	var progress: Array = []
+	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(_loading_path, progress)
+	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		%LoadingBar.value = progress[0]
+		return
+	%LoadingBar.value = 1.0
+	if status != ResourceLoader.THREAD_LOAD_LOADED:
+		_loading_path = ""
+		%Loading.hide()
+		Network.mode = Network.Mode.SOLO
+		_message.text = "Не удалось загрузить уровень"
+		return
+	set_process(false)
+	# Держим уровень в памяти, пока Network его не откроет.
+	var level: Resource = ResourceLoader.load_threaded_get(_loading_path)
+	set_meta("level", level)
 	Network.open_level.call_deferred(get_tree())

@@ -1,0 +1,54 @@
+extends Control
+## Экран «Управление»: какая клавиша что делает.
+## Один и тот же в главном меню и в меню паузы.
+
+const GROUPS: Dictionary[String, Array] = {
+	"Герой": [
+		["W A S D", "идти"], ["Shift", "бег, в прицеле — задержать дыхание"], ["Ctrl", "присесть"], ["Пробел", "прыжок"],
+		["ЛКМ / ПКМ", "огонь / прицел"], ["R", "перезарядка"], ["V", "вид из глаз"], ["Esc", "меню"], ["F11", "полный экран"],
+	],
+	"Оборона и две базы": [
+		["Tab", "командир: вид сверху"], ["1 – 4", "сменить оружие"], ["G", "граната"], ["Q", "способность"],
+		["F", "верстак: прицелы и обвесы"], ["B", "магазин"], ["T", "прокачка"], ["E", "вселиться в башню"], ["Enter", "начать волну сразу"],
+	],
+	"Командир": [
+		["1 – 4", "построить башню"], ["Клик", "выбрать и улучшить башню"], ["X", "продать башню"], ["R", "удар с орбиты"],
+		["W A S D", "камера, колёсико — ближе"], ["5 – 9", "нанять бойцов"], ["C", "путь бойцов"],
+	],
+}
+
+
+func _ready() -> void:
+	hide()
+	%BackButton.pressed.connect(hide)
+	for group: String in GROUPS:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 7)
+		%Columns.add_child(column)
+		column.add_child(_make_label(group, 19, Color(1.0, 0.72, 0.35)))
+		for line: Array in GROUPS[group]:
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+			var key: Label = _make_label(line[0], 15, Color(0.5, 0.86, 1.0))
+			key.custom_minimum_size.x = 88.0
+			row.add_child(key)
+			var text: Label = _make_label(line[1], 15, Color.WHITE)
+			text.custom_minimum_size.x = 185.0
+			text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			row.add_child(text)
+			column.add_child(row)
+
+
+## Esc закрывает этот экран, а не меню под ним.
+func _input(event: InputEvent) -> void:
+	if is_visible_in_tree() and event.is_action_pressed("ui_cancel"):
+		hide()
+		get_viewport().set_input_as_handled()
+
+
+func _make_label(text: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
