@@ -23,7 +23,11 @@ var _updater: Updater
 func _ready() -> void:
 	_solo_button.pressed.connect(_play_solo)
 	%DefenseButton.pressed.connect(func() -> void: Network.open_defense.call_deferred(get_tree()))
+	%BasesButton.pressed.connect(func() -> void: Network.open_defense.call_deferred(get_tree(), true))
 	_join_button.pressed.connect(_join)
+	%JoinBasesButton.pressed.connect(_join.bind(true))
+	%TeamButton.pressed.connect(_change_team)
+	_show_team()
 	_quit_button.pressed.connect(get_tree().quit)
 	%SettingsButton.pressed.connect(%SettingsPanel.open)
 	%CreditsButton.pressed.connect(%CreditsPanel.show)
@@ -78,7 +82,19 @@ func _play_solo() -> void:
 	_open(Network.Mode.SOLO)
 
 
-func _join() -> void:
+## Любые, синие, красные — и снова любые.
+func _change_team() -> void:
+	Network.wished_team = wrapi(Network.wished_team + 1, -1, 2)
+	_show_team()
+
+
+func _show_team() -> void:
+	var team: int = Network.wished_team
+	%TeamButton.text = Team.NAMES[team].to_lower() if team >= 0 else "любые"
+	%TeamButton.add_theme_color_override("font_color", Team.COLORS[team] if team >= 0 else Color.WHITE)
+
+
+func _join(bases: bool = false) -> void:
 	# Адрес бывает с портом: 127.0.0.1:7777. Без порта берём обычный.
 	var parts: PackedStringArray = _address.text.strip_edges().split(":")
 	var port_text: String = parts[1] if parts.size() == 2 else str(Network.DEFAULT_PORT)
@@ -88,6 +104,7 @@ func _join() -> void:
 	Network.address = parts[0]
 	Network.port = port_text.to_int()
 	Network.is_defense = "--waves" not in OS.get_cmdline_user_args()
+	Network.is_bases = bases
 	_open(Network.Mode.CLIENT)
 
 
@@ -96,6 +113,7 @@ func _read_arguments() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
 	# Старые волны на арене по сети: ключ нужен и серверу, и игрокам.
 	Network.is_defense = "--waves" not in arguments
+	Network.is_bases = "--bases" in arguments
 	for argument: String in arguments:
 		var value: String = argument.get_slice("=", 1)
 		if argument.begins_with("--port="):

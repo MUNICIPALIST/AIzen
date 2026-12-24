@@ -12,6 +12,8 @@ var arc_height: float = 9.0
 
 ## Ранит ли взрыв. У остальных игроков тот же снаряд летит только для вида.
 var is_real: bool = true
+## Кто стрелял: своих взрыв не трогает.
+var team: int = Team.BLUE
 
 var _from: Vector3
 var _to: Vector3
@@ -43,10 +45,12 @@ func _physics_process(delta: float) -> void:
 func _explode() -> void:
 	for node: Node in get_tree().get_nodes_in_group("enemies") if is_real else []:
 		var robot := node as Robot
-		if robot == null or not robot.health.is_alive() or robot.is_flying:
+		if robot == null or robot.team == team or not robot.health.is_alive() or robot.is_flying:
 			continue
 		if robot.global_position.distance_to(_to) < RADIUS:
 			robot.take_damage(_damage)
+	if is_real:
+		Team.hurt_others(get_tree(), _to, RADIUS, team, _damage / 2, _damage, _damage)
 	var blast: Blast = BLAST.instantiate()
 	get_parent().add_child(blast)
 	blast.play(_to, 1.0)

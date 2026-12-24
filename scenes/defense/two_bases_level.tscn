@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scenes/levels/session.gd" id="session"]
-[ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_defense.tres" id="sync"]
+[ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_bases.tres" id="sync"]
 [ext_resource type="Material" path="res://scenes/defense/snow_ground.tres" id="e1"]
 [ext_resource type="Material" path="res://scenes/defense/snow_cap.tres" id="e2"]
 [ext_resource type="Material" path="res://assets/models/snow_base/base_concrete.tres" id="e3"]
@@ -32,6 +32,7 @@
 [ext_resource type="Shader" path="res://scenes/defense/snow_sky.gdshader" id="e28"]
 [ext_resource type="Script" path="res://scenes/defense/snowy.gd" id="e29"]
 [ext_resource type="PackedScene" path="res://scenes/defense/skills_menu.tscn" id="skills"]
+[ext_resource type="PackedScene" path="res://scenes/defense/army_panel.tscn" id="army"]
 [ext_resource type="PackedScene" path="res://scenes/defense/arsenal.tscn" id="arsenal"]
 [ext_resource type="AudioStream" path="res://assets/audio/wind_loop.wav" id="wind"]
 [ext_resource type="AudioStream" path="res://assets/audio/music_battle.mp3" id="music"]
@@ -39,9 +40,15 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_menu.tscn" id="menu"]
 [ext_resource type="Script" path="res://scenes/levels/navigation_area.gd" id="nav"]
-[ext_resource type="Script" path="res://scenes/defense/defense_waves.gd" id="waves"]
+[ext_resource type="Script" path="res://scenes/defense/bases_match.gd" id="waves"]
 [ext_resource type="PackedScene" path="res://scenes/defense/core.tscn" id="core"]
 [ext_resource type="PackedScene" path="res://scenes/defense/commander.tscn" id="commander"]
+
+[sub_resource type="BoxShape3D" id="bound_x"]
+size = Vector3(1, 60, 100)
+
+[sub_resource type="BoxShape3D" id="bound_z"]
+size = Vector3(72, 60, 1)
 
 [sub_resource type="NavigationMesh" id="NavigationMesh_level"]
 geometry_parsed_geometry_type = 1
@@ -1062,6 +1069,26 @@ material_overlay = ExtResource("e2")
 use_collision = true
 size = Vector3(5.6, 0.7, 5.6)
 material = ExtResource("e10")
+
+[node name="HeroBounds" type="StaticBody3D" parent="."]
+collision_layer = 16
+collision_mask = 0
+
+[node name="Side1" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(-35.5, 30, 0)
+shape = SubResource("bound_x")
+
+[node name="Side2" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(35.5, 30, 0)
+shape = SubResource("bound_x")
+
+[node name="Side3" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(0, 30, -49)
+shape = SubResource("bound_z")
+
+[node name="Side4" type="CollisionShape3D" parent="HeroBounds"]
+position = Vector3(0, 30, 49)
+shape = SubResource("bound_z")
 
 [node name="Decor" type="Node3D" parent="."]
 script = ExtResource("e29")
@@ -2664,6 +2691,11 @@ light_specular = 0.3
 [node name="Core" parent="Pads" instance=ExtResource("core")]
 position = Vector3(0, 0, 38)
 
+[node name="RedCore" parent="Pads" instance=ExtResource("core")]
+position = Vector3(0, 0, -38)
+rotation = Vector3(0, 3.14159, 0)
+team = 1
+
 [node name="Music" type="AudioStreamPlayer" parent="."]
 process_mode = 3
 stream = ExtResource("music")
@@ -2682,23 +2714,27 @@ script = ExtResource("nav")
 
 [node name="Enemies" type="Node3D" parent="."]
 
-[node name="WaveManager" type="Node3D" parent="." node_paths=PackedStringArray("core", "towers", "enemies") groups=["wave_manager"]]
+[node name="WaveManager" type="Node3D" parent="." node_paths=PackedStringArray("red_core", "core", "towers", "enemies") groups=["wave_manager"]]
 script = ExtResource("waves")
+red_core = NodePath("../Pads/RedCore")
 core = NodePath("../Pads/Core")
 towers = NodePath("../Pads")
 area = Rect2(-35, -49, 70, 98)
 restart_delay = 15.0
-wave_delay = 20.0
+wave_delay = 30.0
 enemies = NodePath("../Enemies")
 
-[node name="Gate1" type="Marker3D" parent="WaveManager"]
-position = Vector3(-24, 0, -46)
+[node name="BlueGate1" type="Marker3D" parent="WaveManager"]
+position = Vector3(-24, 0, 45.5)
 
-[node name="Gate2" type="Marker3D" parent="WaveManager"]
-position = Vector3(0, 0, -46)
+[node name="BlueGate2" type="Marker3D" parent="WaveManager"]
+position = Vector3(24, 0, 45.5)
 
-[node name="Gate3" type="Marker3D" parent="WaveManager"]
-position = Vector3(24, 0, -46)
+[node name="RedGate1" type="Marker3D" parent="WaveManager"]
+position = Vector3(-24, 0, -45.5)
+
+[node name="RedGate2" type="Marker3D" parent="WaveManager"]
+position = Vector3(24, 0, -45.5)
 
 [node name="WaveSync" type="MultiplayerSynchronizer" parent="WaveManager"]
 replication_interval = 0.1
@@ -2723,6 +2759,10 @@ bus = &"SFX"
 waves = NodePath("../WaveManager")
 commander = NodePath("../Commander")
 
+[node name="ArmyPanel" parent="." node_paths=PackedStringArray("waves", "commander") instance=ExtResource("army")]
+waves = NodePath("../WaveManager")
+commander = NodePath("../Commander")
+
 [node name="GameMenu" parent="." instance=ExtResource("menu")]
 
 [node name="Heroes" type="Node3D" parent="."]
@@ -2740,13 +2780,13 @@ waves = NodePath("../WaveManager")
 spawner = NodePath("../HeroSpawner")
 
 [node name="HeroSpawn1" type="Marker3D" parent="Session"]
-position = Vector3(-3, 0, 33)
+position = Vector3(-2, 0, 33)
 
 [node name="HeroSpawn2" type="Marker3D" parent="Session"]
-position = Vector3(-1, 0, 33)
+position = Vector3(2, 0, -33)
 
 [node name="HeroSpawn3" type="Marker3D" parent="Session"]
-position = Vector3(1, 0, 33)
+position = Vector3(2, 0, 33)
 
 [node name="HeroSpawn4" type="Marker3D" parent="Session"]
-position = Vector3(3, 0, 33)
+position = Vector3(-2, 0, -33)

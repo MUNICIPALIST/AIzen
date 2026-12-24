@@ -89,8 +89,8 @@ var open_portals: int = 0:
 			if portals[i] is EnemyPortal:
 				portals[i].is_open = value >> i & 1
 
-## Через сколько секунд снова можно ударить с орбиты.
-var strike_time: float = 0.0
+## Через сколько секунд каждая команда снова может ударить с орбиты.
+var strike_times: Array[float] = [0.0, 0.0]
 
 var _first_waves: Array[String] = []
 var _towers: Dictionary[int, TowerPad] = {}
@@ -105,7 +105,7 @@ func _ready() -> void:
 	_first_waves = waves.duplicate()
 	_count_waves()
 	enemies.child_entered_tree.connect(_on_robot_entered)
-	core.health.died.connect(_blow_up_core)
+	core.health.died.connect(_blow_up_core.bind(core))
 	if Network.is_host():
 		core.health.died.connect(func() -> void: _finish(Outcome.DEFEAT))
 		core.health.changed.connect(_send_health.bind(0))
@@ -126,7 +126,7 @@ func hero_joined(hero: Player) -> void:
 	hero.health.died.connect(_return_hero.bind(hero))
 	hero.health.changed.connect(func(_current: int, _maximum: int) -> void: hero.regen_wait = Player.REGEN_DELAY)
 	if Network.is_online():
-		_receive_state.rpc_id(hero.peer_id, core.health.current, _describe_towers())
+		_receive_state.rpc_id(hero.peer_id, _describe_cores(), _describe_towers())
 		if get_tree().get_nodes_in_group("player").size() > 1:
 			credits += credits_per_teammate
 
@@ -140,7 +140,8 @@ func hero_left(peer: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	strike_time = maxf(strike_time - delta, 0.0)
+	for team in strike_times.size():
+		strike_times[team] = maxf(strike_times[team] - delta, 0.0)
 	if not Network.is_host() or not _is_running:
 		return
 	next_wave_time = maxf(next_wave_time - delta, 0.0)
@@ -200,8 +201,31 @@ func get_next_wave_text() -> String:
 	return ", ".join(parts)
 
 
+## База этой команды. В обороне она одна.
+func get_core(_team: int) -> Structure:
+	return core
+
+
+## Наша команда, наша база и наш удар с орбиты: для экрана.
+func get_team() -> int:
+	return Team.get_local(get_tree())
+
+
+func get_own_core() -> Structure:
+	return get_core(get_team())
+
+
+func get_strike_time() -> float:
+	return strike_times[get_team()]
+
+
+## Возвращает кредиты команде: например, за проданную башню.
+func refund(amount: int, _team: int) -> void:
+	credits += amount
+
+
 ## Тратит кредиты, если их хватает.
-func pay(cost: int) -> bool:
+func pay(cost: int, _team: int = Team.BLUE) -> bool:
 	if credits < cost:
 		return false
 	credits -= cost
@@ -240,7 +264,7 @@ func _add_endless_wave() -> void:
 
 
 ## База взрывается несколько раз подряд.
-func _blow_up_core() -> void:
+func _blow_up_core(core: Structure) -> void:
 	for i in 5:
 		var blast: Blast = BLAST.instantiate()
 		core.add_child(blast)
@@ -474,6 +498,16 @@ func _get_asker() -> int:
 	return id if _find_hero(id) else 0
 
 
+## За кого играет тот, кто просит.
+func _get_team_of(peer: int) -> int:
+	return _find_hero(peer).team
+
+
+## Есть ли такая башня и своя ли она для этого игрока.
+func _is_own_tower(id: int, peer: int) -> bool:
+	return _towers.has(id) and _towers[id].turret.team == _get_team_of(peer)
+
+
 func _find_hero(peer: int) -> Player:
 	for hero: Player in get_tree().get_nodes_in_group("player"):
 		if hero.peer_id == peer:
@@ -496,27 +530,38 @@ func _ask_endless() -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _ask_tower(kind: int, point: Vector3) -> void:
-	if not _get_asker() or outcome != Outcome.NONE or not Turret.COSTS.has(kind) or not point.is_finite():
-		return
-	if get_place_problem(point) or not pay(Turret.COSTS[kind]):
-		return
+	var peer: int = _get_asker()
+	if peer and Turret.COSTS.has(kind) and point.is_finite():
+		_build_tower(kind, point, _get_team_of(peer))
+
+
+## Строит, если место хорошее и хватает кредитов.
+func _build_tower(kind: int, point: Vector3, team: int) -> bool:
+	if outcome != Outcome.NONE or get_place_problem(point, team) or not pay(Turret.COSTS[kind], team):
+		return false
 	_last_tower_id += 1
-	_add_tower.rpc(_last_tower_id, kind, point, 1, Turret.COSTS[kind], -1, 0)
+	_add_tower.rpc(_last_tower_id, kind, point, 1, Turret.COSTS[kind], -1, 0, team)
+	return true
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _ask_upgrade(id: int) -> void:
-	if not _get_asker() or not _towers.has(id):
-		return
+	var peer: int = _get_asker()
+	if peer and _is_own_tower(id, peer):
+		_improve_tower(id)
+
+
+func _improve_tower(id: int) -> void:
 	var turret: Turret = _towers[id].turret
-	if turret.can_upgrade() and pay(turret.get_upgrade_cost()):
+	if turret.can_upgrade() and pay(turret.get_upgrade_cost(), turret.team):
 		_upgrade_tower.rpc(id)
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _ask_sell(id: int) -> void:
-	if _get_asker() and _towers.has(id):
-		credits += _towers[id].turret.get_refund()
+	var peer: int = _get_asker()
+	if peer and _is_own_tower(id, peer):
+		refund(_towers[id].turret.get_refund(), _towers[id].turret.team)
 		_remove_tower.rpc(id, false)
 
 
@@ -528,14 +573,18 @@ func _ask_drive(id: int) -> void:
 	for other: int in _towers:
 		if _towers[other].turret.driver == peer:
 			_set_driver.rpc(other, 0)
-	if _towers.has(id) and _towers[id].turret.driver == 0:
+	if _is_own_tower(id, peer) and _towers[id].turret.driver == 0:
 		_set_driver.rpc(id, peer)
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _ask_strike(point: Vector3) -> void:
-	if _get_asker() and point.is_finite() and strike_time <= 0.0 and outcome == Outcome.NONE and pay(STRIKE_COST):
-		_launch_strike.rpc(point)
+	var peer: int = _get_asker()
+	if peer == 0 or not point.is_finite() or outcome != Outcome.NONE:
+		return
+	var team: int = _get_team_of(peer)
+	if strike_times[team] <= 0.0 and pay(STRIKE_COST, team):
+		_launch_strike.rpc(point, team)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -546,15 +595,17 @@ func _ask_buy(item: String) -> void:
 	var owned: Dictionary = _purchases.get_or_add(peer, {})
 	var count: int = owned.get(item, 0)
 	var price: int = HeroGear.get_price(item, count)
-	var is_useless: bool = item == "core" and core.health.current >= core.health.maximum
-	if price < 0 or is_useless or outcome != Outcome.NONE or not pay(price):
+	var team: int = _get_team_of(peer)
+	var home: Structure = get_core(team)
+	var is_useless: bool = item == "core" and home.health.current >= home.health.maximum
+	if price < 0 or is_useless or outcome != Outcome.NONE or not pay(price, team):
 		_answer_buy.rpc_id(peer, item, -1)
 		return
 	owned[item] = count + 1
 	var hero: Player = _find_hero(peer)
 	match item:
 		"core":
-			core.health.current = mini(core.health.current + HeroGear.CORE_REPAIR, core.health.maximum)
+			home.health.current = mini(home.health.current + HeroGear.CORE_REPAIR, home.health.maximum)
 		"armor":
 			hero.health.maximum += HeroGear.ARMOR_STEP
 			if hero.health.is_alive():
@@ -576,7 +627,7 @@ func _ask_skill(id: String) -> void:
 
 
 ## Почему здесь нельзя строить. Пустая строка — можно.
-func get_place_problem(point: Vector3) -> String:
+func get_place_problem(point: Vector3, _team: int = Team.BLUE) -> String:
 	if _towers.size() >= MAX_TOWERS:
 		return "Больше башен не поставить"
 	if not area.has_point(Vector2(point.x, point.z)) or point.y > 9.0:
@@ -604,14 +655,14 @@ func get_place_problem(point: Vector3) -> String:
 # --- Происходит у всех ---
 
 @rpc("authority", "call_local", "reliable")
-func _add_tower(id: int, kind: int, point: Vector3, level: int, spent: int, health: int, driver: int) -> void:
+func _add_tower(id: int, kind: int, point: Vector3, level: int, spent: int, health: int, driver: int, team: int) -> void:
 	var pad: TowerPad = PAD.instantiate()
 	pad.id = id
 	pad.name = "Tower%d" % id
 	pad.position = towers.to_local(point)
 	towers.add_child(pad)
 	_towers[id] = pad
-	var turret: Turret = pad.build(kind)
+	var turret: Turret = pad.build(kind, team)
 	turret.driver = driver
 	for i in level - 1:
 		turret.upgrade()
@@ -652,10 +703,11 @@ func _set_driver(id: int, peer: int) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _launch_strike(point: Vector3) -> void:
-	strike_time = STRIKE_COOLDOWN
+func _launch_strike(point: Vector3, team: int) -> void:
+	strike_times[team] = STRIKE_COOLDOWN
 	var strike: OrbitalStrike = STRIKE.instantiate()
 	strike.position = point
+	strike.team = team
 	get_parent().add_child(strike)
 
 
@@ -678,21 +730,26 @@ func _answer_skill(id: String, rank: int) -> void:
 
 ## Новичку рассказываем, что уже построено.
 @rpc("authority", "call_remote", "reliable")
-func _receive_state(core_health: int, list: Array) -> void:
-	core.health.current = core_health
+func _receive_state(cores: Array, list: Array) -> void:
+	for team in cores.size():
+		get_core(team).health.current = cores[team]
 	for tower: Array in list:
 		_add_tower.callv(tower)
+
+
+func _describe_cores() -> Array:
+	return [core.health.current]
 
 
 func _describe_towers() -> Array:
 	var list: Array = []
 	for id: int in _towers:
 		var turret: Turret = _towers[id].turret
-		list.append([id, turret.kind, _towers[id].global_position, turret.level, turret.spent, turret.health.current, turret.driver])
+		list.append([id, turret.kind, _towers[id].global_position, turret.level, turret.spent, turret.health.current, turret.driver, turret.team])
 	return list
 
 
-## Номер 0 — база, остальные — башни.
+## Номер 0 — база синих, −1 — база красных, остальные — башни.
 func _send_health(current: int, _maximum: int, id: int) -> void:
 	if Network.is_online():
 		_set_health.rpc(id, current)
@@ -700,8 +757,8 @@ func _send_health(current: int, _maximum: int, id: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _set_health(id: int, current: int) -> void:
-	if id == 0:
-		core.health.current = current
+	if id <= 0:
+		get_core(-id).health.current = current
 	elif _towers.has(id):
 		_towers[id].turret.health.current = current
 

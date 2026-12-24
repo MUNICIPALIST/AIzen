@@ -1,0 +1,103 @@
+class_name BotCommander
+extends Node
+## Компьютерный командир. Играет за команду, в которой нет людей: строит башни,
+## улучшает их и посылает бойцов. Кредиты у него настоящие, подсматривать он не умеет.
+## Работает только там, где решается игра.
+
+## Как часто принимает решения, в секундах.
+const THINK_TIME: float = 1.5
+## Места для башен: x и расстояние от середины карты. Для красных зеркально.
+const SPOTS: Array[Vector2] = [
+	Vector2(-9, 31), Vector2(9, 31), Vector2(-19, 29), Vector2(19, 29), Vector2(-6, 42), Vector2(6, 42),
+	Vector2(-14, 25), Vector2(14, 25), Vector2(-25, 31), Vector2(25, 31), Vector2(-9, 26), Vector2(9, 26),
+]
+const TOWER_ORDER: Array[Turret.Kind] = [Turret.Kind.GUN, Turret.Kind.GUN, Turret.Kind.CRYO, Turret.Kind.RAIL, Turret.Kind.MORTAR, Turret.Kind.GUN]
+## Ближе этого чужие бойцы считаются угрозой базе.
+const ALARM_RANGE: float = 24.0
+
+var team: int = Team.RED
+var game: BasesMatch
+
+var _time: float = 0.0
+## На что копим: «tower», «upgrade» или вид бойца.
+var _plan: String = ""
+var _lane: int = 0
+var _purchases_on_lane: int = 0
+
+
+func _physics_process(delta: float) -> void:
+	_time -= delta
+	if _time > 0.0 or game.outcome != WaveManager.Outcome.NONE or game.fight_time <= 0.0 or not game.is_bot(team):
+		return
+	_time = THINK_TIME
+	if _is_base_in_danger() and game.buy_units(["spider", "robot"].pick_random(), team, randi() % 2):
+		return
+	if _plan.is_empty():
+		_plan = _choose_plan()
+	if _carry_out():
+		_plan = ""
+
+
+func _choose_plan() -> String:
+	var towers: int = game.get_own_towers(team).size()
+	# Сначала две башни, потом ещё по одной примерно каждую минуту.
+	if towers < mini(2 + int(game.fight_time / 60.0), 7):
+		return "tower"
+	if randf() < 0.2:
+		return "upgrade"
+	var choices: Array[String] = ["spider", "robot", "robot", "drone"]
+	if game.fight_time > 90.0:
+		choices.append_array(["strider", "strider"])
+	if game.fight_time > 300.0:
+		choices.append("boss")
+	return choices.pick_random()
+
+
+## Возвращает true, если план выполнен или невыполним. Иначе копим дальше.
+func _carry_out() -> bool:
+	match _plan:
+		"tower":
+			return _build()
+		"upgrade":
+			return _upgrade()
+	if game.get_army_size(team) + BasesMatch.UNITS[_plan][1] > BasesMatch.ARMY_LIMIT:
+		return true
+	if not game.buy_units(_plan, team, _lane):
+		return false
+	# Несколько покупок подряд идут одним путём: так получается настоящая атака.
+	_purchases_on_lane += 1
+	if _purchases_on_lane >= 4:
+		_purchases_on_lane = 0
+		_lane = randi() % 2
+	return true
+
+
+func _build() -> bool:
+	var kind: Turret.Kind = TOWER_ORDER[game.get_own_towers(team).size() % TOWER_ORDER.size()]
+	if game.get_credits(team) < Turret.COSTS[kind]:
+		return false
+	var side: float = -1.0 if team == Team.RED else 1.0
+	for spot: Vector2 in SPOTS:
+		if game._build_tower(kind, Vector3(spot.x * side, 0.0, spot.y * side), team):
+			return true
+	return true
+
+
+func _upgrade() -> bool:
+	var ids: Array[int] = game.get_own_towers(team).filter(func(id: int) -> bool: return game.get_turret(id).can_upgrade())
+	if ids.is_empty():
+		return true
+	var id: int = ids.pick_random()
+	if game.get_credits(team) < game.get_turret(id).get_upgrade_cost():
+		return false
+	game._improve_tower(id)
+	return true
+
+
+func _is_base_in_danger() -> bool:
+	var core: Structure = game.get_core(team)
+	var count: int = 0
+	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
+		if robot.team != team and robot.health.is_alive() and robot.global_position.distance_to(core.global_position) < ALARM_RANGE:
+			count += 1
+	return count >= 3

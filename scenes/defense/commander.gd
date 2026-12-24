@@ -34,6 +34,8 @@ var mode: Mode = Mode.HERO
 
 var _height: float = 38.0
 var _pad: TowerPad
+## Наша база.
+var _core: Structure
 var _turret: Turret
 var _is_controlled: bool = true
 ## Командир выбирает, куда ударить с орбиты.
@@ -68,9 +70,9 @@ func _ready() -> void:
 	%StrikeButton.pressed.connect(_toggle_strike)
 	%CommandButtons.hide()
 	waves.credits_changed.connect(func(_credits: int) -> void: _update_panel())
-	waves.core.health.changed.connect(_on_core_changed)
-	_on_core_changed(waves.core.health.current, waves.core.health.maximum)
+	_watch_core(waves.get_own_core())
 	if _hero:
+		_take_side()
 		_set_mode(Mode.HERO)
 	else:
 		_select(null)
@@ -80,7 +82,24 @@ func _ready() -> void:
 func watch(hero: Player) -> void:
 	_hero = hero
 	waves.watch(hero)
+	_take_side()
 	_set_mode(Mode.HERO)
+
+
+## Красные смотрят на карту с севера: своя база у них тоже внизу экрана.
+func _take_side() -> void:
+	_watch_core(waves.get_own_core())
+	if _hero.team == Team.RED:
+		rotation.y = PI
+		position.z = -absf(position.z)
+
+
+func _watch_core(core: Structure) -> void:
+	if _core:
+		_core.health.changed.disconnect(_on_core_changed)
+	_core = core
+	_core.health.changed.connect(_on_core_changed)
+	_on_core_changed(_core.health.current, _core.health.maximum)
 
 
 func _process(delta: float) -> void:
@@ -93,7 +112,7 @@ func _process(delta: float) -> void:
 		_select(null)
 	if mode == Mode.COMMAND and _is_controlled:
 		var input: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-		position += Vector3(input.x, 0.0, input.y) * move_speed * (_height / 38.0) * delta
+		position += basis * Vector3(input.x, 0.0, input.y) * move_speed * (_height / 38.0) * delta
 		position.x = clampf(position.x, limits.position.x, limits.end.x)
 		position.z = clampf(position.z, limits.position.y, limits.end.y)
 	_camera.position = _camera.position.lerp(Vector3(0.0, _height, _height * 0.62), 1.0 - exp(-10.0 * delta))
@@ -121,7 +140,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_sell()
 	elif event is InputEventMouseMotion and event.button_mask & (MOUSE_BUTTON_MASK_MIDDLE | MOUSE_BUTTON_MASK_RIGHT):
 		# Карту можно тащить мышью.
-		position -= Vector3(event.relative.x, 0.0, event.relative.y) * _height * 0.0011
+		position -= basis * Vector3(event.relative.x, 0.0, event.relative.y) * _height * 0.0011
 	elif event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
@@ -199,7 +218,7 @@ func _update_ghost() -> void:
 	var query := PhysicsRayQueryParameters3D.create(from, from + _camera.project_ray_normal(mouse) * 300.0, 1)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	_ghost_point = hit.position if hit else NOWHERE
-	_place_problem = waves.get_place_problem(_ghost_point) if hit else "За краем карты"
+	_place_problem = waves.get_place_problem(_ghost_point, _hero.team) if hit else "За краем карты"
 	if _place_problem.is_empty() and waves.credits < Turret.COSTS[_placing]:
 		_place_problem = "Не хватает кредитов"
 	_ghost.global_position = _ghost_point
@@ -241,7 +260,7 @@ func _get_ground_point(point: Vector2) -> Vector3:
 
 
 func _toggle_strike() -> void:
-	_set_striking(not _is_striking and waves.strike_time <= 0.0 and waves.credits >= DefenseWaves.STRIKE_COST)
+	_set_striking(not _is_striking and waves.get_strike_time() <= 0.0 and waves.credits >= DefenseWaves.STRIKE_COST)
 
 
 func _set_striking(value: bool) -> void:
@@ -336,7 +355,7 @@ func _find_near_turret() -> Turret:
 	if not _hero.health.is_alive():
 		return null
 	for turret: Turret in get_tree().get_nodes_in_group("turrets"):
-		if turret.global_position.distance_to(_hero.global_position) < USE_DISTANCE:
+		if turret.team == _hero.team and turret.global_position.distance_to(_hero.global_position) < USE_DISTANCE:
 			return turret
 	return null
 
@@ -346,7 +365,7 @@ func _find_pad(point: Vector2) -> TowerPad:
 	var best: TowerPad = null
 	var best_distance: float = CLICK_DISTANCE
 	for pad: TowerPad in get_tree().get_nodes_in_group("tower_pads"):
-		if _camera.is_position_behind(pad.global_position):
+		if pad.turret.team != _hero.team or _camera.is_position_behind(pad.global_position):
 			continue
 		var distance: float = _camera.unproject_position(pad.global_position + Vector3.UP * 0.6).distance_to(point)
 		if distance < best_distance:
@@ -407,7 +426,7 @@ func _update_labels() -> void:
 				text = "Клик — ударить сюда     Правая кнопка — отмена"
 			elif _placing >= 0:
 				text = "%s     Правая кнопка — отмена" % (_place_problem if _place_problem else "Клик — построить здесь")
-			var wait: float = waves.strike_time
+			var wait: float = waves.get_strike_time()
 			%StrikeButton.text = "R  Удар с орбиты: %d" % DefenseWaves.STRIKE_COST if wait <= 0.0 else "Удар с орбиты через %d с" % ceili(wait)
 			%StrikeButton.disabled = wait > 0.0 or waves.credits < DefenseWaves.STRIKE_COST
 		Mode.TURRET:

@@ -60,13 +60,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _open(title: String, can_resume: bool) -> void:
 	_title.text = title
-	_info.text = "Волна %d из %d\nОчки: %d" % [_waves.wave, _waves.robots_per_wave.size(), _waves.score]
-	if _waves.is_endless:
-		_info.text = "Волна %d\nОчки: %d" % [_waves.wave, _waves.score]
+	_info.text = _waves.get_progress_text()
 	var summary: String = _waves.get_summary()
 	if summary:
 		_info.text += "\n" + summary
-	%EndlessButton.visible = _waves is DefenseWaves and _waves.outcome == WaveManager.Outcome.VICTORY
+	%EndlessButton.visible = _waves is DefenseWaves and not Network.is_bases and _waves.outcome == WaveManager.Outcome.VICTORY
 	if Network.is_online() and %EndlessButton.visible:
 		_info.text += "\nЕсли не продолжить, скоро начнётся новый бой"
 	elif Network.is_online() and not can_resume:

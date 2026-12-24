@@ -52,6 +52,10 @@ const SWITCH_DISTANCE: float = 2.0
 const AGGRO_RANGE: float = 10.0
 ## Признак для сети: робот вот-вот выстрелит.
 const FLAG_WARNING: int = 1
+## Как часто бойцы ищут, с кем подраться, в кадрах физики.
+const SEARCH_FRAMES: int = 15
+## Ближе этого боец считает, что дошёл до точки пути.
+const ROUTE_REACH: float = 6.0
 
 var state: State = State.IDLE
 ## Летает: стены и земля ему не мешают.
@@ -59,6 +63,10 @@ var is_flying: bool = false
 
 ## Куда идти и что ломать, если героя рядом нет. В режиме волн не задано.
 var goal: Structure
+## Чей это боец. Мобы в обороне — красные.
+var team: int = Team.RED
+## Точки, через которые боец идёт к цели: так выбирают один из двух путей.
+var route: Array[Vector3] = []
 
 ## Герой или постройка, на которую робот сейчас нацелен.
 var _target: PhysicsBody3D
@@ -71,6 +79,9 @@ var _charge_time: float = 0.0
 var _speed_factor: float = 1.0
 var _chill_time: float = 0.0
 var _blind_time: float = 0.0
+## Чужой боец, с которым дерёмся.
+var _rival: Robot
+var _next_search: int = 0
 
 @onready var health: Health = $Health
 @onready var _agent: NavigationAgent3D = $NavigationAgent3D
@@ -89,6 +100,8 @@ var _blind_time: float = 0.0
 
 
 func _ready() -> void:
+	if Network.is_bases:
+		_paint_team()
 	_prepare_model()
 	_last_health = health.current
 	health.changed.connect(_on_health_changed)
@@ -209,14 +222,43 @@ func _choose_target() -> void:
 		best_distance = global_position.distance_to(best.global_position) - SWITCH_DISTANCE
 	for hero: Player in get_tree().get_nodes_in_group("player"):
 		var distance: float = global_position.distance_to(hero.global_position)
-		if hero.health.is_alive() and not hero.is_hidden and distance < best_distance:
+		if hero.team != team and hero.health.is_alive() and not hero.is_hidden and distance < best_distance:
 			best = hero
 			best_distance = distance
+	var rival: Robot = _find_rival()
+	if rival and global_position.distance_to(rival.global_position) < best_distance:
+		_target = rival
+		return
 	# Далёкий герой не отвлекает от базы.
 	if goal and (best == null or best_distance > AGGRO_RANGE):
 		_target = _find_structure()
 		return
 	_target = best
+
+
+## Ближайший чужой боец. Ищем не каждый кадр: это дорого, когда бойцов много.
+func _find_rival() -> Robot:
+	if not Network.is_bases:
+		return null
+	var frame: int = Engine.get_physics_frames()
+	if frame < _next_search:
+		return _rival if is_instance_valid(_rival) and _rival.health.is_alive() else null
+	_next_search = frame + SEARCH_FRAMES
+	_rival = null
+	var best_distance: float = maxf(AGGRO_RANGE, attack_range)
+	for other: Robot in get_tree().get_nodes_in_group("enemies"):
+		if other.team == team or not other.health.is_alive() or not _can_reach(other):
+			continue
+		var distance: float = global_position.distance_to(other.global_position)
+		if distance < best_distance:
+			_rival = other
+			best_distance = distance
+	return _rival
+
+
+## Паук не достаёт до летающих, см. Monster.
+func _can_reach(_other: Robot) -> bool:
+	return true
 
 
 ## Башня рядом мешает пройти, её ломаем первой. Иначе идём к базе.
@@ -225,7 +267,7 @@ func _find_structure() -> Structure:
 	var best_distance: float = AGGRO_RANGE
 	for turret: Turret in get_tree().get_nodes_in_group("turrets"):
 		var distance: float = global_position.distance_to(turret.global_position)
-		if turret.health.is_alive() and distance < best_distance:
+		if turret.team != team and turret.health.is_alive() and distance < best_distance:
 			best = turret
 			best_distance = distance
 	return best
@@ -269,12 +311,18 @@ func _get_distance_to_target() -> float:
 	var offset: Vector3 = _target.global_position - global_position
 	if is_flying:
 		offset.y = 0.0
+	if _target is Robot:
+		return offset.length() - 0.5
 	return offset.length() - (_target.radius if _target is Structure else 0.0)
 
 
 ## Пускает невидимый луч от глаз к герою: не мешает ли стена?
 func _can_see_player() -> bool:
 	var eyes: Vector3 = global_position + Vector3.UP * EYE_HEIGHT
+	if _target is Robot:
+		# Своих и чужих бойцов на пути не считаем, мешают только стены.
+		var wall: Dictionary = Team.cast_ray(get_world_3d(), eyes, _target.get_aim_point(), 1, [], team)
+		return wall.is_empty()
 	var query := PhysicsRayQueryParameters3D.create(eyes, _target.get_aim_point(), SIGHT_LAYERS)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	# Герой заслонил базу — значит, стрелять всё равно есть в кого.
@@ -289,12 +337,23 @@ func _direction_along_path(delta: float) -> Vector3:
 	_repath_timer -= delta
 	if _repath_timer <= 0.0:
 		_repath_timer = REPATH_INTERVAL
-		_agent.target_position = _target.global_position
+		_agent.target_position = _get_destination()
 	if _agent.is_navigation_finished():
 		return Vector3.ZERO
 	var direction: Vector3 = _agent.get_next_path_position() - global_position
 	direction.y = 0.0
 	return direction.normalized()
+
+
+## Куда идти: сначала точки пути, потом сама цель.
+func _get_destination() -> Vector3:
+	if _target != goal or route.is_empty():
+		return _target.global_position
+	var flat: Vector3 = (route[0] - global_position) * Vector3(1, 0, 1)
+	# Точку, оставшуюся за спиной, тоже считаем пройденной.
+	if flat.length() < ROUTE_REACH or global_position.distance_to(goal.global_position) < route[0].distance_to(goal.global_position):
+		route.pop_front()
+	return route[0] if route else _target.global_position
 
 
 func _move(direction: Vector3, delta: float) -> void:
@@ -325,7 +384,7 @@ func _launch_bolt(body_point: Vector3, from: Vector3, target: Vector3) -> void:
 	var bolt: RobotBolt = BOLT.instantiate()
 	# Заряд живёт отдельно от робота: робот может погибнуть раньше.
 	get_parent().add_child(bolt)
-	bolt.launch(body_point, from, target, damage, get_rid())
+	bolt.launch(body_point, from, target, damage, get_rid(), team)
 	$ShotSound.play()
 	if _animation:
 		_animation.set("parameters/Shoot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
@@ -398,6 +457,12 @@ func _show_death() -> void:
 	# Обломки живут отдельно: сам робот сразу исчезает.
 	get_parent().add_child(wreck)
 	wreck.reset_physics_interpolation()
+
+
+## Цвет команды: оттенок брони и кольцо под ногами.
+func _paint_team() -> void:
+	_material.albedo_color = Color.WHITE.lerp(Team.COLORS[team], 0.55)
+	Team.add_ring(self, team, 0.8)
 
 
 ## Надевает на модель собственный материал и плёнку для вспышки.

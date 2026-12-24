@@ -52,13 +52,7 @@ var outcome: Outcome = Outcome.NONE:
 		if value == outcome:
 			return
 		outcome = value
-		match outcome:
-			Outcome.NONE:
-				match_restarted.emit()
-			Outcome.VICTORY:
-				all_waves_cleared.emit()
-			Outcome.DEFEAT:
-				team_defeated.emit()
+		_report_outcome()
 
 ## Волны идут без конца: их число не показываем.
 var is_endless: bool = false
@@ -74,6 +68,16 @@ func _ready() -> void:
 	if not Network.is_online():
 		_is_running = true
 		_schedule_next_wave()
+
+
+func _report_outcome() -> void:
+	match outcome:
+		Outcome.NONE:
+			match_restarted.emit()
+		Outcome.VICTORY:
+			all_waves_cleared.emit()
+		Outcome.DEFEAT:
+			team_defeated.emit()
 
 
 func _physics_process(_delta: float) -> void:
@@ -119,6 +123,13 @@ func stop_match() -> void:
 	outcome = Outcome.NONE
 
 
+## Строка о ходе боя для меню.
+func get_progress_text() -> String:
+	if is_endless:
+		return "Волна %d\nОчки: %d" % [wave, score]
+	return "Волна %d из %d\nОчки: %d" % [wave, robots_per_wave.size(), score]
+
+
 ## Дополнительная строка для меню итогов.
 func get_summary() -> String:
 	return ""
@@ -154,8 +165,9 @@ func _start_next_wave() -> void:
 	wave += 1
 
 
-func _spawn_robot(point: Vector3, scene: PackedScene = ROBOT) -> Robot:
+func _spawn_robot(point: Vector3, scene: PackedScene = ROBOT, team: int = Team.RED) -> Robot:
 	var robot: Robot = scene.instantiate()
+	robot.team = team
 	# По имени игроки понимают, о каком роботе говорит сервер.
 	_robots_spawned += 1
 	robot.name = "Robot%d" % _robots_spawned

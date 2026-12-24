@@ -70,6 +70,13 @@ layout_mode = 2
 focus_mode = 0
 text = "Оборона базы одному"
 
+[node name="BasesButton" type="Button" parent="Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+focus_mode = 0
+text = "Две базы против компьютера"
+
 [node name="Separator" type="HSeparator" parent="Center/Panel/Box"]
 layout_mode = 2
 
@@ -89,6 +96,26 @@ custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 0
 text = "Оборона базы с друзьями"
+
+[node name="BasesRow" type="HBoxContainer" parent="Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="JoinBasesButton" type="Button" parent="Center/Panel/Box/BasesRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Две базы с друзьями"
+
+[node name="TeamButton" type="Button" parent="Center/Panel/Box/BasesRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 44)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "За кого играть"
+text = "любые"
 
 [node name="Message" type="Label" parent="Center/Panel/Box"]
 unique_name_in_owner = true

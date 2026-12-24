@@ -47,6 +47,9 @@ const RAIL_BEAM: Material = preload("res://scenes/defense/rail_beam.tres")
 const TRACER: Material = preload("res://scenes/defense/tracer.tres")
 ## Стены (слой 1) и точные хитбоксы роботов (слой 3).
 const HIT_LAYERS: int = 1 | 4
+const HERO_LAYER: int = 8
+## Урон по чужому герою: у него мало здоровья, поэтому бьём слабее.
+const HERO_DAMAGE: Dictionary[Kind, int] = {Kind.GUN: 1, Kind.RAIL: 4, Kind.MORTAR: 2, Kind.CRYO: 0}
 
 var kind: Kind = Kind.GUN
 var level: int = 1
@@ -57,7 +60,8 @@ var is_manual: bool = false
 var driver: int = 0
 
 var _cooldown: float = 0.0
-var _target: Robot
+## Моб, а в режиме «Две базы» ещё и чужой герой.
+var _target: CharacterBody3D
 var _search_time: float = 0.0
 var _wait_for_trigger_release: bool = false
 var _model: TurretModel
@@ -81,7 +85,9 @@ func _ready() -> void:
 	$ShotSound.stream = SOUNDS[kind]
 	$ShotSound.volume_db = VOLUMES[kind]
 	$BuildSound.play()
-	HealthBar.attach(self, health, 2.9, 1.8, Color(0.35, 0.9, 1.0))
+	HealthBar.attach(self, health, 2.9, 1.8, Team.COLORS[team] if Network.is_bases else Color(0.35, 0.9, 1.0))
+	if Network.is_bases:
+		Team.add_ring(self, team, 1.5)
 	health.changed.connect(func(current: int, maximum: int) -> void: _model.set_damaged(current < maximum * 0.5))
 
 
@@ -198,25 +204,37 @@ func _control_by_itself(delta: float) -> bool:
 
 
 ## Робот, которому ближе всех до базы: он самый опасный.
-func _find_target() -> Robot:
-	var core: Node3D = get_tree().get_first_node_in_group("core")
-	var best: Robot = null
+func _find_target() -> CharacterBody3D:
+	var core: Node3D = _find_home()
+	var best: CharacterBody3D = null
 	var best_distance: float = INF
-	for node: Node in get_tree().get_nodes_in_group("enemies"):
-		var robot := node as Robot
-		if not _is_good_target(robot):
+	var targets: Array[Node] = get_tree().get_nodes_in_group("enemies")
+	if Network.is_bases:
+		targets.append_array(get_tree().get_nodes_in_group("player"))
+	for body: CharacterBody3D in targets:
+		if not _is_good_target(body):
 			continue
-		var distance: float = robot.global_position.distance_to(core.global_position)
+		var distance: float = body.global_position.distance_to(core.global_position)
 		if distance < best_distance:
-			best = robot
+			best = body
 			best_distance = distance
 	return best
 
 
-func _is_good_target(robot: Robot) -> bool:
-	if not is_instance_valid(robot) or not robot.health.is_alive():
+## База, которую защищает эта башня.
+func _find_home() -> Node3D:
+	for core: Structure in get_tree().get_nodes_in_group("core"):
+		if core.team == team:
+			return core
+	return self
+
+
+func _is_good_target(body: CharacterBody3D) -> bool:
+	if not is_instance_valid(body) or body.team == team or not body.health.is_alive():
 		return false
-	var point: Vector3 = robot.get_aim_point()
+	if body is Player and (body.is_hidden or kind == Kind.CRYO):
+		return false
+	var point: Vector3 = body.get_aim_point()
 	var distance: float = _aim.global_position.distance_to(point)
 	if distance > RANGE[kind]:
 		return false
@@ -224,7 +242,7 @@ func _is_good_target(robot: Robot) -> bool:
 		return true
 	if kind == Kind.MORTAR:
 		# Снаряд перелетает стены, но в воздухе никого не догонит.
-		return not robot.is_flying and distance > MORTAR_MIN_RANGE
+		return not (body is Robot and body.is_flying) and distance > MORTAR_MIN_RANGE
 	# Стена между башней и роботом мешает стрелять.
 	var hit: Dictionary = _cast_ray(_aim.global_position, point, [get_rid()])
 	return hit.is_empty() or hit.collider.has_method("take_damage")
@@ -272,10 +290,16 @@ func _shoot_ray(pierce: int, material: Material, width: float) -> void:
 			get_parent().add_child(impact)
 			impact.play(hit.position, hit.normal)
 		if not hit.collider.has_method("take_damage"):
+			# Сидя в башне, можно бить и по чужим постройкам.
+			if hit.collider is Structure and is_manual and Network.is_bases:
+				hit.collider.hit_by_player(DAMAGE[kind])
 			end = hit.position
 			break
 		if _is_real():
-			hit.collider.take_damage(DAMAGE[kind])
+			if hit.collider is Player:
+				hit.collider.take_damage(HERO_DAMAGE[kind], Player.Source.SHOT)
+			else:
+				hit.collider.take_damage(DAMAGE[kind])
 		exclude.append(hit.rid)
 		if i == pierce - 1:
 			end = hit.position
@@ -300,6 +324,7 @@ func _launch_shell() -> void:
 		point = _target.global_position + _target.velocity * MortarShell.FLIGHT_TIME
 	var shell: MortarShell = SHELL.instantiate()
 	shell.is_real = _is_real()
+	shell.team = team
 	get_parent().add_child(shell)
 	shell.launch(_model.get_muzzle(), point, DAMAGE[kind])
 
@@ -309,7 +334,7 @@ func _launch_shell() -> void:
 func _chill() -> void:
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
 		var robot := node as Robot
-		if robot == null or not robot.health.is_alive():
+		if robot == null or robot.team == team or not robot.health.is_alive():
 			continue
 		var offset: Vector3 = robot.get_aim_point() - _aim.global_position
 		if offset.length() > RANGE[kind] * (1.4 if driver != 0 else 1.0):
@@ -322,5 +347,5 @@ func _chill() -> void:
 
 
 func _cast_ray(from: Vector3, to: Vector3, exclude: Array[RID]) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(from, to, HIT_LAYERS, exclude)
-	return get_world_3d().direct_space_state.intersect_ray(query)
+	var mask: int = HIT_LAYERS | HERO_LAYER if Network.is_bases else HIT_LAYERS
+	return Team.cast_ray(get_world_3d(), from, to, mask, exclude, team)

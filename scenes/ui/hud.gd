@@ -20,6 +20,7 @@ func _ready() -> void:
 	var waves: WaveManager = get_tree().get_first_node_in_group("wave_manager")
 	if waves == null:
 		return
+	_score_label.visible = not Network.is_bases
 	waves.wave_started.connect(_on_wave_started)
 	waves.score_changed.connect(_on_score_changed)
 	waves.match_restarted.connect(_on_match_restarted)
@@ -58,6 +59,19 @@ func show_status(text: String) -> void:
 	_announcement.modulate.a = 1.0
 
 
+## Враг ослепил нас: белый экран, который медленно проходит.
+func dazzle() -> void:
+	var white := ColorRect.new()
+	white.color = Color(1.0, 1.0, 0.95)
+	white.set_anchors_preset(Control.PRESET_FULL_RECT)
+	white.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(white)
+	var tween: Tween = white.create_tween()
+	tween.tween_interval(1.0)
+	tween.tween_property(white, "modulate:a", 0.0, 2.0)
+	tween.tween_callback(white.queue_free)
+
+
 func _on_health_changed(current: int, maximum: int) -> void:
 	_health_bar.max_value = maximum
 	_health_bar.value = current
@@ -86,6 +100,10 @@ func _flash() -> void:
 func _on_wave_started(number: int, total: int) -> void:
 	var waves: WaveManager = get_tree().get_first_node_in_group("wave_manager")
 	_wave_label.text = "Волна %d" % number if waves.is_endless else "Волна %d из %d" % [number, total]
+	if total == 0:
+		# В «Двух базах» волн нет, только отряды.
+		_wave_label.text = "Отряд %d" % number
+		return
 	_announce("Волна %d" % number)
 	$WaveSound.play()
 

@@ -21,10 +21,11 @@ shape = SubResource("shape")
 script = ExtResource("2")
 maximum = 200
 
-[node name="Visual" type="Node3D" parent="." node_paths=PackedStringArray("health")]
+[node name="Visual" type="Node3D" parent="." node_paths=PackedStringArray("health", "structure")]
 physics_interpolation_mode = 2
 script = ExtResource("4")
 health = NodePath("../Health")
+structure = NodePath("..")
 
 [node name="Model" parent="Visual" instance=ExtResource("3")]
 

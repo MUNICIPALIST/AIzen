@@ -64,6 +64,16 @@ func _stomp(delta: float) -> void:
 		CameraShake.add(get_viewport().get_camera_3d(), global_position, 0.38)
 
 
+func _can_reach(other: Robot) -> bool:
+	return not is_melee or not other.is_flying
+
+
+func _paint_team() -> void:
+	# Свой оттенок мешал бы: титан бурый, и синего не отличить от красного.
+	tint = Color.WHITE.lerp(Team.COLORS[team], 0.75)
+	Team.add_ring(self, team, clampf(aim_height * 0.75, 0.7, 2.2))
+
+
 func _prepare_model() -> void:
 	is_flying = hover_height > 0.0
 	_player = $Visual/Model.find_child("AnimationPlayer")
@@ -80,7 +90,8 @@ func _prepare_model() -> void:
 
 func _choose_target() -> void:
 	if ignores_heroes and goal:
-		_target = _find_structure()
+		var rival: Robot = _find_rival()
+		_target = rival if rival else _find_structure()
 	else:
 		super()
 
@@ -89,7 +100,7 @@ func _choose_target() -> void:
 func _direction_along_path(delta: float) -> Vector3:
 	if not is_flying:
 		return super(delta)
-	var direction: Vector3 = _target.global_position - global_position
+	var direction: Vector3 = _get_destination() - global_position
 	direction.y = 0.0
 	direction = direction.normalized()
 	return (direction + direction.cross(Vector3.UP) * sin(_age * 1.7) * 0.7).normalized()
@@ -113,6 +124,8 @@ func _shoot() -> void:
 			_target.take_robot_damage(damage)
 		elif _target is Player:
 			_target.take_damage(damage, Player.Source.MELEE)
+		elif _target is Robot:
+			_target.take_damage(damage)
 		return
 	var side: Vector3 = _visual.global_basis.x.normalized() * bolt_spacing
 	var body_point := Vector3(global_position.x, _muzzle.global_position.y, global_position.z)

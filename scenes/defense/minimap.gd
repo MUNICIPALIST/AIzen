@@ -11,6 +11,9 @@ const CORE := Color(0.4, 1.0, 0.6)
 ## Столько секунд мигает постройка, которую бьют.
 const ALERT_TIME: float = 1.2
 
+## Наша команда. У красных карта перевёрнута: своя база всегда снизу.
+var _team: int = Team.BLUE
+
 var _redraw_time: float = 0.0
 ## Здоровье и тревога по номеру постройки: саму башню могут разрушить,
 ## и ссылка на неё станет негодной.
@@ -28,6 +31,7 @@ func _process(delta: float) -> void:
 	if _redraw_time <= 0.0:
 		# Десяти раз в секунду для карты хватает.
 		_redraw_time = 0.1
+		_team = Team.get_local(get_tree())
 		_check_damage()
 		queue_redraw()
 
@@ -58,17 +62,18 @@ func _draw() -> void:
 	for structure: Structure in _get_structures():
 		var is_core: bool = structure.is_in_group("core")
 		var point: Vector2 = _to_map(structure.global_position)
-		draw_circle(point, 6.0 if is_core else 4.0, CORE if is_core else TURRET)
+		draw_circle(point, 6.0 if is_core else 4.0, ENEMY if structure.team != _team else (CORE if is_core else TURRET))
 		if fmod(_alerts.get(structure.get_instance_id(), 0.0), 0.4) > 0.2:
 			draw_arc(point, 9.0, 0.0, TAU, 16, Color.RED, 2.0)
 	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
 		if robot.health.is_alive():
-			draw_circle(_to_map(robot.global_position), clampf(robot.bounty / 18.0, 2.0, 6.0), FLYER if robot.is_flying else ENEMY)
+			var color: Color = FLYER if robot.is_flying else ENEMY
+			draw_circle(_to_map(robot.global_position), clampf(robot.bounty / 18.0, 2.0, 6.0), TURRET if robot.team == _team else color)
 	for hero: Player in get_tree().get_nodes_in_group("player"):
 		if hero.is_local:
 			_draw_hero(hero)
-		elif hero.health.is_alive():
-			draw_circle(_to_map(hero.global_position), 4.0, Player.SLOT_COLORS[hero.slot])
+		elif hero.health.is_alive() and hero.team == _team:
+			draw_circle(_to_map(hero.global_position), 4.0, hero.get_color())
 
 
 ## Герой — стрелка, которая показывает, куда он смотрит.
@@ -76,7 +81,7 @@ func _draw_hero(hero: Player) -> void:
 	if not hero.health.is_alive():
 		return
 	var forward: Vector3 = -hero.get_camera().global_basis.z
-	var ahead := Vector2(forward.x, forward.z).normalized()
+	var ahead: Vector2 = Vector2(forward.x, forward.z).normalized() * (-1.0 if _team == Team.RED else 1.0)
 	var side := ahead.orthogonal()
 	var point: Vector2 = _to_map(hero.global_position)
 	draw_colored_polygon(PackedVector2Array([point + ahead * 9.0, point - ahead * 5.0 + side * 5.0, point - ahead * 5.0 - side * 5.0]), Color.WHITE)
@@ -84,4 +89,6 @@ func _draw_hero(hero: Player) -> void:
 
 func _to_map(point: Vector3) -> Vector2:
 	var part: Vector2 = (Vector2(point.x, point.z) - area.position) / area.size
+	if _team == Team.RED:
+		part = Vector2.ONE - part
 	return part.clamp(Vector2(0.03, 0.03), Vector2(0.97, 0.97)) * size

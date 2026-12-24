@@ -7,6 +7,9 @@ const RADIUS: float = 7.0
 const DAMAGE: int = 30
 const BLAST: PackedScene = preload("res://scenes/defense/blast.tscn")
 
+## Кто ударил: своих луч не трогает. Базу он не пробивает.
+var team: int = Team.BLUE
+
 
 func _ready() -> void:
 	$Beam.hide()
@@ -28,8 +31,10 @@ func _strike() -> void:
 	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
 		var offset: Vector3 = robot.global_position - global_position
 		# Луч бьёт сверху, поэтому достаёт и летающих.
-		if Network.is_host() and Vector2(offset.x, offset.z).length() < RADIUS and robot.health.is_alive():
+		if Network.is_host() and Vector2(offset.x, offset.z).length() < RADIUS and robot.team != team and robot.health.is_alive():
 			robot.take_damage(DAMAGE)
+	if Network.is_host():
+		Team.hurt_others(get_tree(), global_position, RADIUS, team, Team.MAX_HERO_HIT, DAMAGE, 0)
 	var blast: Blast = BLAST.instantiate()
 	get_parent().add_child(blast)
 	blast.play(global_position, 2.4)

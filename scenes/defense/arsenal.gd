@@ -54,7 +54,8 @@ func _ready() -> void:
 	waves.all_waves_cleared.connect(close_shop)
 	waves.team_defeated.connect(close_shop)
 	waves.match_restarted.connect(_on_match_restarted)
-	waves.core.health.changed.connect(func(_current: int, _maximum: int) -> void: _update_shop())
+	for core: Structure in get_tree().get_nodes_in_group("core"):
+		core.health.changed.connect(func(_current: int, _maximum: int) -> void: _update_shop())
 	for item: String in ITEMS:
 		_add_card(item)
 	%BuyButton.pressed.connect(func() -> void: waves.request_buy(_selected))
@@ -296,7 +297,7 @@ func _update_shop() -> void:
 ## Почему купить нельзя. Пустая строка — товар продаётся.
 func _get_state(item: String) -> String:
 	if item == "core":
-		return "база цела" if waves.core.health.current >= waves.core.health.maximum else ""
+		return "база цела" if waves.get_own_core().health.current >= waves.get_own_core().health.maximum else ""
 	if HeroGear.get_price(item, _get_count(item)) >= 0:
 		return ""
 	var weapon: int = HeroGear.WEAPON_IDS.find(item)

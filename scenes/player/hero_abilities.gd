@@ -220,8 +220,11 @@ func _show(kind: int, from: Vector3, to: Vector3) -> void:
 				_heal_time = HEAL_INTERVAL
 		Kind.BLIND:
 			for robot: Robot in get_tree().get_nodes_in_group("enemies"):
-				if robot.health.is_alive() and robot.global_position.distance_to(from) < BLIND_RANGE:
+				if robot.team != _hero.team and robot.health.is_alive() and robot.global_position.distance_to(from) < BLIND_RANGE:
 					robot.blind(BLIND_TIME)
+			var local: Player = Player.find_local(get_tree())
+			if Network.is_bases and local and local.team != _hero.team and local.global_position.distance_to(from) < BLIND_RANGE:
+				get_tree().call_group("player_ui", "dazzle")
 			_play_wave(from, COLORS[kind], BLIND_RANGE)
 			return
 	_play_wave(from, COLORS[kind], 2.0)
@@ -262,14 +265,19 @@ func _launch_bombs(from: Vector3, to: Vector3) -> void:
 			blast.play(point, 1.0)
 		if Network.is_host():
 			for robot: Robot in get_tree().get_nodes_in_group("enemies"):
-				if robot.health.is_alive() and robot.get_aim_point().distance_to(point) < BOMB_RADIUS:
+				if robot.team != _hero.team and robot.health.is_alive() and robot.get_aim_point().distance_to(point) < BOMB_RADIUS:
 					robot.take_damage(BOMB_DAMAGE)
+			Team.hurt_others(get_tree(), point, BOMB_RADIUS, _hero.team, 1, BOMB_DAMAGE, BOMB_DAMAGE)
 		await get_tree().create_timer(BOMB_INTERVAL, false).timeout
 
 
 func _reveal(value: bool) -> void:
 	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
-		robot.reveal(value and robot.health.is_alive())
+		if robot.team != _hero.team:
+			robot.reveal(value and robot.health.is_alive())
+	for hero: Player in get_tree().get_nodes_in_group("player"):
+		if hero.team != _hero.team:
+			hero.set_revealed(value)
 
 
 # --- Выбор места ---

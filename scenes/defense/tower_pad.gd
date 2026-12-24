@@ -18,10 +18,11 @@ func _ready() -> void:
 	add_to_group("tower_pads")
 
 
-func build(kind: Turret.Kind) -> Turret:
+func build(kind: Turret.Kind, team: int = Team.BLUE) -> Turret:
 	turret = TURRET.instantiate()
 	turret.name = "Turret"
 	turret.kind = kind
+	turret.team = team
 	turret.spent = Turret.COSTS[kind]
 	turret.position.y = HEIGHT
 	add_child(turret)

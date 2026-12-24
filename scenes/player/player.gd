@@ -91,6 +91,8 @@ signal hit_confirmed(is_kill: bool)
 var peer_id: int = 1
 ## Место в команде, от 0 до 3: цвет и точка появления.
 var slot: int = 0
+## За кого играет, см. Team.
+var team: int = Team.BLUE
 ## Этим героем управляют на этом компьютере.
 var is_local: bool = true
 
@@ -146,6 +148,11 @@ var _kick_return: float = 0.0
 func _ready() -> void:
 	is_local = not Network.is_online() or peer_id == multiplayer.get_unique_id()
 	_spawn_transform = global_transform
+	_blaster.team = team
+	if team == Team.RED:
+		# База красных на севере: сразу смотрим на поле боя.
+		_camera_pivot.rotation.y = PI
+		_visual.rotation.y = PI
 	# Камера не должна упираться в самого героя.
 	_spring_arm.add_excluded_object(get_rid())
 	_free_shoulder_offset = shoulder_offset
@@ -342,6 +349,10 @@ func teleport(point: Vector3) -> void:
 ## Невидимка почти прозрачна: её видно только своей команде.
 func set_hidden(value: bool) -> void:
 	is_hidden = value
+	if _is_foe():
+		# Враг невидимку не видит совсем.
+		_visual.visible = not value
+		return
 	for root: Node in [$Visual, _view_model]:
 		for mesh: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
 			mesh.transparency = 0.8 if value else 0.0
@@ -492,6 +503,7 @@ func _show_grenade(from: Vector3, to: Vector3) -> void:
 func _launch_grenade(from: Vector3, to: Vector3, is_real: bool) -> void:
 	var grenade: MortarShell = GRENADE.instantiate()
 	grenade.is_real = is_real
+	grenade.team = team
 	grenade.flight_time = 0.75
 	grenade.arc_height = 2.2
 	grenade.scale = Vector3.ONE * 0.7
@@ -667,12 +679,27 @@ func _stand_up() -> void:
 func _apply_slot_look() -> void:
 	_name_label.visible = not is_local
 	_name_label.text = "Игрок %d" % (slot + 1)
-	_name_label.modulate = SLOT_COLORS[slot]
-	if slot == 0:
+	_name_label.modulate = get_color()
+	if slot == 0 and not Network.is_bases:
 		return
 	var armor: StandardMaterial3D = ARMOR.duplicate()
-	armor.albedo_color = SLOT_COLORS[slot]
+	armor.albedo_color = Color.WHITE.lerp(get_color(), 0.7) if Network.is_bases else get_color()
 	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D"):
 		for i in mesh.mesh.get_surface_count():
 			if mesh.mesh.surface_get_material(i) == ARMOR:
 				mesh.set_surface_override_material(i, armor)
+
+
+## Цвет героя: в «Двух базах» — цвет команды.
+func get_color() -> Color:
+	return Team.COLORS[team] if Network.is_bases else SLOT_COLORS[slot]
+
+
+## Противник того, кто сидит за этим компьютером.
+func _is_foe() -> bool:
+	return Network.is_bases and not is_local and team != Team.get_local(get_tree())
+
+
+## Противники не подписаны, пока их не выдаст рентген.
+func set_revealed(value: bool) -> void:
+	_name_label.visible = value or not (is_local or _is_foe())

@@ -16,15 +16,17 @@ const HIT_LAYERS: int = 1 | 2 | 8
 var _direction: Vector3
 var _damage: int
 var _shooter: RID
+var _team: int
 var _travelled: float = 0.0
 
 
 ## body_point: точка внутри робота. Проверяем путь от неё до дула,
 ## чтобы заряд не появился по другую сторону стены.
-func launch(body_point: Vector3, from: Vector3, target: Vector3, damage: int, shooter: RID) -> void:
+func launch(body_point: Vector3, from: Vector3, target: Vector3, damage: int, shooter: RID, team: int = Team.RED) -> void:
 	_direction = from.direction_to(target)
 	_damage = damage
 	_shooter = shooter
+	_team = team
 	var up: Vector3 = Vector3.RIGHT if absf(_direction.y) > 0.99 else Vector3.UP
 	look_at_from_position(from, from + _direction, up)
 	reset_physics_interpolation()
@@ -45,16 +47,17 @@ func _physics_process(delta: float) -> void:
 
 ## Возвращает true, если заряд во что-то попал.
 func _check_path(from: Vector3, to: Vector3) -> bool:
-	var query := PhysicsRayQueryParameters3D.create(from, to, HIT_LAYERS, [_shooter])
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	var hit: Dictionary = Team.cast_ray(get_world_3d(), from, to, HIT_LAYERS, [_shooter], _team)
 	if hit.is_empty():
 		return false
-	# Ранит только героя: роботы друг другу не вредят. В сетевой игре попадание
+	# В обороне ранит только героя и постройки: роботы друг другу не вредят. В сетевой игре попадание
 	# засчитывает сам игрок: увернулся на своём экране — значит, увернулся.
 	if hit.collider is Player and hit.collider.is_local:
 		hit.collider.take_damage(_damage, Player.Source.SHOT)
 	elif hit.collider is Structure and Network.is_host():
 		hit.collider.take_robot_damage(_damage)
+	elif hit.collider is Robot and hit.collider.team != _team and Network.is_host():
+		hit.collider.take_damage(_damage)
 	var impact: Impact = IMPACT.instantiate()
 	get_parent().add_child(impact)
 	impact.play(hit.position, hit.normal)

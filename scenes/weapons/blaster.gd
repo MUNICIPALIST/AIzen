@@ -18,6 +18,8 @@ signal attack_landed
 ## Критический удар: вероятность и во сколько раз он сильнее.
 var crit_chance: float = 0.0
 var crit_power: float = 2.0
+## Команда того, кто держит оружие.
+var team: int = Team.BLUE
 
 const LASER_BEAM: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
 const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
@@ -126,6 +128,10 @@ func _scatter(direction: Vector3, is_aiming: bool) -> Vector3:
 
 ## Урон получает любой объект, у которого есть метод take_damage.
 func _deal_damage(target: Object) -> void:
+	if target is Structure and Network.is_bases and target.team != team:
+		target.hit_by_player(weapon.damage)
+		hit_confirmed.emit(target.health.is_alive() and target.health.current <= weapon.damage)
+		return
 	if not target.has_method("take_damage"):
 		return
 	# У робота попадаем в точную форму, а здоровье хранит он сам.
@@ -139,7 +145,13 @@ func _deal_damage(target: Object) -> void:
 			damage = floori(weapon.damage * crit_power + randf())
 			_show_crit(owner_node, damage)
 	var is_kill: bool = life != null and life.is_alive() and life.current <= damage
-	target.take_damage(damage)
+	if target is Player:
+		if Network.is_bases:
+			damage = mini(damage, Team.MAX_HERO_HIT)
+			is_kill = life.is_alive() and life.current <= damage
+		target.take_damage(damage, Player.Source.SHOT)
+	else:
+		target.take_damage(damage)
 	hit_confirmed.emit(is_kill)
 
 
@@ -178,9 +190,8 @@ func show_shot(from: Vector3, to: Vector3, has_hit: bool, normal: Vector3, with_
 
 ## Невидимый луч: что первым встретится на пути? Пустой словарь — ничего.
 func _cast_ray(from: Vector3, to: Vector3, exclude: Array[RID]) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(from, to, HIT_LAYERS)
-	query.exclude = exclude
-	return get_world_3d().direct_space_state.intersect_ray(query)
+	# Свои бойцы и башни не мешают, а в товарища по-прежнему можно попасть.
+	return Team.cast_ray(get_world_3d(), from, to, HIT_LAYERS, exclude, team, false)
 
 
 func _spawn_beam(from: Vector3, to: Vector3) -> void:
