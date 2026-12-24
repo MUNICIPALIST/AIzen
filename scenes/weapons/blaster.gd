@@ -5,10 +5,26 @@ extends Node3D
 
 ## Выстрел сделан: куда попал луч. Нужно, чтобы показать его другим игрокам.
 signal fired(to: Vector3, has_hit: bool, normal: Vector3)
-## Луч попал во врага. is_kill — этот выстрел его добил.
-signal hit_confirmed(is_kill: bool)
+## Луч попал во врага. is_kill — этот выстрел его добил, is_head — в голову.
+signal hit_confirmed(is_kill: bool, is_head: bool)
 ## Выстрел задел хотя бы одного моба: один раз, даже если лучей много.
 signal attack_landed
+
+## Куда попали. HEAD — смерть, WEAK_SPOT — то же место у великанов:
+## их одним выстрелом не убить, но там гораздо больнее.
+enum Zone { LIMB, BODY, HEAD, WEAK_SPOT }
+
+const BODY_FACTOR: float = 1.5
+const WEAK_SPOT_FACTOR: float = 3.0
+## Урон, который убивает кого угодно.
+const DEADLY: float = 100000.0
+
+
+## Сколько урона один выстрел нанёс одному врагу.
+class Hit:
+	var damage: float = 0.0
+	var is_head: bool = false
+	var point: Vector3
 
 ## Чем стреляем. Сам бластер описан в data/blaster.tres.
 @export var weapon: WeaponData
@@ -30,6 +46,10 @@ const HIT_LAYERS: int = 1 | 4 | 8
 
 var _cooldown: float = 0.0
 var _has_hit_robot: bool = false
+var _hits: Dictionary[Object, Hit] = {}
+## Недобранная доля урона и тот, кому она причитается.
+var _rest: float = 0.0
+var _rest_owner: int = 0
 var _flash_tween: Tween
 
 @onready var _muzzle: Marker3D = $Muzzle
@@ -69,10 +89,10 @@ func can_shoot() -> bool:
 
 ## Стреляет из дула в точку aim_point.
 ## body_point: точка внутри стрелка, exclude: в кого луч не попадает (сам стрелок).
-## is_aiming: с прицелом разброс меньше.
+## spread: разброс в градусах, зависит от того, как держат оружие.
 ## barrel_tip: откуда рисовать лазер и вспышку. Рука качается на бегу, поэтому
 ## попадание считаем от неподвижной точки Muzzle, а рисуем от настоящего ствола.
-func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude: Array[RID], is_aiming: bool = false) -> void:
+func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude: Array[RID], spread: float = 0.0) -> void:
 	_cooldown = weapon.fire_interval / fire_speed
 	_has_hit_robot = false
 	var from: Vector3 = _muzzle.global_position
@@ -82,7 +102,8 @@ func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude
 	if wall:
 		show_shot(wall.position, wall.position, true, wall.normal)
 		fired.emit(wall.position, true, wall.normal)
-		_deal_damage(wall.collider)
+		_add_hit(wall.collider, body_point, wall.position)
+		_deal_damage()
 		return
 
 	var forward: Vector3 = -_muzzle.global_basis.z
@@ -91,7 +112,8 @@ func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude
 	if direction.dot(forward) < 0.2:
 		direction = forward
 	for i in weapon.pellets:
-		_shoot_ray(from, _scatter(direction, is_aiming), barrel_tip, exclude, i == 0)
+		_shoot_ray(from, _scatter(direction, spread), barrel_tip, exclude, i == 0)
+	_deal_damage()
 	if _has_hit_robot:
 		attack_landed.emit()
 
@@ -105,7 +127,7 @@ func _shoot_ray(from: Vector3, direction: Vector3, barrel_tip: Vector3, exclude:
 		hit = _cast_ray(from, end, skipped)
 		if hit.is_empty():
 			break
-		_deal_damage(hit.collider)
+		_add_hit(hit.collider, from, hit.position)
 		if i == weapon.pierce - 1 or not hit.collider.has_method("take_damage"):
 			end = hit.position
 			break
@@ -117,8 +139,8 @@ func _shoot_ray(from: Vector3, direction: Vector3, barrel_tip: Vector3, exclude:
 
 
 ## Отклоняет луч в случайную сторону внутри конуса разброса.
-func _scatter(direction: Vector3, is_aiming: bool) -> Vector3:
-	var angle: float = deg_to_rad(weapon.aim_spread if is_aiming else weapon.spread)
+func _scatter(direction: Vector3, spread: float) -> Vector3:
+	var angle: float = deg_to_rad(spread)
 	if angle <= 0.0:
 		return direction
 	var side: Vector3 = direction.cross(Vector3.RIGHT if absf(direction.y) > 0.99 else Vector3.UP).normalized()
@@ -126,53 +148,110 @@ func _scatter(direction: Vector3, is_aiming: bool) -> Vector3:
 	return direction.rotated(side, angle * sqrt(randf()))
 
 
-## Урон получает любой объект, у которого есть метод take_damage.
-func _deal_damage(target: Object) -> void:
-	if target is Structure and Network.is_bases and target.team != team:
-		target.hit_by_player(weapon.damage)
-		hit_confirmed.emit(target.health.is_alive() and target.health.current <= weapon.damage)
-		return
-	if not target.has_method("take_damage"):
+## Запоминает попадание. Урон наносим в конце выстрела: у дробовика
+## много лучей, а число и щелчок нужны одни.
+func _add_hit(target: Object, from: Vector3, point: Vector3) -> void:
+	if not target.has_method("take_damage") and not _is_foe_structure(target):
 		return
 	# У робота попадаем в точную форму, а здоровье хранит он сам.
-	var owner_node: Object = target.robot if "robot" in target else target
-	var life: Health = owner_node.health if "health" in owner_node and owner_node.health is Health else null
-	var damage: int = weapon.damage
-	if owner_node is Robot:
-		_has_hit_robot = true
-		if randf() < crit_chance:
-			# Урон целый: половинку округляем случайно, в среднем выходит честно.
-			damage = floori(weapon.damage * crit_power + randf())
-			_show_crit(owner_node, damage)
+	var victim: Object = target.robot if "robot" in target else target
+	var damage: float = weapon.damage
+	var is_head: bool = false
+	if victim is Robot or (victim is Player and Network.is_bases):
+		damage *= weapon.damage_factor * _get_falloff(from.distance_to(point))
+		match victim.get_zone(from, from.direction_to(point), point):
+			Zone.HEAD:
+				is_head = true
+				damage = DEADLY if weapon.head_factor <= 0.0 else damage * weapon.head_factor
+			Zone.WEAK_SPOT:
+				is_head = true
+				damage *= WEAK_SPOT_FACTOR
+			Zone.BODY:
+				damage *= BODY_FACTOR
+	elif not victim is Player:
+		damage *= weapon.damage_factor
+	var hit: Hit = _hits.get_or_add(victim, Hit.new())
+	hit.damage += damage
+	hit.is_head = hit.is_head or is_head
+	hit.point = point
+
+
+func _get_falloff(distance: float) -> float:
+	return lerpf(1.0, weapon.falloff_min, clampf(inverse_lerp(weapon.falloff_start, weapon.falloff_end, distance), 0.0, 1.0))
+
+
+func _is_foe_structure(target: Object) -> bool:
+	return target is Structure and Network.is_bases and target.team != team
+
+
+## Наносит накопленный за выстрел урон.
+func _deal_damage() -> void:
+	for victim: Object in _hits:
+		_hurt(victim, _hits[victim])
+	_hits.clear()
+
+
+func _hurt(victim: Object, hit: Hit) -> void:
+	var is_deadly: bool = hit.damage >= DEADLY
+	var is_critical: bool = victim is Robot and not is_deadly and randf() < crit_chance
+	if is_critical:
+		hit.damage *= crit_power
+	# Здоровье целое, поэтому половинки копим до следующего попадания в него же.
+	if _rest_owner != victim.get_instance_id():
+		_rest_owner = victim.get_instance_id()
+		_rest = 0.0
+	var damage: int = floori(hit.damage + _rest + 0.001)
+	_rest = 0.0 if is_deadly else maxf(hit.damage + _rest - damage, 0.0)
+
+	var life: Health = victim.health if "health" in victim and victim.health is Health else null
+	if victim is Player and Network.is_bases and not is_deadly:
+		damage = mini(damage, Team.MAX_HERO_HIT)
+	if life and is_deadly:
+		damage = life.maximum
 	var is_kill: bool = life != null and life.is_alive() and life.current <= damage
-	if target is Player:
-		if Network.is_bases:
-			damage = mini(damage, Team.MAX_HERO_HIT)
-			is_kill = life.is_alive() and life.current <= damage
-		target.take_damage(damage, Player.Source.SHOT)
-	else:
-		target.take_damage(damage)
-	hit_confirmed.emit(is_kill)
+	if damage > 0:
+		if victim is Structure:
+			victim.hit_by_player(damage)
+		elif victim is Player:
+			victim.take_damage(damage, Player.Source.SHOT)
+		else:
+			victim.take_damage(damage)
+	if victim is Robot:
+		_has_hit_robot = true
+	if victim is Robot or victim is Player:
+		_show_number(hit, damage, is_critical, is_kill)
+	hit_confirmed.emit(is_kill, hit.is_head)
 
 
-## Оранжевое число над мобом.
-func _show_crit(robot: Robot, damage: int) -> void:
+## Число у места попадания: белое — тело, жёлтое — голова, оранжевое — крит.
+func _show_number(hit: Hit, damage: int, is_critical: bool, is_kill: bool) -> void:
 	var label := Label3D.new()
-	label.text = "КРИТ %d" % damage
-	label.modulate = Color(1.0, 0.5, 0.1)
+	label.text = str(damage)
+	label.modulate = Color(1.0, 1.0, 1.0, 0.95)
+	label.font_size = 30
+	if is_critical:
+		label.text = "КРИТ %d" % damage
+		label.modulate = Color(1.0, 0.5, 0.1)
+		label.font_size = 44
+	if hit.is_head:
+		label.text = "В ГОЛОВУ!" if is_kill else "СЛАБОЕ МЕСТО %d" % damage
+		label.modulate = Color(1.0, 0.85, 0.2)
+		label.font_size = 44
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.fixed_size = true
-	label.pixel_size = 0.001
-	label.font_size = 44
+	# Через оптику картинка крупнее, а число должно остаться прежним.
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	label.pixel_size = 0.001 * (tan(deg_to_rad(camera.fov * 0.5)) / 0.7 if camera else 1.0)
 	label.outline_size = 12
 	label.no_depth_test = true
 	label.top_level = true
 	add_child(label)
-	label.global_position = robot.get_aim_point() + Vector3(randf_range(-0.4, 0.4), 0.6, 0.0)
+	label.global_position = hit.point + Vector3(randf_range(-0.25, 0.25), 0.35, 0.0)
 	label.reset_physics_interpolation()
 	var tween: Tween = label.create_tween().set_parallel()
-	tween.tween_property(label, "global_position:y", label.global_position.y + 0.9, 0.55)
+	tween.tween_property(label, "global_position:y", label.global_position.y + 0.7, 0.55)
 	tween.tween_property(label, "modulate:a", 0.0, 0.55).set_ease(Tween.EASE_IN)
+	tween.tween_property(label, "outline_modulate:a", 0.0, 0.55).set_ease(Tween.EASE_IN)
 	tween.chain().tween_callback(label.queue_free)
 
 

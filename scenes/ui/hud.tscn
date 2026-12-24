@@ -9,6 +9,12 @@
 
 [ext_resource type="AudioStream" path="res://assets/audio/ui_hit.wav" id="snd_ui_hit"]
 [ext_resource type="AudioStream" path="res://assets/audio/ui_kill.wav" id="snd_ui_kill"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_headshot.wav" id="snd_ui_headshot"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui_headkill.wav" id="snd_ui_headkill"]
+[ext_resource type="Shader" path="res://scenes/ui/scope.gdshader" id="scope"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_scope"]
+shader = ExtResource("scope")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_back"]
 bg_color = Color(0.05, 0.06, 0.08, 0.7)
@@ -50,6 +56,31 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_crosshair")
+
+[node name="Scope" type="ColorRect" parent="Crosshair"]
+visible = false
+show_behind_parent = true
+material = SubResource("ShaderMaterial_scope")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="AmmoLabel" type="Label" parent="Crosshair"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -330.0
+offset_top = -226.0
+offset_right = -26.0
+offset_bottom = -170.0
+horizontal_alignment = 2
+vertical_alignment = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 34
 
 [node name="HealthBar" type="ProgressBar" parent="."]
 anchors_preset = 2
@@ -142,5 +173,17 @@ bus = &"SFX"
 [node name="KillSound" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("snd_ui_kill")
 volume_db = -11.0
+max_polyphony = 3
+bus = &"SFX"
+
+[node name="HeadSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("snd_ui_headshot")
+volume_db = -9.0
+max_polyphony = 3
+bus = &"SFX"
+
+[node name="HeadKillSound" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("snd_ui_headkill")
+volume_db = -7.0
 max_polyphony = 3
 bus = &"SFX"

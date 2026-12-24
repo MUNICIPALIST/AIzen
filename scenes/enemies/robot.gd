@@ -29,6 +29,16 @@ enum State {
 ## На какую высоту целиться, чтобы попасть в середину.
 @export var aim_height: float = 0.9
 
+@export_group("Куда попали")
+## Голова: где она относительно модели (вперёд — минус Z) и её размер.
+@export var head_point: Vector3 = Vector3(0.0, 0.7, -0.5)
+@export var head_radius: float = 0.34
+## Попадание в голову убивает сразу. У великанов это просто слабое место.
+@export var is_head_deadly: bool = true
+## Ниже этой высоты и дальше от середины — ноги и щиты.
+@export var limb_height: float = 0.35
+@export var body_half_width: float = 0.6
+
 const XRAY: Material = preload("res://scenes/enemies/xray.tres")
 const BOLT: PackedScene = preload("res://scenes/enemies/robot_bolt.tscn")
 const WRECK: PackedScene = preload("res://scenes/enemies/robot_wreck.tscn")
@@ -156,6 +166,20 @@ func take_damage(amount: int) -> void:
 	# Если в робота попали, он знает, что герой рядом.
 	if state == State.IDLE:
 		state = State.CHASE
+
+
+## В какую часть тела пришёл луч. Голову проверяем шаром: луч прошёл
+## сквозь него, значит, попал.
+func get_zone(from: Vector3, direction: Vector3, point: Vector3) -> Blaster.Zone:
+	var head: Vector3 = _visual.global_transform * head_point
+	var nearest: Vector3 = from + direction * maxf((head - from).dot(direction), 0.0)
+	# Сзади голову закрывает корпус.
+	if nearest.distance_to(head) < head_radius and point.distance_to(head) < head_radius * 2.5:
+		return Blaster.Zone.HEAD if is_head_deadly else Blaster.Zone.WEAK_SPOT
+	var local: Vector3 = _visual.global_transform.affine_inverse() * point
+	if local.y < limb_height or absf(local.x) > body_half_width:
+		return Blaster.Zone.LIMB
+	return Blaster.Zone.BODY
 
 
 ## Точка, в которую целятся башни.

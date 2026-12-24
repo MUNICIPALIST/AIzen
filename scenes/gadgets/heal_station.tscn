@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/gadgets/heal_station.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/gadgets/heal_station.glb" id="2"]
+[ext_resource type="AudioStream" path="res://assets/audio/ability_heal.wav" id="3"]
+
+[node name="HealStation" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Light" type="OmniLight3D" parent="."]
+position = Vector3(0, 1.0, 0)
+light_color = Color(0.3, 1, 0.5, 1)
+light_energy = 1.2
+distance_fade_enabled = true
+distance_fade_begin = 25.0
+distance_fade_length = 8.0
+omni_range = 4.0
+
+[node name="Sound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("3")
+volume_db = -14.0
+unit_size = 8.0
+max_distance = 40.0
+bus = &"SFX"

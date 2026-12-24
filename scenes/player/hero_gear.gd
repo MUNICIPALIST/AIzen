@@ -52,13 +52,20 @@ static func get_price(item: String, owned: int) -> int:
 		return CORE_PRICE
 	if item in PRICES:
 		return PRICES[item][owned] if owned < PRICES[item].size() else -1
+	if Attachments.get_price(item) >= 0:
+		return Attachments.get_price(item) if owned == 0 else -1
 	var index: int = WEAPON_IDS.find(item)
 	return WEAPONS[index].price if index > 0 and owned == 0 else -1
 
 
 ## Упаковывает снаряжение в одно число, чтобы передать по сети.
-static func pack(weapon: int, levels: Dictionary[String, int]) -> int:
-	return weapon | levels.armor << 2 | levels.speed << 4 | levels.regen << 6
+static func pack(weapon: int, levels: Dictionary[String, int], parts: int = 0) -> int:
+	return weapon | levels.armor << 2 | levels.speed << 4 | levels.regen << 6 | parts << 7
+
+
+## Обвесы оружия, которое сейчас в руках.
+static func unpack_parts(value: int) -> int:
+	return value >> 7 & 511
 
 
 static func unpack_weapon(value: int) -> int:
@@ -97,8 +104,12 @@ static func hold(skeleton: Skeleton3D, weapon: WeaponData) -> void:
 		skeleton.add_child(mount)
 	for child: Node in mount.get_children():
 		child.queue_free()
-	if weapon.has_module:
+	if weapon.has_module or weapon.parts:
 		var model: Node3D = weapon.model.instantiate()
+		Attachments.dress(model, weapon)
+		if not weapon.has_module:
+			# Ствол бластера уже есть в модели героя, нужны только обвесы.
+			model.find_child("Body").hide()
 		# Ствол насадки смотрит в минус Z, а кисть — вдоль своей оси Y.
 		model.rotation.x = PI / 2.0
 		model.find_child("Arm").hide()

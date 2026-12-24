@@ -52,6 +52,8 @@ extends CharacterBody3D
 @export var eye_forward: float = 0.26
 @export var first_person_fov: float = 80.0
 @export var aim_first_person_fov: float = 55.0
+## Насколько приближает прицел ×1. Сильнее — уже ×2, ×4 и ×8.
+@export var optic_base_zoom: float = 1.2
 
 @export_group("Прицеливание")
 ## Скорость шага с зажатой правой кнопкой мыши.
@@ -96,7 +98,7 @@ const GEAR_SHIFT: int = 4
 enum Source { OTHER, SHOT, MELEE }
 
 ## Наш выстрел попал во врага.
-signal hit_confirmed(is_kill: bool)
+signal hit_confirmed(is_kill: bool, is_head: bool)
 
 ## Номер игрока в сети. В одиночной игре всегда 1.
 var peer_id: int = 1
@@ -121,6 +123,8 @@ var is_crouching: bool = false
 ## Пока больше нуля, герой летит в рывке.
 var dash_time: float = 0.0
 var regen_wait: float = 0.0
+## Летит с прыжковой платформы: дугу сбивать нельзя, только чуть поправить.
+var _is_launched: bool = false
 
 ## Оружие и ступени улучшений одним числом.
 var _gear: int = 0
@@ -141,9 +145,10 @@ var _wait_for_trigger_release: bool = false
 ## Насколько камеру можно сдвинуть вбок, не задев стену.
 var _free_shoulder_offset: float = 0.0
 var _fall_tween: Tween
-## Отдача, которую ещё предстоит показать и вернуть назад, в радианах.
-var _kick: float = 0.0
-var _kick_return: float = 0.0
+## Какие обвесы стоят на каждом оружии: номер оружия -> упакованные номера.
+var _fittings: Dictionary[int, int] = {}
+## Камера сейчас в глазах героя: выбран такой вид или смотрим в прицел.
+var _was_in_eyes: bool = false
 
 @onready var health: Health = $Health
 @onready var abilities: HeroAbilities = $Abilities
@@ -157,6 +162,7 @@ var _kick_return: float = 0.0
 @onready var _blaster_height: float = _blaster.position.y
 @onready var _animation: HeroAnimation = $AnimationTree
 @onready var _motion: NetMotion = $Motion
+@onready var gun: GunHandling = $Gun
 @onready var _sounds: HeroSounds = $Sounds
 @onready var _view_model: ViewModel = $CameraPivot/SpringArm3D/Camera3D/ViewModel
 @onready var _name_label: Label3D = $NameLabel
@@ -183,6 +189,7 @@ func _ready() -> void:
 	_blaster.hit_confirmed.connect(hit_confirmed.emit)
 	_blaster.attack_landed.connect(_drain_life)
 	_view_model.set_weapon(_blaster.weapon)
+	gun.set_weapon(_blaster.weapon)
 	# Пока по сети ничего не пришло, герой стоит там, где появился.
 	_motion.net_position = global_position
 	_apply_slot_look()
@@ -216,6 +223,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_view") and _is_controlled:
 		is_first_person = not is_first_person
 		_apply_view()
+	elif event.is_action_pressed("reload") and _is_controlled:
+		gun.reload()
 
 
 ## Вызывается каждый кадр (на твоём мониторе до 180 раз в секунду).
@@ -225,15 +234,17 @@ func _process(delta: float) -> void:
 	var body_position: Vector3 = get_global_transform_interpolated().origin
 	_camera_drop = lerpf(_camera_drop, crouch_drop if is_crouching else 0.0, 1.0 - exp(-crouch_blend_speed * delta))
 	body_position.y -= _camera_drop
-	if is_first_person:
+	if is_in_eyes() != _was_in_eyes:
+		_apply_view()
+	if is_in_eyes():
 		var forward: Vector3 = -_camera_pivot.global_basis.z
 		_camera_pivot.global_position = body_position + Vector3.UP * eye_height + forward * eye_forward
 	else:
 		_camera_pivot.global_position = body_position + Vector3.UP * camera_height
 	_update_camera_zoom(delta)
-	_update_kick(delta)
-	if is_first_person:
-		_view_model.update(Vector2(velocity.x, velocity.z).length(), is_on_floor(), _is_aiming, delta)
+	_update_recoil(delta)
+	if is_in_eyes():
+		_view_model.update(Vector2(velocity.x, velocity.z).length(), is_on_floor(), gun.aim, gun.get_reload_part(), delta)
 
 
 ## Вызывается ровно 60 раз в секунду. Всё движение считаем здесь.
@@ -249,6 +260,7 @@ func _physics_process(delta: float) -> void:
 
 	_is_aiming = _is_controlled and Input.is_action_pressed("aim")
 	_stance_time_left -= delta
+	gun.update(delta, _is_aiming, Vector2(velocity.x, velocity.z).length(), not is_on_floor(), is_crouching, _is_controlled and Input.is_action_pressed("sprint"))
 	_measure_shoulder_space()
 	_update_crouch()
 
@@ -367,6 +379,16 @@ func dash(dash_velocity: Vector3, time: float) -> void:
 	dash_time = time
 
 
+## Бросок с прыжковой платформы.
+func launch(launch_velocity: Vector3) -> void:
+	velocity = launch_velocity
+	_is_launched = true
+
+
+func get_gravity_force() -> float:
+	return get_gravity().length() * gravity_scale
+
+
 func teleport(point: Vector3) -> void:
 	global_position = point
 	velocity = Vector3.ZERO
@@ -398,6 +420,16 @@ func get_camera() -> Camera3D:
 ## Точка, в которую целятся враги: грудь героя.
 func get_aim_point() -> Vector3:
 	return global_position + Vector3.UP * (1.1 - (crouch_drop if is_crouching else 0.0))
+
+
+## Куда попал луч: голова, тело или ноги. Нужно, когда герои — противники.
+func get_zone(from: Vector3, direction: Vector3, point: Vector3) -> Blaster.Zone:
+	var drop: float = crouch_drop if is_crouching else 0.0
+	var head: Vector3 = global_position + Vector3.UP * (1.6 - drop)
+	var nearest: Vector3 = from + direction * maxf((head - from).dot(direction), 0.0)
+	if nearest.distance_to(head) < 0.25:
+		return Blaster.Zone.HEAD
+	return Blaster.Zone.LIMB if point.y - global_position.y < 0.75 - drop else Blaster.Zone.BODY
 
 
 ## Приседаем, пока держат кнопку. В прыжке стоим, а под низким потолком
@@ -460,6 +492,11 @@ func _apply_movement(delta: float) -> void:
 	speed *= 1.0 + HeroSkills.get_bonus(skills, "run")
 	var acceleration: float = ground_acceleration if is_on_floor() else air_acceleration
 
+	if is_on_floor() and velocity.y <= 0.0:
+		_is_launched = false
+	if _is_launched:
+		acceleration = 0.0 if direction.is_zero_approx() else air_acceleration * 0.3
+
 	# Меняем только горизонтальную скорость, вертикальной занят прыжок.
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
 	horizontal = horizontal.move_toward(direction * speed, acceleration * delta)
@@ -467,7 +504,7 @@ func _apply_movement(delta: float) -> void:
 	velocity.z = horizontal.z
 
 	var is_in_stance: bool = _is_in_combat_stance()
-	if is_first_person:
+	if is_in_eyes():
 		# Тело всегда смотрит туда же, куда глаза, без опоздания.
 		_visual.rotation.y = _camera_pivot.rotation.y
 		return
@@ -480,7 +517,7 @@ func _apply_movement(delta: float) -> void:
 
 
 func _is_in_combat_stance() -> bool:
-	return _is_aiming or _stance_time_left > 0.0 or (is_local and is_first_person)
+	return _is_aiming or _stance_time_left > 0.0 or (is_local and is_in_eyes())
 
 
 func _update_weapon(delta: float) -> void:
@@ -495,26 +532,47 @@ func _update_weapon(delta: float) -> void:
 		return
 
 	_stance_time_left = COMBAT_STANCE_TIME
-	if _blaster.can_shoot():
+	if gun.get_ammo() <= 0:
+		gun.reload()
+	if _blaster.can_shoot() and gun.can_fire():
 		# Перед выстрелом сразу разворачиваемся, чтобы не стрелять из-за спины.
 		_visual.rotation.y = _camera_pivot.rotation.y
 		_blaster.rotation.x = _spring_arm.rotation.x
 		var body_point: Vector3 = global_position + Vector3.UP * _blaster.position.y
 		_animation.raise_gun(_spring_arm.rotation.x)
-		var barrel_tip: Vector3 = _view_model.get_barrel_tip() if is_first_person else _animation.get_barrel_tip()
-		_blaster.shoot(_find_aim_point(), body_point, barrel_tip, [get_rid()], _is_aiming)
+		var barrel_tip: Vector3 = _view_model.get_barrel_tip() if is_in_eyes() else _animation.get_barrel_tip()
+		_blaster.shoot(_find_aim_point(), body_point, barrel_tip, [get_rid()], gun.get_spread())
 		_view_model.fire(0.35 + _blaster.weapon.kick * 0.3)
-		_kick += deg_to_rad(_blaster.weapon.kick)
+		gun.fire()
+		CameraShake.add(_camera, _camera.global_position, 0.12 + _blaster.weapon.kick * 0.06)
 
 
 ## Меняет оружие. Пользуется им магазин обороны.
 func set_weapon(weapon: WeaponData) -> void:
-	_apply_gear(HeroGear.pack(HeroGear.WEAPONS.find(weapon), HeroGear.unpack_levels(_gear)))
+	var index: int = HeroGear.WEAPONS.find(weapon)
+	_apply_gear(HeroGear.pack(index, HeroGear.unpack_levels(_gear), get_fitting(index)))
+
+
+## Обвесы на этом оружии, упакованные в число, см. Attachments.
+func get_fitting(index: int) -> int:
+	return _fittings.get(index, HeroGear.WEAPONS[index].parts)
+
+
+## Ставит обвесы. Если это оружие в руках, оно меняется сразу.
+func set_fitting(index: int, parts: int) -> void:
+	_fittings[index] = parts
+	if index == HeroGear.unpack_weapon(_gear):
+		set_weapon(HeroGear.WEAPONS[index])
+
+
+## Новый бой: обвесы прошлого пропадают.
+func clear_fittings() -> void:
+	_fittings.clear()
 
 
 ## Надевает улучшения: броню, ранец, ускоритель.
 func set_gear_levels(levels: Dictionary[String, int]) -> void:
-	_apply_gear(HeroGear.pack(HeroGear.unpack_weapon(_gear), levels))
+	_apply_gear(HeroGear.pack(HeroGear.unpack_weapon(_gear), levels, HeroGear.unpack_parts(_gear)))
 
 
 func get_gear() -> int:
@@ -523,10 +581,13 @@ func get_gear() -> int:
 
 ## Одинаково работает для своего героя и для товарища по сети.
 func _apply_gear(value: int) -> void:
-	var weapon: WeaponData = HeroGear.WEAPONS[HeroGear.unpack_weapon(value)]
-	if weapon != _blaster.weapon:
+	var index: int = HeroGear.unpack_weapon(value)
+	var parts: int = HeroGear.unpack_parts(value)
+	if index != HeroGear.unpack_weapon(_gear) or parts != HeroGear.unpack_parts(_gear):
+		var weapon: WeaponData = Attachments.fit(HeroGear.WEAPONS[index], parts)
 		_blaster.set_weapon(weapon)
 		_view_model.set_weapon(weapon)
+		gun.set_weapon(weapon)
 		_animation.set_weapon(weapon)
 	var levels: Dictionary[String, int] = HeroGear.unpack_levels(value)
 	if levels != HeroGear.unpack_levels(_gear):
@@ -590,14 +651,19 @@ func is_controlled() -> bool:
 	return _is_controlled
 
 
-## Отдача: прицел подпрыгивает быстро, а возвращается плавно и не до конца.
-func _update_kick(delta: float) -> void:
-	var up: float = _kick * (1.0 - exp(-30.0 * delta))
-	_kick -= up
-	_kick_return += up * 0.7
-	var down: float = _kick_return * (1.0 - exp(-6.0 * delta))
-	_kick_return -= down
-	_spring_arm.rotation.x = clampf(_spring_arm.rotation.x + up - down, deg_to_rad(min_pitch), deg_to_rad(max_pitch))
+## Смотрим ли глазами героя: такой вид выбран или подняли прицел с кратностью.
+func is_in_eyes() -> bool:
+	return is_first_person or (_blaster.weapon.zoom > 0.0 and gun.aim > 0.25)
+
+
+## Отдача поворачивает камеру, а сильная оптика ещё и чуть плывёт.
+func _update_recoil(delta: float) -> void:
+	var turn: Vector2 = gun.take_turn(delta)
+	_camera_pivot.rotation.y -= turn.x
+	_spring_arm.rotation.x = clampf(_spring_arm.rotation.x + turn.y, deg_to_rad(min_pitch), deg_to_rad(max_pitch))
+	var sway: Vector2 = gun.get_sway(delta)
+	_camera.rotation.x = sway.y
+	_camera.rotation.y = sway.x
 
 
 ## Рассказывает анимациям и звукам, что сейчас делает герой.
@@ -642,7 +708,7 @@ func _measure_shoulder_space() -> void:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _spring_arm.shape
 	query.transform.origin = global_position + Vector3.UP * (camera_height - _camera_drop)
-	if is_first_person:
+	if is_in_eyes():
 		_free_shoulder_offset = 0.0
 		return
 	query.motion = _camera_pivot.global_basis.x * shoulder_offset
@@ -655,38 +721,50 @@ func _measure_shoulder_space() -> void:
 
 func _update_camera_zoom(delta: float) -> void:
 	var weight: float = 1.0 - exp(-aim_blend_speed * delta)
-	var scope_fov: float = _blaster.weapon.aim_fov
-	var is_scoped: bool = _is_aiming and scope_fov > 0.0
-	# В прицел снайперки своя рука не видна.
-	_view_model.visible = is_first_person and not (is_scoped and _camera.fov < 35.0)
-	if is_first_person:
-		var target_fov: float = first_person_fov
-		if _is_aiming:
-			target_fov = scope_fov if is_scoped else aim_first_person_fov
-		_camera.fov = lerpf(_camera.fov, target_fov, weight)
+	var is_scoped: bool = _blaster.weapon.zoom > 0.0
+	# В окуляр ×4 и ×8 пушка не видна: вместо неё рисуется сам прицел.
+	_view_model.visible = is_in_eyes() and not is_looking_through_scope()
+	var squeeze: float = 1.0 - gun.punch * 0.02
+	if is_in_eyes():
+		var aim_fov_now: float = _get_zoomed_fov(maxf(_blaster.weapon.zoom, optic_base_zoom)) if is_scoped else aim_first_person_fov
+		_camera.fov = lerpf(first_person_fov, aim_fov_now, smoothstep(0.0, 1.0, gun.aim)) * squeeze
 		return
 	var distance: float = aim_camera_distance if _is_aiming else camera_distance
 	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, distance, weight)
-	var aim_fov: float = scope_fov if is_scoped else aim_camera_fov
-	_camera.fov = lerpf(_camera.fov, aim_fov if _is_aiming else camera_fov, weight)
+	_camera.fov = lerpf(_camera.fov, aim_camera_fov if _is_aiming else camera_fov, weight)
 	# От стены отодвигаемся сразу, обратно возвращаемся плавно.
 	var offset: float = lerpf(_spring_arm.position.x, _free_shoulder_offset, weight)
 	_spring_arm.position.x = minf(offset, _free_shoulder_offset)
 
 
+## Угол обзора, при котором всё выглядит крупнее ровно в zoom раз.
+func _get_zoomed_fov(zoom: float) -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(first_person_fov * 0.5)) / zoom))
+
+
+## Глаз уже у окуляра сильной оптики.
+func is_looking_through_scope() -> bool:
+	return _blaster.weapon.zoom >= GunHandling.SWAY_ZOOM and gun.aim > 0.75
+
+
+func get_camera_fov() -> float:
+	return _camera.fov
+
+
 ## Включает выбранный вид: от первого или от третьего лица.
 func _apply_view() -> void:
+	_was_in_eyes = is_in_eyes()
 	# Из глаз своё тело не видно, остаётся только тень. Руку рисует ViewModel.
 	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D", true, false):
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if is_first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_view_model.visible = is_first_person
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if _was_in_eyes else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_view_model.visible = _was_in_eyes
 	# Рука с пушкой совсем близко: обычная камера её бы срезала.
-	_blaster.set_flash_size(0.35 if is_first_person else 1.0)
-	_camera.near = 0.03 if is_first_person else 0.05
-	if is_first_person:
+	_blaster.set_flash_size(0.35 if _was_in_eyes else 1.0)
+	_camera.near = 0.03 if _was_in_eyes else 0.05
+	if _was_in_eyes:
 		_spring_arm.spring_length = 0.0
 		_spring_arm.position.x = 0.0
-	_camera.fov = first_person_fov if is_first_person else camera_fov
+	_camera.fov = first_person_fov if _was_in_eyes else camera_fov
 
 
 ## Захватывает курсор для игры или отпускает его. Вызывает меню.
@@ -698,10 +776,12 @@ func set_controlled(value: bool) -> void:
 
 func _rotate_camera(mouse_delta: Vector2) -> void:
 	# При приближении мышь замедляется, чтобы было легче целиться.
-	mouse_delta *= _camera.fov / (first_person_fov if is_first_person else camera_fov) * GameSettings.mouse_speed
+	var usual_fov: float = first_person_fov if is_in_eyes() else camera_fov
+	mouse_delta *= tan(deg_to_rad(_camera.fov * 0.5)) / tan(deg_to_rad(usual_fov * 0.5)) * GameSettings.mouse_speed
 	# Влево/вправо крутим опору, вверх/вниз — только «палку» с камерой.
 	_camera_pivot.rotation.y -= deg_to_rad(mouse_delta.x * mouse_sensitivity)
 	_view_model.add_sway(mouse_delta)
+	gun.compensate(-deg_to_rad(mouse_delta.y * mouse_sensitivity))
 	var pitch: float = _spring_arm.rotation.x - deg_to_rad(mouse_delta.y * mouse_sensitivity)
 	_spring_arm.rotation.x = clampf(pitch, deg_to_rad(min_pitch), deg_to_rad(max_pitch))
 
@@ -730,6 +810,7 @@ func _die() -> void:
 
 ## Герой вернулся в бой: в сетевой игре это бывает с новой волной.
 func _stand_up() -> void:
+	gun.refill()
 	set_crouching(false)
 	if _fall_tween:
 		_fall_tween.kill()

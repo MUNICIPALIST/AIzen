@@ -118,7 +118,7 @@ func _ready() -> void:
 
 ## Герой за этим компьютером.
 func watch(hero: Player) -> void:
-	hero.hit_confirmed.connect(func(is_kill: bool) -> void: hero_kills += int(is_kill))
+	hero.hit_confirmed.connect(func(is_kill: bool, _is_head: bool) -> void: hero_kills += int(is_kill))
 
 
 ## Любой герой вошёл в бой. Вызывается там, где решается игра.
@@ -635,6 +635,9 @@ func get_place_problem(point: Vector3, _team: int = Team.BLUE) -> String:
 	for portal: Marker3D in get_portals():
 		if portal.global_position.distance_to(point) < PORTAL_GAP:
 			return "Слишком близко к порталу"
+	for gadget: Node3D in get_tree().get_nodes_in_group("gadgets"):
+		if gadget.global_position.distance_to(point) < TOWER_RADIUS + 1.2:
+			return "Место занято"
 	# Под основанием должно быть ровно: проверяем середину и четыре края.
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	for side: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:

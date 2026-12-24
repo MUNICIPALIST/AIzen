@@ -21,6 +21,10 @@ func _process(delta: float) -> void:
 		$Turntable.rotation.y += delta * 0.5
 
 
+func has_model() -> bool:
+	return _model != null
+
+
 ## Ставит модель так, чтобы она целиком была в кадре.
 func show_model(model: Node3D, yaw: float = start_yaw) -> void:
 	if _model:

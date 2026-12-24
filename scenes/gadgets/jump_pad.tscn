@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/gadgets/jump_pad.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/gadgets/jump_pad.glb" id="2"]
+[ext_resource type="AudioStream" path="res://assets/audio/ability_dash.wav" id="3"]
+
+[node name="JumpPad" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Light" type="OmniLight3D" parent="."]
+position = Vector3(0, 0.8, 0)
+light_color = Color(0.3, 0.75, 1, 1)
+light_energy = 1.2
+distance_fade_enabled = true
+distance_fade_begin = 25.0
+distance_fade_length = 8.0
+omni_range = 4.0
+
+[node name="Target" type="Marker3D" parent="."]
+position = Vector3(0, 0, -15)
+
+[node name="Sound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("3")
+volume_db = -8.0
+unit_size = 8.0
+max_distance = 40.0
+bus = &"SFX"

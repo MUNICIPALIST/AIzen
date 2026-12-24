@@ -8,4 +8,7 @@ script = ExtResource("1")
 title = "Бластер"
 hint = "надёжный, бьёт точно"
 has_module = false
+kick = 0.5
+kick_side = 0.2
+spread = 0.1
 model = ExtResource("2")

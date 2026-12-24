@@ -52,6 +52,10 @@ bounty = 12
 aim_height = 0.0
 hover_height = 8.6
 blast_size = 0.6
+head_point = Vector3(0, 0, -0.4)
+head_radius = 0.34
+limb_height = -10.0
+body_half_width = 10.0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.6, 0)

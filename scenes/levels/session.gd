@@ -58,7 +58,10 @@ func _request_join(protocol: String, bases: bool = false, wished_team: int = -1)
 	if bases != Network.is_bases:
 		if not _heroes.is_empty():
 			_refuse.rpc_id(id, "На сервере уже идёт другой режим: «%s». Выбери его или подожди" % ("Две базы" if Network.is_bases else "Оборона базы"))
-		elif not _is_retrying:
+		elif _is_retrying:
+			# Друзья нажали кнопку одновременно: второй тоже зайдёт ещё раз.
+			_retry_join.rpc_id(id)
+		else:
 			_is_retrying = true
 			_retry_join.rpc_id(id)
 			print("Меняем режим: ", "Две базы" if bases else "Оборона")

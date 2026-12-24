@@ -7,6 +7,7 @@ extends CanvasLayer
 @onready var _score_label: Label = $ScoreLabel
 @onready var _announcement: Label = $Announcement
 
+var _hero: Player
 var _last_health: int
 var _flash_tween: Tween
 var _announce_tween: Tween
@@ -33,6 +34,8 @@ func _ready() -> void:
 ## Начинает показывать здоровье этого героя. В сетевой игре он появляется
 ## не сразу и сам зовёт этот метод.
 func watch(player: Player) -> void:
+	_hero = player
+	$Crosshair.watch(player)
 	_last_health = player.health.current
 	_health_bar.max_value = player.health.maximum
 	_health_bar.value = _last_health
@@ -44,6 +47,17 @@ func watch(player: Player) -> void:
 		player.health.died.connect(show_status.bind("Тебя сбили! Скоро вернёшься" if Network.is_defense else "Тебя сбили! Вернёшься с новой волной"))
 		player.health.revived.connect(_announce.bind("Снова в бою!"))
 		_announce("Приготовься!")
+
+
+## Сколько осталось зарядов. Мало — цифры краснеют.
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_hero):
+		return
+	var ammo: int = _hero.gun.get_ammo()
+	var magazine: int = _hero.get_weapon().magazine
+	var label: Label = $Crosshair/AmmoLabel
+	label.text = "Перезарядка" if _hero.gun.is_reloading() else "%d / %d" % [ammo, magazine]
+	label.modulate = Color(1.0, 0.4, 0.3) if ammo <= magazine / 4 and not _hero.gun.is_reloading() else Color.WHITE
 
 
 ## Крупное предупреждение посреди боя.
@@ -81,9 +95,11 @@ func _on_health_changed(current: int, maximum: int) -> void:
 	_last_health = current
 
 
-func _on_hit_confirmed(is_kill: bool) -> void:
-	$Crosshair.show_hit(is_kill)
-	if is_kill:
+func _on_hit_confirmed(is_kill: bool, is_head: bool) -> void:
+	$Crosshair.show_hit(is_kill, is_head)
+	if is_head:
+		(($HeadKillSound if is_kill else $HeadSound) as AudioStreamPlayer).play()
+	elif is_kill:
 		$KillSound.play()
 	else:
 		$HitSound.play()

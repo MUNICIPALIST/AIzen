@@ -15,6 +15,11 @@
 [ext_resource type="Script" path="res://scenes/player/hero_sounds.gd" id="12_sounds"]
 [ext_resource type="Script" path="res://scenes/player/view_model.gd" id="13_view"]
 [ext_resource type="Script" path="res://scenes/player/hero_crouch.gd" id="14_crouch"]
+[ext_resource type="Script" path="res://scenes/player/gun_handling.gd" id="15_gun"]
+[ext_resource type="AudioStream" path="res://assets/audio/shot_punch.wav" id="snd_shot_punch"]
+[ext_resource type="AudioStream" path="res://assets/audio/reload_out.wav" id="snd_reload_out"]
+[ext_resource type="AudioStream" path="res://assets/audio/reload_in.wav" id="snd_reload_in"]
+[ext_resource type="AudioStream" path="res://assets/audio/gun_empty.wav" id="snd_gun_empty"]
 [ext_resource type="AudioStream" path="res://assets/audio/hero_step.wav" id="snd_hero_step"]
 [ext_resource type="AudioStream" path="res://assets/audio/hero_jump.wav" id="snd_hero_jump"]
 [ext_resource type="AudioStream" path="res://assets/audio/hero_land.wav" id="snd_hero_land"]
@@ -86,6 +91,33 @@ fov = 70.0
 [node name="ViewModel" type="Node3D" parent="CameraPivot/SpringArm3D/Camera3D"]
 visible = false
 script = ExtResource("13_view")
+
+[node name="Gun" type="Node" parent="."]
+script = ExtResource("15_gun")
+
+[node name="Punch" type="AudioStreamPlayer" parent="Gun"]
+stream = ExtResource("snd_shot_punch")
+volume_db = -12.0
+max_polyphony = 4
+bus = &"SFX"
+
+[node name="ReloadOut" type="AudioStreamPlayer" parent="Gun"]
+stream = ExtResource("snd_reload_out")
+volume_db = -9.0
+max_polyphony = 1
+bus = &"SFX"
+
+[node name="ReloadIn" type="AudioStreamPlayer" parent="Gun"]
+stream = ExtResource("snd_reload_in")
+volume_db = -7.0
+max_polyphony = 1
+bus = &"SFX"
+
+[node name="Empty" type="AudioStreamPlayer" parent="Gun"]
+stream = ExtResource("snd_gun_empty")
+volume_db = -10.0
+max_polyphony = 1
+bus = &"SFX"
 
 [node name="Health" type="Node" parent="."]
 script = ExtResource("3_health")

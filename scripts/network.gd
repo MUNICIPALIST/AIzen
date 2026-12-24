@@ -12,7 +12,7 @@ enum Mode {
 const MAX_PLAYERS: int = 4
 ## Версия сетевых правил, у сервера и игроков должна совпадать. Меняй её, только
 ## если изменилось то, что передаётся по сети: тогда нужно обновить и сервер.
-const PROTOCOL: String = "0.10.0"
+const PROTOCOL: String = "0.11.0"
 ## Наш сервер в интернете: сюда подключаемся и отсюда берём обновления.
 const SERVER_ADDRESS: String = "56.228.131.45"
 const DEFAULT_PORT: int = 7777
@@ -62,7 +62,7 @@ static func open_level(tree: SceneTree) -> void:
 		level.get_node("Player").free()
 	if mode == Mode.SERVER:
 		# Картинка и музыка серверу не нужны.
-		for unused: String in ["HUD", "GameMenu", "Decor", "Music", "Wind", "Snowfall", "Commander", "Arsenal", "SkillsMenu", "ArmyPanel"]:
+		for unused: String in ["HUD", "GameMenu", "Decor", "Music", "Wind", "Snowfall", "Commander", "Arsenal", "SkillsMenu", "Workbench", "ArmyPanel"]:
 			if level.has_node(unused):
 				level.get_node(unused).free()
 	_replace_scene(tree, level)

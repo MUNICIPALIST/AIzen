@@ -61,6 +61,11 @@ bolt_spacing = 1.5
 ignores_heroes = true
 walk_clip_speed = 2.0
 blast_size = 1.3
+head_point = Vector3(0, 2.8, -1.0)
+head_radius = 0.55
+is_head_deadly = false
+limb_height = 2.1
+body_half_width = 1.6
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, 1.3, 0)

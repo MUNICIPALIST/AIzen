@@ -1,5 +1,9 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/gadgets/explosive_barrel.tscn" id="g_barrel"]
+[ext_resource type="PackedScene" path="res://scenes/gadgets/jump_pad.tscn" id="g_jump"]
+[ext_resource type="PackedScene" path="res://scenes/gadgets/heal_station.tscn" id="g_heal"]
+[ext_resource type="PackedScene" path="res://scenes/defense/workbench.tscn" id="workbench"]
 [ext_resource type="Material" path="res://scenes/defense/snow_ground_center.tres" id="e1"]
 [ext_resource type="PackedScene" path="res://assets/models/snow_base/cliff.glb" id="e2"]
 [ext_resource type="PackedScene" path="res://assets/models/center_base/lamp.glb" id="e3"]
@@ -1972,11 +1976,95 @@ volume_db = -26.0
 autoplay = true
 bus = &"SFX"
 
+[node name="Workbench" parent="." node_paths=PackedStringArray("waves", "commander", "arsenal") instance=ExtResource("workbench")]
+waves = NodePath("../WaveManager")
+commander = NodePath("../Commander")
+arsenal = NodePath("../Arsenal")
+
 [node name="SkillsMenu" parent="." node_paths=PackedStringArray("waves", "commander") instance=ExtResource("skills")]
 waves = NodePath("../WaveManager")
 commander = NodePath("../Commander")
 
 [node name="GameMenu" parent="." instance=ExtResource("menu")]
+
+[node name="Gadgets" type="Node3D" parent="."]
+
+[node name="Barrel1" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
+position = Vector3(-2.7, 0, -35)
+
+[node name="Barrel2" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
+position = Vector3(25.5, 0, -14.9)
+
+[node name="Barrel3" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
+position = Vector3(31.2, 0, -16.6)
+
+[node name="Barrel4" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
+position = Vector3(28.9, 0, 22.1)
+
+[node name="Barrel5" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
+position = Vector3(23.8, 0, 8.3)
+
+[node name="Barrel6" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
+position = Vector3(-4.2, 0, 23.6)
+
+[node name="Barrel7" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
+position = Vector3(7, 0, 36.5)
+
+[node name="Barrel8" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
+position = Vector3(-29.2, 0, 19.4)
+
+[node name="Barrel9" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
+position = Vector3(-23, 0, -20)
+
+[node name="Barrel10" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
+position = Vector3(-28.4, 0, -10.9)
+
+[node name="HealStation1" parent="Gadgets" instance=ExtResource("g_heal")]
+position = Vector3(11.6, 0, -19.9)
+rotation = Vector3(0, 2.614, 0)
+
+[node name="HealStation2" parent="Gadgets" instance=ExtResource("g_heal")]
+position = Vector3(17.2, 0, 16.4)
+rotation = Vector3(0, 0.809, 0)
+
+[node name="HealStation3" parent="Gadgets" instance=ExtResource("g_heal")]
+position = Vector3(-16.6, 0, -5.9)
+rotation = Vector3(0, 4.371, 0)
+
+[node name="JumpPad1" parent="Gadgets" instance=ExtResource("g_jump")]
+position = Vector3(6.1, 0, -11.7)
+rotation = Vector3(0, -0.9585, 0)
+
+[node name="Target" parent="Gadgets/JumpPad1" index="3"]
+position = Vector3(0, 3.6, -20.53)
+
+[node name="JumpPad2" parent="Gadgets" instance=ExtResource("g_jump")]
+position = Vector3(7.9, 0, 8.9)
+rotation = Vector3(0, -2.1441, 0)
+
+[node name="Target" parent="Gadgets/JumpPad2" index="3"]
+position = Vector3(0, 0, -18.81)
+
+[node name="JumpPad3" parent="Gadgets" instance=ExtResource("g_jump")]
+position = Vector3(-1.7, 0, 11.6)
+rotation = Vector3(0, 3.0864, 0)
+
+[node name="Target" parent="Gadgets/JumpPad3" index="3"]
+position = Vector3(0, 0, -18.13)
+
+[node name="JumpPad4" parent="Gadgets" instance=ExtResource("g_jump")]
+position = Vector3(-10.3, 0, 1.1)
+rotation = Vector3(0, 2.3318, 0)
+
+[node name="Target" parent="Gadgets/JumpPad4" index="3"]
+position = Vector3(0, 0, -20.3)
+
+[node name="JumpPad5" parent="Gadgets" instance=ExtResource("g_jump")]
+position = Vector3(-4.6, 0, -10.4)
+rotation = Vector3(0, 1.1785, 0)
+
+[node name="Target" parent="Gadgets/JumpPad5" index="3"]
+position = Vector3(0, 0, -15.69)
 
 [node name="Heroes" type="Node3D" parent="."]
 
@@ -2003,3 +2091,9 @@ position = Vector3(1, 0, -8.5)
 
 [node name="HeroSpawn4" type="Marker3D" parent="Session"]
 position = Vector3(3, 0, -8)
+
+[editable path="Gadgets/JumpPad1"]
+[editable path="Gadgets/JumpPad2"]
+[editable path="Gadgets/JumpPad3"]
+[editable path="Gadgets/JumpPad4"]
+[editable path="Gadgets/JumpPad5"]

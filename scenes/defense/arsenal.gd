@@ -113,6 +113,15 @@ func select(index: int) -> void:
 	_hero.set_weapon(HeroGear.WEAPONS[_owned[index]])
 
 
+## Номер оружия в руках и есть ли у героя такое. Спрашивает верстак.
+func get_selected() -> int:
+	return _owned[_index]
+
+
+func owns(weapon: int) -> bool:
+	return weapon in _owned
+
+
 func open_shop() -> void:
 	%Shop.show()
 	commander.set_controlled(false)
@@ -186,6 +195,7 @@ func _on_match_restarted() -> void:
 	_index = 0
 	for item: String in levels:
 		levels[item] = 0
+	_hero.clear_fittings()
 	_hero.set_weapon(HeroGear.WEAPONS[0])
 	_hero.set_gear_levels(levels)
 
@@ -325,4 +335,4 @@ func _update_bar() -> void:
 	var ability: String = "[color=%s]Q %s[/color]" % ["#d9a6ff" if is_ready else "#8a94a0", _hero.abilities.get_status()]
 	var points: int = waves.get_free_points(_hero)
 	var skills: String = "[color=%s]T Прокачка%s[/color]" % ["#ffd24d" if points > 0 else "#7de0ff", " (%d)" % points if points > 0 else ""]
-	%Weapons.text = "[right]%s\n%s\n%s\n%s     [color=#7de0ff]B Магазин[/color][/right]" % ["   ".join(parts), ability, grenade, skills]
+	%Weapons.text = "[right]%s\n%s     %s\n[color=#7de0ff]R Перезарядка     F Верстак[/color]\n%s     [color=#7de0ff]B Магазин[/color][/right]" % ["   ".join(parts), ability, grenade, skills]
