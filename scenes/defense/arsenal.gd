@@ -96,7 +96,7 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _hero == null or waves.outcome != WaveManager.Outcome.NONE:
 		return
-	if event.is_action_pressed("shop") and commander.is_controlled() and commander.mode != Commander.Mode.TURRET:
+	if event.is_action_pressed("shop") and commander.is_controlled() and commander.mode < Commander.Mode.TURRET:
 		open_shop()
 		return
 	if not _hero.is_controlled() or not _hero.health.is_alive() or _hero.vehicle:

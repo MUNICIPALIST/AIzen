@@ -10,6 +10,7 @@ enum Mode {
 	HERO, ## Бегаем героем.
 	COMMAND, ## Смотрим сверху и строим.
 	TURRET, ## Управляем башней.
+	FIGHTER, ## Вселились в бойца. Только в «Двух базах».
 }
 
 @export var waves: DefenseWaves
@@ -38,6 +39,7 @@ var _pad: TowerPad
 ## Наша база.
 var _core: Structure
 var _turret: Turret
+var _fighter := FighterView.new()
 var _is_controlled: bool = true
 ## Командир выбирает, куда ударить с орбиты.
 var _is_striking: bool = false
@@ -61,6 +63,7 @@ func _ready() -> void:
 	HudLayout.bind("map", [$UI/Minimap])
 	HudLayout.bind("tips", [%Hint])
 	add_to_group("commander")
+	add_child(_fighter)
 	var instruments := RoverView.new()
 	instruments.add_to_group("rover_view")
 	$UI.add_child(instruments)
@@ -118,6 +121,8 @@ func _process(delta: float) -> void:
 	if _hero == null:
 		return
 	if mode == Mode.TURRET and _is_turret_lost():
+		_set_mode(Mode.HERO)
+	if mode == Mode.FIGHTER and _fighter.is_lost(_hero.peer_id):
 		_set_mode(Mode.HERO)
 	if $Selection.visible and (not is_instance_valid(_pad) or _pad.turret == null):
 		# Выбранную башню сломали или продали.
@@ -329,6 +334,7 @@ func _update_range() -> void:
 ## Меню паузы забирает управление и возвращает его обратно.
 func set_controlled(value: bool) -> void:
 	_is_controlled = value
+	_fighter.is_controlled = value
 	if _hero == null:
 		return
 	if value:
@@ -342,6 +348,8 @@ func _set_mode(value: Mode) -> void:
 		_turret.set_manual(false)
 		if mode == Mode.TURRET:
 			waves.request_drive(0)
+	if mode == Mode.FIGHTER and value != Mode.FIGHTER:
+		_fighter.stop()
 	mode = value
 	_hero.set_controlled(mode == Mode.HERO)
 	match mode:
@@ -354,6 +362,8 @@ func _set_mode(value: Mode) -> void:
 		Mode.TURRET:
 			_turret.set_manual(true)
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		Mode.FIGHTER:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_set_striking(false)
 	_stop_placing()
 	_select(null)
@@ -364,17 +374,21 @@ func _set_mode(value: Mode) -> void:
 
 
 func _interact() -> void:
-	if mode == Mode.TURRET:
+	if mode >= Mode.TURRET:
 		_set_mode(Mode.HERO)
 	elif mode == Mode.COMMAND:
 		if _pad and _pad.turret:
 			_use_turret(_pad.turret)
+		else:
+			_use_fighter(_find_fighter(get_viewport().get_mouse_position()))
 	elif _hero.vehicle:
 		_hero.vehicle.request_exit()
 	elif Rover.find_near(_hero):
 		Rover.find_near(_hero).request_enter()
-	else:
+	elif _find_near_turret():
 		_use_turret(_find_near_turret())
+	else:
+		_use_fighter(_find_near_fighter())
 
 
 func _use_turret(turret: Turret) -> void:
@@ -383,6 +397,50 @@ func _use_turret(turret: Turret) -> void:
 		_turret = turret
 		_set_mode(Mode.TURRET)
 		waves.request_drive((turret.get_parent() as TowerPad).id)
+
+
+# --- Вселение в бойца ---
+
+func _use_fighter(robot: Robot) -> void:
+	if robot == null:
+		return
+	_set_mode(Mode.FIGHTER)
+	_fighter.start(robot)
+
+
+## Можно ли вселиться: свой, живой и свободный.
+func _is_free(robot: Robot) -> bool:
+	return robot.pilot != null and robot.pilot.driver == 0 and robot.team == _hero.team and robot.health.is_alive()
+
+
+## Боец рядом с героем.
+func _find_near_fighter() -> Robot:
+	if not Network.is_bases or not _hero.health.is_alive():
+		return null
+	var best: Robot = null
+	var best_distance: float = 5.0
+	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
+		var distance: float = (robot.global_position - _hero.global_position).slide(Vector3.UP).length()
+		if _is_free(robot) and distance < best_distance:
+			best = robot
+			best_distance = distance
+	return best
+
+
+## Боец под курсором на виде сверху.
+func _find_fighter(point: Vector2) -> Robot:
+	if not Network.is_bases:
+		return null
+	var best: Robot = null
+	var best_distance: float = CLICK_DISTANCE
+	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
+		if not _is_free(robot) or _camera.is_position_behind(robot.global_position):
+			continue
+		var distance: float = _camera.unproject_position(robot.get_aim_point()).distance_to(point)
+		if distance < best_distance:
+			best = robot
+			best_distance = distance
+	return best
 
 
 ## Башню разрушили, продали, или товарищ успел сесть в неё первым.
@@ -485,6 +543,8 @@ func _update_labels() -> void:
 				text = "E — сесть в машину     " + text
 			elif _find_near_turret():
 				text = "E — сесть за башню     " + text
+			elif _find_near_fighter():
+				text = tr("E — вселиться: %s") % tr(_find_near_fighter().get_title()) + "     " + text
 			if not _hero.health.is_alive():
 				text = "Герой вернётся через %d с" % ceili(_return_time) + ("     Tab — командир" if is_full else "")
 		Mode.COMMAND:
@@ -493,11 +553,17 @@ func _update_labels() -> void:
 				text = "Клик — ударить сюда     Правая кнопка — отмена"
 			elif _placing >= 0:
 				text = "%s     Правая кнопка — отмена" % (_place_problem if _place_problem else "Клик — построить здесь")
+			elif _find_fighter(get_viewport().get_mouse_position()):
+				text = tr("E — вселиться: %s") % tr(_find_fighter(get_viewport().get_mouse_position()).get_title())
 			var wait: float = waves.get_strike_time()
 			%StrikeButton.text = "R  Удар с орбиты: %d" % DefenseWaves.STRIKE_COST if wait <= 0.0 else "Удар с орбиты через %d с" % ceili(wait)
 			%StrikeButton.disabled = wait > 0.0 or waves.credits < DefenseWaves.STRIKE_COST
 		Mode.TURRET:
 			text = "ЛКМ — огонь     E — выйти     Tab — командир" if is_full else "E — выйти"
+		Mode.FIGHTER:
+			if not _fighter.is_lost(_hero.peer_id):
+				var robot: Robot = _fighter.robot
+				text = "%s: %d / %d     %s" % [tr(robot.get_title()), robot.health.current, robot.health.maximum, tr("E — выйти")]
 	if waves.is_preparing():
 		var from: String = waves.get_portals_text()
 		var twist: Dictionary = WaveTwist.KINDS[waves.twist]

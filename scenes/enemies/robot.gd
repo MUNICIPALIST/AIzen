@@ -125,6 +125,8 @@ var is_flying: bool = false
 
 ## Куда идти и что ломать, если героя рядом нет. В режиме волн не задано.
 var goal: Structure
+## Место пилота. Есть только у бойцов «Двух баз».
+var pilot: RobotPilot
 ## Чей это боец. Мобы в обороне — красные.
 var team: int = Team.RED
 var elite: Elite = Elite.NONE
@@ -200,6 +202,8 @@ var _plates_left: int = 2
 func _ready() -> void:
 	if Network.is_bases:
 		_paint_team()
+		pilot = RobotPilot.new(self)
+		add_child(pilot)
 	if rigid:
 		rigid.apply(_model)
 	_prepare_model()
@@ -283,6 +287,8 @@ func _physics_process(delta: float) -> void:
 	elif _stagger_time > 0.0:
 		_stagger_time -= delta
 		_move(Vector3.ZERO, delta)
+	elif is_piloted():
+		_obey(delta)
 	else:
 		_think(delta)
 	move_and_slide()
@@ -612,6 +618,24 @@ func _find_structure() -> Structure:
 	return best
 
 
+## Внутри сидит игрок.
+func is_piloted() -> bool:
+	return pilot != null and pilot.is_active()
+
+
+## Делает то, что велит пилот: идёт, куда скажут, и смотрит на его прицел.
+func _obey(delta: float) -> void:
+	state = State.CHASE
+	var yaw: float = _visual.rotation.y
+	_move(pilot.way * RobotPilot.SPEED, delta)
+	_visual.rotation.y = yaw
+	_turn_to(pilot.aim - global_position, delta)
+	_attack_timer -= delta * _speed_factor
+	if pilot.fires and _attack_timer <= 0.0:
+		_attack_timer = attack_interval * RobotPilot.FIRE_SPEED
+		_shoot()
+
+
 ## Решает, что делать прямо сейчас.
 func _think(delta: float) -> void:
 	_choose_target()
@@ -726,6 +750,8 @@ func _can_strafe() -> bool:
 
 ## Куда стрелять. Умные мобы целятся туда, где герой окажется.
 func _predict_aim() -> Vector3:
+	if is_piloted():
+		return pilot.aim
 	var point: Vector3 = _target.get_aim_point()
 	if goal and _target is Player and Difficulty.get_value("smart"):
 		var time: float = _muzzle.global_position.distance_to(point) / RobotBolt.SPEED
@@ -831,15 +857,16 @@ func _turn_to(direction: Vector3, delta: float) -> void:
 
 
 func _shoot() -> void:
-	_choose_target()
-	if _target == null:
-		return
+	if not is_piloted():
+		_choose_target()
+		if _target == null:
+			return
 	var body_point := Vector3(global_position.x, _muzzle.global_position.y, global_position.z)
 	_launch_bolt.rpc(body_point, _muzzle.global_position, _predict_aim(), damage)
 	# Умный робот стреляет дважды подряд.
-	if goal and Difficulty.get_value("smart"):
+	if goal and (is_piloted() or Difficulty.get_value("smart")):
 		await get_tree().create_timer(0.22, false).timeout
-		if state == State.ATTACK and is_instance_valid(_target):
+		if is_piloted() or (state == State.ATTACK and is_instance_valid(_target)):
 			body_point = Vector3(global_position.x, _muzzle.global_position.y, global_position.z)
 			_launch_bolt.rpc(body_point, _muzzle.global_position, _predict_aim(), damage)
 

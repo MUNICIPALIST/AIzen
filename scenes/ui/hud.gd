@@ -102,7 +102,7 @@ func _process(_delta: float) -> void:
 
 func _show_prey() -> void:
 	var prey: Robot = null
-	if _hero.health.is_alive() and _hero.is_controlled() and _hero.vehicle == null and _hero.moves.kind != HeroMoves.Kind.FINISH:
+	if _hero.is_inside_tree() and _hero.health.is_alive() and _hero.is_controlled() and _hero.vehicle == null and _hero.moves.kind != HeroMoves.Kind.FINISH:
 		prey = _hero.moves.find_prey()
 	_finish_label.visible = prey != null
 	if prey:

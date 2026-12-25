@@ -99,6 +99,42 @@ func _think(delta: float) -> void:
 	_show_attack.rpc()
 
 
+## Пилот паука прыгает пробелом: быстро сблизиться или перескочить укрытие.
+func _obey(delta: float) -> void:
+	_leap_wait -= delta
+	if _leap_time > 0.0:
+		_leap_time -= delta
+		if _leap_time <= 0.0 or (_leap_time < LEAP_TIME - 0.15 and is_on_floor()):
+			_leap_time = 0.0
+			_attack_timer = 0.0
+		return
+	if pilot.jumps:
+		pilot.jumps = false
+		if leap_range > 0.0 and _leap_wait <= 0.0 and is_on_floor():
+			var way: Vector3 = pilot.way if pilot.way.length() > 0.3 else (pilot.aim - global_position) * Vector3(1, 0, 1)
+			_leap_wait = LEAP_COOLDOWN * 0.5
+			_leap_time = LEAP_TIME
+			velocity = way.normalized() * leap_range / LEAP_TIME + Vector3.UP * get_gravity().length() * LEAP_TIME * 0.5
+			_show_attack.rpc()
+			return
+	super(delta)
+
+
+## Кого достанет удар пилота: ближайший чужой перед мобом.
+func _find_bite() -> PhysicsBody3D:
+	var best: PhysicsBody3D = null
+	var best_distance: float = attack_range + 1.6
+	for other: Node3D in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("turrets") + get_tree().get_nodes_in_group("core"):
+		if other.team == team or not other.health.is_alive() or (other is Robot and not _can_reach(other)):
+			continue
+		var way: Vector3 = (other.global_position - global_position) * Vector3(1, 0, 1)
+		var distance: float = way.length() - (other.radius if other is Structure else 0.0)
+		if distance < best_distance and (-_visual.global_basis.z).dot(way.normalized()) > 0.2:
+			best = other
+			best_distance = distance
+	return best
+
+
 ## Снаряды падают с неба вокруг ближайшего героя. Красные круги видно заранее.
 func _fire_barrage() -> void:
 	_barrage_time = barrage_interval
@@ -230,6 +266,8 @@ func _shoot() -> void:
 		health.take_damage(health.maximum)
 		return
 	if is_melee:
+		if is_piloted():
+			_target = _find_bite()
 		if _target is Structure:
 			_target.take_robot_damage(damage)
 		elif _target is Player:

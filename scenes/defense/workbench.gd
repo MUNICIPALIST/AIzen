@@ -66,7 +66,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("workbench") and commander.is_controlled() and commander.mode != Commander.Mode.TURRET:
+	if event.is_action_pressed("workbench") and commander.is_controlled() and commander.mode < Commander.Mode.TURRET:
 		open()
 
 
