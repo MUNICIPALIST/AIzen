@@ -551,7 +551,7 @@ func _update_labels() -> void:
 			elif _find_near_turret():
 				text = "E — сесть за башню     " + text
 			elif _find_near_fighter():
-				text = tr("E — вселиться: %s") % tr(_find_near_fighter().get_title()) + "     " + text
+				text = tr("E — вселиться: %s" % _find_near_fighter().get_title()) + "     " + text
 			if not _hero.health.is_alive():
 				text = "Герой вернётся через %d с" % ceili(_return_time) + ("     Tab — командир" if is_full else "")
 		Mode.COMMAND:
@@ -561,7 +561,7 @@ func _update_labels() -> void:
 			elif _placing >= 0:
 				text = "%s     Правая кнопка — отмена" % (_place_problem if _place_problem else "Клик — построить здесь")
 			elif _find_fighter(get_viewport().get_mouse_position()):
-				text = tr("E — вселиться: %s") % tr(_find_fighter(get_viewport().get_mouse_position()).get_title())
+				text = tr("E — вселиться: %s" % _find_fighter(get_viewport().get_mouse_position()).get_title())
 			var wait: float = waves.get_strike_time()
 			%StrikeButton.text = "R  Удар с орбиты: %d" % DefenseWaves.STRIKE_COST if wait <= 0.0 else "Удар с орбиты через %d с" % ceili(wait)
 			%StrikeButton.disabled = wait > 0.0 or waves.credits < DefenseWaves.STRIKE_COST

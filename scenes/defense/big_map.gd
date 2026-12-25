@@ -73,8 +73,7 @@ func _draw_titles() -> void:
 
 
 func _get_name(robot: Robot) -> String:
-	var title: String = DefenseWaves.NAMES.get(robot.scene_file_path.get_file().get_basename(), "Робот")
-	return title.left(1) + title.substr(1).to_lower()
+	return DefenseWaves.NAMES.get(robot.scene_file_path.get_file().get_basename(), "Робот")
 
 
 ## Слева: сколько врагов и какие.
@@ -90,7 +89,7 @@ func _draw_enemies() -> void:
 	titles.sort_custom(func(a: String, b: String) -> bool: return counts[a] > counts[b])
 	var place := Vector2(frame.position.x - 214.0, frame.position.y)
 	draw_rect(Rect2(place, Vector2(200, 44 + maxi(titles.size(), 1) * 22)), Color(0.03, 0.05, 0.08, 0.8))
-	_write_line(place + Vector2(14, 25), tr("Врагов на карте: %d") % total, ENEMY if total > 0 else TEXT)
+	_write_line(place + Vector2(14, 25), tr("Врагов на карте: %d" % total), ENEMY if total > 0 else TEXT)
 	if total == 0:
 		_write_line(place + Vector2(14, 50), tr("Пока тихо"), Color(TEXT, 0.7))
 	for i in titles.size():
