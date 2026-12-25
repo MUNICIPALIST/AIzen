@@ -606,9 +606,9 @@ func _update_labels() -> void:
 		Mode.HERO:
 			text = "Tab — командир    V — вид    Ctrl — сесть    Z — лечь" if is_full else ""
 			if _hero.vehicle:
-				text = tr("E — выйти     Shift — форсаж     Пробел — занос")
+				text = tr(_hero.vehicle.get_help())
 			elif _find_rover():
-				text = "E — сесть в машину     " + text
+				text = _find_rover().get_offer() + "     " + text
 			elif _find_near_turret():
 				var near: Turret = _find_near_turret()
 				text = ("E — на площадку башни     " if near.lift > 0.0 and not near.is_on_deck(_hero.global_position) else "E — сесть за башню     ") + text

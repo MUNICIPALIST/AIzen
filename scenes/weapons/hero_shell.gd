@@ -36,6 +36,21 @@ static func launch(owner: Blaster, from: Vector3, way: Vector3, real: bool, skip
 	return shell
 
 
+## Снаряд боевой машины. Описание у него своё, а не от пушки в руках. Бомба
+## (граната) летит с готовой скоростью way.
+static func launch_from(owner: Blaster, data: WeaponData, from: Vector3, way: Vector3, real: bool, skip: Array[RID], size: float) -> void:
+	var shell := HeroShell.new()
+	shell.blaster = owner
+	shell.weapon = data
+	shell.is_real = real
+	shell.exclude = skip
+	owner.get_tree().current_scene.add_child(shell)
+	shell._start(from, way)
+	shell.scale = Vector3.ONE * size
+	if data.shell == Kind.GRENADE:
+		shell._velocity = way
+
+
 func _start(from: Vector3, way: Vector3) -> void:
 	_from = from
 	global_position = from
@@ -70,7 +85,9 @@ func _physics_process(delta: float) -> void:
 
 func _turn() -> void:
 	if _velocity.length() > 0.1:
+		var size: Vector3 = scale
 		look_at(global_position + _velocity, Vector3.RIGHT if absf(_velocity.normalized().y) > 0.99 else Vector3.UP)
+		scale = size
 
 
 func _explode(place: Vector3, hit: Dictionary) -> void:

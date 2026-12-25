@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/vehicles/tank.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/tank.glb" id="2"]
+[ext_resource type="AudioStream" path="res://assets/audio/tank_engine.wav" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/rover_shoot.wav" id="4"]
+[ext_resource type="AudioStream" path="res://assets/audio/tank_cannon.wav" id="5"]
+[ext_resource type="Resource" path="res://scenes/vehicles/tank_shell.tres" id="6"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(3.8, 2.6, 6.2)
+
+[node name="Tank" type="Node3D"]
+script = ExtResource("1")
+title = "Танк"
+help = "E — выйти     ЛКМ — пушка     ПКМ — пулемёт     Shift — форсаж"
+price = 350
+max_armor = 170
+reach = 5.6
+ram_speed = 2.0
+ram_power = 3.2
+is_heavy = true
+max_speed = 10.0
+boost_speed = 14.5
+back_speed = 6.5
+acceleration = 9.0
+turn = 1.35
+can_drift = false
+gun_action = &"aim"
+shot_damage = 3
+shot_interval = 0.11
+shot_range = 160.0
+gun_place = Vector3(0, 1.8, -0.15)
+barrel_gap = 0.22
+heavy_title = "Пушка"
+heavy_action = &"shoot"
+heavy_reload = 1.5
+heavy_size = 1.7
+body_length = 5.8
+body_radius = 1.5
+body_height = 1.55
+camera_height = 4.0
+camera_distance = 8.6
+heavy = ExtResource("6")
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 16
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 1.35, 0)
+shape = SubResource("shape")
+
+[node name="Engine" type="AudioStreamPlayer3D" parent="."]
+position = Vector3(0, 1.2, 0)
+stream = ExtResource("3")
+volume_db = -8.0
+unit_size = 9.0
+max_distance = 120.0
+max_polyphony = 4
+bus = &"SFX"
+
+[node name="Shot" type="AudioStreamPlayer3D" parent="."]
+position = Vector3(0, 1.2, 0)
+stream = ExtResource("4")
+volume_db = -6.0
+unit_size = 12.0
+max_distance = 110.0
+max_polyphony = 4
+bus = &"SFX"
+
+[node name="Heavy" type="AudioStreamPlayer3D" parent="."]
+position = Vector3(0, 1.2, 0)
+stream = ExtResource("5")
+volume_db = -2.0
+unit_size = 22.0
+max_distance = 190.0
+max_polyphony = 4
+bus = &"SFX"

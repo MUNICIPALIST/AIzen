@@ -6,53 +6,88 @@ extends Node3D
 ## в героя, и по сети её движение идёт вместе с движением героя.
 ## Кто за рулём, сколько осталось брони и где машина стоит, решает сервер.
 ## Наезды и выстрелы считает водитель, как и попадания из бластера.
+## Танк (Tank), вертолёт и штурмовик (Flyer) и мотоцикл — наследники.
 
-const MAX_SPEED: float = 17.0
-const BOOST_SPEED: float = 25.0
-const BACK_SPEED: float = 7.0
-const ACCELERATION: float = 15.0
 const BRAKES: float = 34.0
 ## Как быстро гаснет боковое скольжение: обычно и на ручнике.
 const GRIP: float = 34.0
 const DRIFT_GRIP: float = 8.0
-const TURN: float = 1.9
-const DRIFT_TURN: float = 2.9
+## На ручнике машина поворачивает во столько раз быстрее.
+const DRIFT_TURN: float = 1.5
 ## Форсаж: на сколько секунд хватает и за сколько копится снова.
 const BOOST_TIME: float = 3.0
 const BOOST_RETURN: float = 9.0
 
-const ARMOR: int = 45
-## Насколько близко подойти, чтобы сесть.
-const REACH: float = 4.2
-## Возле базы машину чинят: столько брони в секунду и так далеко.
-const REPAIR: int = 3
+## Возле базы и на своей площадке машину чинят, так далеко от них.
 const REPAIR_RANGE: float = 16.0
 ## Через сколько секунд после взрыва привозят новую.
 const RETURN_TIME: float = 40.0
 ## Чем ранит водителя взрыв его машины.
 const CRASH_DAMAGE: int = 3
 
-const SHOT_INTERVAL: float = 0.13
-const SHOT_DAMAGE: int = 2
-const SHOT_RANGE: float = 110.0
 const HIT_LAYERS: int = 1 | 4
-## Сколько тепла даёт выстрел. На единице пулемёт замолкает до остывания.
-const SHOT_HEAT: float = 0.036
+## Остывание в секунду. На единице пулемёт замолкает до COOLED.
 const COOLING: float = 0.42
 const COOLED: float = 0.35
 
-## Медленнее этого наезд никому не вредит.
-const RAM_SPEED: float = 5.0
-const RAM_POWER: float = 0.9
 const RAM_PAUSE: float = 0.6
 
 const BEAM: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
 const TRACER: Material = preload("res://scenes/defense/tracer.tres")
 const WHEEL_RADIUS: float = 0.5
 
+@export var title: String = "Багги"
+@export var help: String = "E — выйти     Shift — форсаж     Пробел — занос"
+## Сколько кредитов стоит. Платят один раз, взорванную потом привозят даром.
+@export var price: int = 0
+@export var max_armor: int = 45
+@export var reach: float = 4.2
+## Медленнее этого наезд никому не вредит. Урон за метр в секунду.
+@export var ram_speed: float = 5.0
+@export var ram_power: float = 0.9
+## Тяжёлую великан не останавливает.
+@export var is_heavy: bool = false
+@export_group("Ход")
+@export var max_speed: float = 17.0
+@export var boost_speed: float = 25.0
+@export var back_speed: float = 7.0
+@export var acceleration: float = 15.0
+@export var turn: float = 1.9
+@export var can_drift: bool = true
+@export_group("Пулемёт")
+@export var gun_action: StringName = &"shoot"
+@export var shot_interval: float = 0.13
+@export var shot_damage: int = 2
+@export var shot_range: float = 110.0
+@export var shot_heat: float = 0.036
+## Точка, вокруг которой он крутится, и половина расстояния между стволами.
+@export var gun_place := Vector3(0.0, 1.9, 0.42)
+@export var barrel_gap: float = 0.1
+@export_group("Тяжёлое оружие")
+## Пушка, ракеты или бомбы. Пусто — такого оружия нет.
+@export var heavy: WeaponData
+@export var heavy_title: String = ""
+@export var heavy_action: StringName = &"aim"
+## Сколько снарядов в залпе, пауза между ними и перезарядка.
+@export var heavy_count: int = 1
+@export var heavy_gap: float = 0.1
+@export var heavy_reload: float = 2.0
+## Во сколько раз снаряд крупнее обычного.
+@export var heavy_size: float = 1.0
+@export_group("Тело и камера")
+## Героя за рулём заменяет лежачая капсула: длина, радиус и высота середины.
+@export var body_length: float = 3.5
+@export var body_radius: float = 0.95
+@export var body_height: float = 1.0
+@export var camera_height: float = 2.7
+@export var camera_distance: float = 6.6
+@export_group("")
+
+## Куплена ли уже.
+var is_owned: bool = false
 ## Кто за рулём. Ноль — никого.
 var driver: int = 0
-var armor: int = ARMOR
+var armor: int = 0
 var boost: float = 1.0
 var heat: float = 0.0
 var is_overheated: bool = false
@@ -71,6 +106,11 @@ var _crash_wait: float = 0.0
 var _publish_wait: float = 0.0
 var _wait_for_trigger: bool = false
 var _was_in_air: bool = false
+
+## Готовность тяжёлого оружия от нуля до единицы.
+var heavy_ready: float = 1.0
+var _heavy_left: int = 0
+var _heavy_wait: float = 0.0
 
 var _aim: Vector2 = Vector2.ZERO
 var _fires: bool = false
@@ -97,18 +137,29 @@ func _ready() -> void:
 	add_to_group("rovers")
 	add_to_group("gadgets")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	armor = max_armor
+	is_owned = price == 0
 	if Network.mode != Network.Mode.SERVER:
-		_gun = $Model.find_child("Yaw")
-		_barrels = _gun.get_node("Pitch")
-		_muzzle = _barrels.get_node("Muzzle")
-		for wheel: String in ["WheelFL", "WheelFR", "WheelBL", "WheelBR"]:
-			_wheels.append($Model.find_child(wheel))
-		_dust = _make_puffs(Color(0.6, 0.57, 0.53), 0.55, 26, 0.9, 1.5, Vector3(0, 0.25, 1.6), 0.8)
-		_smoke = _make_puffs(Color(0.07, 0.07, 0.075), 0.8, 14, 1.5, 1.3, Vector3(0, 1.1, -1.3), 1.6)
+		_find_parts()
+		_make_effects()
 	_home = global_transform
 	_place = global_position
 	_yaw = global_rotation.y
 	_set_parked(true)
+
+
+## Подвижные части модели.
+func _find_parts() -> void:
+	_gun = $Model.find_child("Yaw")
+	_barrels = _gun.get_node("Pitch")
+	_muzzle = _barrels.get_node("Muzzle")
+	for wheel: String in ["WheelFL", "WheelFR", "WheelBL", "WheelBR"]:
+		_wheels.append($Model.find_child(wheel))
+
+
+func _make_effects() -> void:
+	_dust = _make_puffs(Color(0.6, 0.57, 0.53), 0.55, 26, 0.9, 1.5, Vector3(0, 0.25, 1.6), 0.8)
+	_smoke = _make_puffs(Color(0.07, 0.07, 0.075), 0.8, 14, 1.5, 1.3, Vector3(0, 1.1, -1.3), 1.6)
 
 
 # --- Кто за рулём ---
@@ -118,7 +169,7 @@ static func find_near(hero: Player) -> Rover:
 	if not hero.is_inside_tree() or not hero.health.is_alive() or hero.vehicle:
 		return null
 	for rover: Rover in hero.get_tree().get_nodes_in_group("rovers"):
-		if rover.driver == 0 and not rover.is_broken and rover.global_position.distance_to(hero.global_position) < REACH:
+		if rover.driver == 0 and not rover.is_broken and rover.global_position.distance_to(hero.global_position) < rover.reach:
 			return rover
 	return null
 
@@ -142,17 +193,49 @@ func _ask_enter() -> void:
 	if not Network.is_host() or driver != 0 or is_broken:
 		return
 	var hero: Player = _find_hero(_get_sender())
-	if hero and hero.health.is_alive() and hero.vehicle == null and hero.global_position.distance_to(_place) < REACH + 3.0:
-		_set_driver.rpc(hero.peer_id, _place, _yaw)
+	if hero == null or not hero.health.is_alive() or hero.vehicle or hero.global_position.distance_to(_place) > reach + 3.0:
+		return
+	if not is_owned:
+		var waves: DefenseWaves = get_tree().get_first_node_in_group("wave_manager") as DefenseWaves
+		if waves == null or not waves.pay(price, hero.team):
+			_refuse.rpc_id(hero.peer_id)
+			return
+		_own.rpc()
+	_set_driver.rpc(hero.peer_id, _place, _yaw)
+
+
+@rpc("authority", "call_local", "reliable")
+func _own() -> void:
+	is_owned = true
+	get_tree().call_group("player_ui", "show_big", tr("КУПЛЕНО: %s") % tr(title))
+
+
+@rpc("authority", "call_local", "reliable")
+func _refuse() -> void:
+	get_tree().call_group("player_ui", "show_big", tr("Не хватает кредитов: %d") % price)
+
+
+## Подсказка рядом с машиной.
+func get_offer() -> String:
+	return tr("E — сесть: %s") % tr(title) if is_owned else tr("E — купить: %s за %d") % [tr(title), price]
+
+
+## Подсказка за рулём.
+func get_help() -> String:
+	return help
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _ask_exit(place: Vector3, yaw: float) -> void:
 	if Network.is_host() and driver != 0 and _get_sender() == driver:
 		# Слишком далёкой точке не верим: берём то, что видит сервер.
-		if _hero and _hero.global_position.distance_to(place) > 12.0:
+		if _hero and _hero.global_position.distance_to(place) > 30.0:
 			place = _hero.global_position
-		_set_driver.rpc(0, place, yaw)
+		_park(place, yaw)
+
+
+func _park(place: Vector3, yaw: float) -> void:
+	_set_driver.rpc(0, place, yaw)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -200,25 +283,33 @@ func _find_hero(peer: int) -> Player:
 
 ## Зовёт сервер, когда в бой вошёл новый игрок.
 func tell(peer: int) -> void:
-	_receive_state.rpc_id(peer, driver, _place, _yaw, armor, is_broken)
+	_receive_state.rpc_id(peer, driver, _place, _yaw, armor, is_broken, is_owned)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_state(peer: int, place: Vector3, yaw: float, value: int, broken: bool) -> void:
+func _receive_state(peer: int, place: Vector3, yaw: float, value: int, broken: bool, owned: bool) -> void:
 	armor = value
+	is_owned = owned
 	_set_driver(peer, place, yaw)
 	_set_broken(broken)
 
 
 ## Новый бой: машина снова цела и стоит у базы.
 func reset() -> void:
+	is_owned = price == 0
+	_forget.rpc()
 	_restore.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func _forget() -> void:
+	is_owned = price == 0
 
 
 @rpc("authority", "call_local", "reliable")
 func _restore() -> void:
 	_set_driver(0, _home.origin, _home.basis.get_euler().y)
-	armor = ARMOR
+	armor = max_armor
 	boost = 1.0
 	heat = 0.0
 	is_overheated = false
@@ -262,8 +353,9 @@ func _show_explosion(place: Vector3) -> void:
 	_set_broken(true)
 	if Network.mode == Network.Mode.SERVER:
 		return
-	Blast.burst(get_parent(), place + Vector3.UP * 0.8, 2.0)
-	Debris.throw_plates(get_parent(), place + Vector3.UP, 12, 1.5, Color(0.2, 0.24, 0.2), Vector3.UP * 6.0)
+	var size: float = clampf(body_length / 3.5, 0.7, 1.8)
+	Blast.burst(get_parent(), place + Vector3.UP * 0.8, 2.0 * size)
+	Debris.throw_plates(get_parent(), place + Vector3.UP, int(12 * size), 1.5 * size, Color(0.2, 0.24, 0.2), Vector3.UP * 6.0)
 	CameraShake.add(get_viewport().get_camera_3d(), place, 1.4)
 
 
@@ -288,7 +380,7 @@ func _physics_process(delta: float) -> void:
 	if _has_hero() and not _hero.is_local:
 		_shot_wait -= delta
 		if _fires and _shot_wait <= 0.0:
-			_shot_wait = SHOT_INTERVAL
+			_shot_wait = shot_interval
 			_shoot(false)
 
 
@@ -301,17 +393,20 @@ func _watch(delta: float) -> void:
 		return
 	if driver != 0:
 		if not _has_hero() or not _hero.health.is_alive():
-			_set_driver.rpc(0, _place, _yaw)
+			_park(_place, _yaw)
 			return
 		_place = _hero.global_position
 		_yaw = _hero.get_body_yaw()
 	_repair_wait -= delta
-	if _repair_wait > 0.0 or armor >= ARMOR:
+	if _repair_wait > 0.0 or armor >= max_armor:
 		return
 	_repair_wait = 1.0
+	if _place.distance_to(_home.origin) < 7.0:
+		_set_armor.rpc(mini(armor + maxi(roundi(max_armor / 15.0), 1), max_armor))
+		return
 	for core: Structure in get_tree().get_nodes_in_group("core"):
 		if core.health.is_alive() and core.global_position.distance_to(_place) < REPAIR_RANGE:
-			_set_armor.rpc(mini(armor + REPAIR, ARMOR))
+			_set_armor.rpc(mini(armor + maxi(roundi(max_armor / 15.0), 1), max_armor))
 			return
 
 
@@ -324,10 +419,9 @@ func drive(hero: Player, delta: float) -> void:
 	var wants_boost: bool = false
 	if hero.is_controlled():
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-		is_drifting = Input.is_action_pressed("jump")
+		is_drifting = can_drift and Input.is_action_pressed("jump")
 		wants_boost = Input.is_action_pressed("sprint") and input.y < 0.0
-	is_boosting = wants_boost and boost > 0.0
-	boost = clampf(boost + (-delta / BOOST_TIME if is_boosting else delta / BOOST_RETURN if not wants_boost else 0.0), 0.0, 1.0)
+	_spend_boost(wants_boost, delta)
 
 	var yaw: float = hero.get_body_yaw()
 	var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
@@ -338,8 +432,8 @@ func drive(hero: Player, delta: float) -> void:
 		if _was_in_air and hero.get_last_fall() > 7.0:
 			CameraShake.add(hero.get_camera(), hero.global_position, 0.5)
 		_was_in_air = false
-		var wish: float = -input.y * (BOOST_SPEED if is_boosting else MAX_SPEED if input.y < 0.0 else BACK_SPEED)
-		var push: float = ACCELERATION * (1.7 if is_boosting else 1.0)
+		var wish: float = -input.y * (boost_speed if is_boosting else max_speed if input.y < 0.0 else back_speed)
+		var push: float = acceleration * (1.7 if is_boosting else 1.0)
 		if is_zero_approx(input.y):
 			push = 7.0
 		elif wish * speed < 0.0:
@@ -348,8 +442,7 @@ func drive(hero: Player, delta: float) -> void:
 			wish *= 0.75
 		speed = move_toward(speed, wish, push * delta)
 		slip = move_toward(slip, 0.0, (DRIFT_GRIP if is_drifting else GRIP) * delta)
-		# На месте машина не крутится, а задним ходом руль работает наоборот.
-		yaw -= input.x * (DRIFT_TURN if is_drifting else TURN) * clampf(speed / 6.0, -1.0, 1.0) * delta
+		yaw -= input.x * turn * (DRIFT_TURN if is_drifting else 1.0) * _get_steering(speed) * delta
 		hero.velocity = forward * speed + side * slip + Vector3.DOWN * 0.5
 	else:
 		_was_in_air = true
@@ -358,6 +451,16 @@ func drive(hero: Player, delta: float) -> void:
 		yaw -= input.x * 0.8 * delta
 	hero.set_body_yaw(yaw)
 	_steer = input.x
+
+
+func _spend_boost(wants: bool, delta: float) -> void:
+	is_boosting = wants and boost > 0.0
+	boost = clampf(boost + (-delta / BOOST_TIME if is_boosting else delta / BOOST_RETURN if not wants else 0.0), 0.0, 1.0)
+
+
+## На месте машина не крутится, а задним ходом руль работает наоборот.
+func _get_steering(speed: float) -> float:
+	return clampf(speed / 6.0, -1.0, 1.0)
 
 
 ## Герой уже сдвинулся: смотрим, во что врезались, и стреляем.
@@ -369,6 +472,7 @@ func after_move(hero: Player, before: Vector3, delta: float) -> void:
 	_ram(hero)
 	_crash(hero, before, delta)
 	_update_gun(hero, delta)
+	_update_heavy(hero, delta)
 	_publish_wait -= delta
 	if Network.is_online() and _publish_wait <= 0.0:
 		_publish_wait = 0.06
@@ -381,31 +485,32 @@ func _ram(hero: Player) -> void:
 		if robot.team == hero.team or not robot.health.is_alive() or _ram_wait.has(robot.get_instance_id()):
 			continue
 		var way: Vector3 = robot.global_position - hero.global_position
-		if absf(way.y) > 2.2 or way.length() > 6.0:
+		if absf(way.y) > 2.2 or way.length() > body_length + 2.5:
 			continue
 		var own: Vector3 = way.rotated(Vector3.UP, -yaw)
 		var is_small: bool = robot.is_head_deadly
 		var size: float = 0.5 if is_small else 1.3
-		if absf(own.x) > 1.2 + size or absf(own.z) > 2.0 + size:
+		if absf(own.x) > body_radius + 0.25 + size or absf(own.z) > body_length * 0.5 + 0.25 + size:
 			continue
 		var flat: Vector3 = way * Vector3(1, 0, 1)
 		var speed: float = (hero.velocity - robot.velocity).dot(flat.normalized())
-		if speed < RAM_SPEED:
+		if speed < ram_speed:
 			continue
 		_ram_wait[robot.get_instance_id()] = RAM_PAUSE
-		var power: int = maxi(roundi(speed * RAM_POWER), 1)
+		var power: int = maxi(roundi(speed * ram_power), 1)
 		var is_kill: bool = robot.health.current <= power
 		robot.feel_hit(Robot.Part.BLAST, flat.normalized(), power)
 		robot.take_damage(power)
 		hero.hit_confirmed.emit(is_kill, false)
 		CameraShake.add(hero.get_camera(), hero.global_position, 0.35 if is_small else 0.9)
 		Impact.burst(get_tree(), hero.global_position + flat * 0.6 + Vector3.UP * 0.9, -flat.normalized())
-		if not is_small:
+		if not is_small and not is_heavy:
 			# Великан тяжёлый: машина почти останавливается и мнётся сама.
 			hero.velocity *= 0.3
 			hero.take_damage(4, Player.Source.OTHER, robot.get_title())
 			return
-		hero.velocity *= 0.93
+		if not is_heavy:
+			hero.velocity *= 0.93
 
 
 ## Удар о стену: укрытия и дома крошатся.
@@ -428,6 +533,29 @@ func _crash(hero: Player, before: Vector3, delta: float) -> void:
 		return
 
 
+## Приборы: название, доля от нуля до единицы, цвет.
+func get_rows() -> Array[Array]:
+	var part: float = float(armor) / max_armor
+	var rows: Array[Array] = [
+		["Броня", part, Color(0.45, 0.9, 0.55) if part > 0.35 else Color(1.0, 0.35, 0.25)],
+		["Форсаж", boost, Color(0.4, 0.75, 1.0)],
+		["Нагрев", minf(heat, 1.0), Color(1.0, 0.3, 0.2) if is_overheated else Color(1.0, 0.7, 0.25)],
+	]
+	if heavy:
+		rows.append([heavy_title, heavy_ready, Color(1.0, 0.85, 0.4) if heavy_ready >= 1.0 else Color(0.6, 0.6, 0.65)])
+	return rows
+
+
+## Точка, куда на самом деле попадёт оружие: её рисуют приборы.
+func get_mark() -> Vector3:
+	return Vector3.INF
+
+
+## Скорость, на которой камера отъезжает дальше всего.
+func get_top_speed() -> float:
+	return boost_speed
+
+
 ## Скорость для приборов, метров в секунду.
 func get_speed() -> float:
 	return absf(_shown_speed)
@@ -442,22 +570,31 @@ func _update_gun(hero: Player, delta: float) -> void:
 		is_overheated = false
 	var from: Vector3 = _get_pivot(hero)
 	var way: Vector3 = from.direction_to(hero.get_look_point())
-	_aim = Vector2(atan2(-way.x, -way.z), asin(clampf(way.y, -1.0, 1.0)))
-	var is_pulled: bool = hero.is_controlled() and Input.is_action_pressed("shoot")
-	if not is_pulled:
+	_aim = _turn_gun(Vector2(atan2(-way.x, -way.z), asin(clampf(way.y, -1.0, 1.0))), delta)
+	var is_pulled: bool = hero.is_controlled() and Input.is_action_pressed(gun_action)
+	if not Input.is_action_pressed("shoot") and not Input.is_action_pressed("aim"):
 		_wait_for_trigger = false
 	_fires = is_pulled and not _wait_for_trigger and not is_overheated
 	if _fires and _shot_wait <= 0.0:
-		_shot_wait = SHOT_INTERVAL
-		heat += SHOT_HEAT
+		_shot_wait = shot_interval
+		heat += shot_heat
 		if heat >= 1.0:
 			is_overheated = true
 		_shoot(true)
 
 
+## Куда на самом деле смотрит оружие, если хотим навести его на wish.
+func _turn_gun(wish: Vector2, _delta: float) -> Vector2:
+	return wish
+
+
+func _get_aim_way() -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.RIGHT, _aim.y).rotated(Vector3.UP, _aim.x)
+
+
 ## Точка, вокруг которой крутится пулемёт.
 func _get_pivot(hero: Player) -> Vector3:
-	return hero.global_position + Vector3(0.0, 1.9, 0.42).rotated(Vector3.UP, hero.get_body_yaw())
+	return hero.global_position + gun_place.rotated(Vector3.UP, hero.get_body_yaw())
 
 
 ## is_real — у водителя: он и считает попадания. Остальные только показывают.
@@ -465,18 +602,18 @@ func _shoot(is_real: bool) -> void:
 	if Network.mode == Network.Mode.SERVER:
 		return
 	var from: Vector3 = _get_pivot(_hero)
-	var way: Vector3 = Vector3.FORWARD.rotated(Vector3.RIGHT, _aim.y).rotated(Vector3.UP, _aim.x)
+	var way: Vector3 = _get_aim_way()
 	var spread: float = 0.004 + heat * 0.012
 	way = (way + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * spread).normalized()
-	var end: Vector3 = from + way * SHOT_RANGE
+	var end: Vector3 = from + way * shot_range
 	var hit: Dictionary = Team.cast_ray(get_world_3d(), from, end, HIT_LAYERS, [_hero.get_rid()], _hero.team)
 	if hit:
 		end = hit.position
 		Impact.burst(get_tree(), hit.position, hit.normal)
 		if is_real and hit.collider.has_method("take_damage") and not hit.collider is Player:
 			var robot: Robot = hit.collider.get("robot")
-			var is_kill: bool = robot != null and robot.health.is_alive() and robot.health.current <= SHOT_DAMAGE
-			hit.collider.take_damage(SHOT_DAMAGE)
+			var is_kill: bool = robot != null and robot.health.is_alive() and robot.health.current <= shot_damage
+			hit.collider.take_damage(shot_damage)
 			if robot:
 				_hero.hit_confirmed.emit(is_kill, false)
 	_barrel = 1 - _barrel
@@ -484,11 +621,58 @@ func _shoot(is_real: bool) -> void:
 	var beam: LaserBeam = BEAM.instantiate()
 	get_parent().add_child(beam)
 	beam.set_look(TRACER, 0.8)
-	beam.show_between(_muzzle.global_position + _barrels.global_basis.x * (0.1 if _barrel else -0.1), end)
+	beam.show_between(_muzzle.global_position + _barrels.global_basis.x * (barrel_gap if _barrel else -barrel_gap), end)
 	$Shot.pitch_scale = randf_range(0.92, 1.05)
 	$Shot.play()
 	if is_real:
 		CameraShake.add(_hero.get_camera(), global_position, 0.07)
+
+
+# --- Тяжёлое оружие ---
+
+func _update_heavy(hero: Player, delta: float) -> void:
+	if heavy == null:
+		return
+	if _heavy_left == 0:
+		heavy_ready = minf(heavy_ready + delta / heavy_reload, 1.0)
+		if heavy_ready < 1.0 or _wait_for_trigger or not hero.is_controlled() or not Input.is_action_pressed(heavy_action):
+			return
+		_heavy_left = heavy_count
+		_heavy_wait = 0.0
+	_heavy_wait -= delta
+	if _heavy_wait > 0.0:
+		return
+	_heavy_wait = heavy_gap
+	_heavy_left -= 1
+	heavy_ready = float(_heavy_left) / heavy_count
+	var shot: Array[Vector3] = _get_heavy_shot(_heavy_left)
+	_launch(shot[0], shot[1], _heavy_left, true)
+	if Network.is_online():
+		_show_heavy.rpc(shot[0], shot[1], _heavy_left)
+
+
+## Откуда и куда летит снаряд. У бомбы второе число — её скорость.
+func _get_heavy_shot(_index: int) -> Array[Vector3]:
+	return [_get_pivot(_hero), _get_aim_way()]
+
+
+func _launch(from: Vector3, way: Vector3, index: int, is_real: bool) -> void:
+	HeroShell.launch_from(_hero.get_blaster(), heavy, from, way, is_real, [_hero.get_rid()], heavy_size)
+	_show_launch(index)
+	if is_real:
+		CameraShake.add(_hero.get_camera(), global_position, 0.15 if heavy_count > 1 else 0.7)
+
+
+## Звук и отдача выстрела.
+func _show_launch(_index: int) -> void:
+	$Heavy.pitch_scale = randf_range(0.94, 1.05)
+	$Heavy.play()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _show_heavy(from: Vector3, way: Vector3, index: int) -> void:
+	if multiplayer.get_remote_sender_id() == driver and _has_hero() and Network.mode != Network.Mode.SERVER:
+		_launch(from, way, index, false)
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
@@ -499,6 +683,32 @@ func _show_aim(aim: Vector2, is_firing: bool) -> void:
 
 
 # --- Как это выглядит ---
+
+## Пламя двигателя: светящийся конус, смотрит назад. Длину меняют через scale.z.
+static func _make_flame(parent: Node3D, width: float, length: float, color: Color) -> Node3D:
+	var flame := Node3D.new()
+	for part: Array in [[1.0, 1.0, color], [0.5, 0.6, Color(1.6, 1.7, 1.9)]]:
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = width * part[0]
+		cone.height = length * part[1]
+		cone.radial_segments = 14
+		cone.rings = 1
+		var glow := StandardMaterial3D.new()
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glow.albedo_color = Color(part[2], 0.55)
+		cone.material = glow
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = cone
+		mesh.rotation.x = PI / 2.0
+		mesh.position.z = cone.height * 0.5
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flame.add_child(mesh)
+	parent.add_child(flame)
+	return flame
+
 
 ## Клубы дыма или пыли: тот же материал, что у взрывов.
 func _make_puffs(color: Color, density: float, count: int, life: float, size: float, place: Vector3, rise: float) -> GPUParticles3D:
@@ -548,14 +758,19 @@ func _process(delta: float) -> void:
 	if _has_hero():
 		moving = _follow_hero(delta)
 	_shown_speed = lerpf(_shown_speed, moving, 1.0 - exp(-8.0 * delta))
+	_smoke.emitting = armor < max_armor * 0.4
+	_engine.pitch_scale = 0.75 + absf(_shown_speed) / boost_speed * 1.35 + (0.2 if is_boosting else 0.0)
+	_recoil = move_toward(_recoil, 0.0, delta * 9.0)
+	_animate(delta, moving)
+
+
+## Наследники двигают здесь свои части.
+func _animate(delta: float, moving: float) -> void:
 	_spin = fposmod(_spin + moving * delta / WHEEL_RADIUS, TAU)
 	for i in 4:
 		_wheels[i].rotation = Vector3(-_spin, (-_steer * 0.45) if i < 2 else 0.0, 0.0)
 	_steer = lerpf(_steer, 0.0, 1.0 - exp(-6.0 * delta))
 	_dust.emitting = driver != 0 and absf(moving) > 5.0 and _hero.global_position.y < 6.0
-	_smoke.emitting = armor < ARMOR * 0.4
-	_engine.pitch_scale = 0.75 + absf(_shown_speed) / BOOST_SPEED * 1.35 + (0.2 if is_boosting else 0.0)
-	_recoil = move_toward(_recoil, 0.0, delta * 9.0)
 	_gun.rotation.y = lerp_angle(_gun.rotation.y, (_aim.x - _yaw) if driver != 0 else 0.0, 1.0 - exp(-22.0 * delta))
 	_barrels.rotation.x = lerp_angle(_barrels.rotation.x, _aim.y if driver != 0 else -0.1, 1.0 - exp(-22.0 * delta))
 	_barrels.position.z = _recoil * 0.05

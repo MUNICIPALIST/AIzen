@@ -1,4 +1,8 @@
 [gd_scene format=3]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/tank.tscn" id="v_tank"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/helicopter.tscn" id="v_helicopter"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/jet.tscn" id="v_jet"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/hoverbike.tscn" id="v_hoverbike"]
 [ext_resource type="Script" path="res://scenes/defense/map_ruin.gd" id="ruin"]
 [ext_resource type="PackedScene" path="res://scenes/defense/base_menu.tscn" id="base_menu"]
 [ext_resource type="Script" path="res://scenes/defense/map_style.gd" id="map_style"]
@@ -4745,6 +4749,38 @@ script = ExtResource("nav")
 
 [node name="Enemies" type="Node3D" parent="."]
 
+[node name="Helicopter1" parent="." instance=ExtResource("v_helicopter")]
+position = Vector3(-49.99, 0.06, -14.33)
+rotation = Vector3(0, -4.9916, 0)
+
+[node name="Helicopter2" parent="." instance=ExtResource("v_helicopter")]
+position = Vector3(51.91, 0.06, 14.88)
+rotation = Vector3(0, -1.8500, 0)
+
+[node name="Jet1" parent="." instance=ExtResource("v_jet")]
+position = Vector3(49.45, 0.06, -16.07)
+rotation = Vector3(0, -1.2566, 0)
+
+[node name="Jet2" parent="." instance=ExtResource("v_jet")]
+position = Vector3(-41.62, 0.06, 37.47)
+rotation = Vector3(0, -3.9794, 0)
+
+[node name="Tank1" parent="." instance=ExtResource("v_tank")]
+position = Vector3(-39.39, 0.06, -35.46)
+rotation = Vector3(0, -0.7330, 0)
+
+[node name="Tank2" parent="." instance=ExtResource("v_tank")]
+position = Vector3(40.87, 0.06, 36.80)
+rotation = Vector3(0, -3.8746, 0)
+
+[node name="Hoverbike1" parent="." instance=ExtResource("v_hoverbike")]
+position = Vector3(-3.88, 0, -14.49)
+rotation = Vector3(0, -6.0214, 0)
+
+[node name="Hoverbike2" parent="." instance=ExtResource("v_hoverbike")]
+position = Vector3(14.49, 0, -3.88)
+rotation = Vector3(0, -1.3090, 0)
+
 [node name="Rover1" parent="." instance=ExtResource("rover")]
 transform = Transform3D(-0.96598, 0, -0.25862, 0, 1, 0, 0.25862, 0, -0.96598, 3.9, 0, 14.5)
 
@@ -5814,6 +5850,30 @@ rotation = Vector3(0, -5.7596, 0)
 [node name="FuelTank33" parent="Field" groups=["navigation_source"] instance=ExtResource("f_fuel_tank")]
 position = Vector3(-44.091, 0, -152.3679)
 rotation = Vector3(0, 2, 0)
+
+[node name="Helicopter1Pad" parent="Field" instance=ExtResource("f_pad")]
+position = Vector3(-49.99, 0, -14.33)
+rotation = Vector3(0, -4.9916, 0)
+
+[node name="Helicopter2Pad" parent="Field" instance=ExtResource("f_pad")]
+position = Vector3(51.91, 0, 14.88)
+rotation = Vector3(0, -1.8500, 0)
+
+[node name="Jet1Pad" parent="Field" instance=ExtResource("f_pad")]
+position = Vector3(49.45, 0, -16.07)
+rotation = Vector3(0, -1.2566, 0)
+
+[node name="Jet2Pad" parent="Field" instance=ExtResource("f_pad")]
+position = Vector3(-41.62, 0, 37.47)
+rotation = Vector3(0, -3.9794, 0)
+
+[node name="Tank1Pad" parent="Field" instance=ExtResource("f_pad")]
+position = Vector3(-39.39, 0, -35.46)
+rotation = Vector3(0, -0.7330, 0)
+
+[node name="Tank2Pad" parent="Field" instance=ExtResource("f_pad")]
+position = Vector3(40.87, 0, 36.80)
+rotation = Vector3(0, -3.8746, 0)
 
 [node name="Gadgets" type="Node3D" parent="."]
 

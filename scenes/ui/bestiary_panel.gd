@@ -74,7 +74,7 @@ func _fill_list() -> void:
 			button.text = Bestiary.LIST[id].title
 			button.theme_type_variation = &"Slot"
 			button.custom_minimum_size = Vector2(112, 25)
-			button.add_theme_font_size_override("font_size", 12)
+			button.add_theme_font_size_override("font_size", 12 if tr(button.text).length() < 14 else 10)
 			button.clip_text = true
 			button.toggle_mode = true
 			button.button_group = group

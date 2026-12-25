@@ -39,6 +39,11 @@ const SCENES: Dictionary[String, PackedScene] = {
 	"ravager": preload("res://scenes/enemies/ravager.tscn"),
 	"mender": preload("res://scenes/enemies/mender.tscn"),
 	"reaper": preload("res://scenes/enemies/reaper.tscn"),
+	"wartank": preload("res://scenes/enemies/wartank.tscn"),
+	"gunship": preload("res://scenes/enemies/gunship.tscn"),
+	"flak": preload("res://scenes/enemies/flak.tscn"),
+	"raider": preload("res://scenes/enemies/raider.tscn"),
+	"warjet": preload("res://scenes/enemies/warjet.tscn"),
 }
 const PAD: PackedScene = preload("res://scenes/defense/tower_pad.tscn")
 const STRIKE: PackedScene = preload("res://scenes/defense/orbital_strike.tscn")
@@ -66,6 +71,7 @@ const NAMES: Dictionary[String, String] = {
 	"squad": "Отряд", "trooper": "Солдат", "grenadier": "Гранатомётчик", "shielder": "Щитоносец", "heavy": "Пулемётчик",
 	"siege": "Осадная пушка", "jammer": "Глушилка", "arachna": "БОСС АРАХНА", "dread": "БОСС ДРЕДНОУТ",
 	"ravager": "Берсерк", "mender": "Ремонтник", "reaper": "Жнец",
+	"wartank": "Вражеский танк", "gunship": "Боевой вертолёт", "flak": "Зенитка", "raider": "Налётчик", "warjet": "Бомбардировщик",
 }
 ## Боссы всегда поодиночке и выходят первыми.
 const BOSSES: Array[String] = ["boss", "arachna", "dread"]
@@ -85,6 +91,11 @@ const TIPS: Dictionary[String, String] = {
 	"ravager": "БЕРСЕРК: отбеги от круга и перепрыгни волну",
 	"mender": "РЕМОНТНИК: лечит и собирает погибших. Стреляй в баллоны на спине",
 	"reaper": "ЖНЕЦ: схватил лучом — перекат или за стену",
+	"wartank": "ТАНК: уйди из красного круга и бей в двигатель сзади",
+	"gunship": "ВЕРТОЛЁТ: целься в хвостовой винт",
+	"flak": "ЗЕНИТКА: не лети прямо, а на земле она слаба",
+	"raider": "НАЛЁТЧИКИ: кружат на багги, стреляй на опережение",
+	"warjet": "БОМБАРДИРОВЩИК: беги поперёк его пути",
 }
 
 @export var core: Structure
@@ -95,15 +106,15 @@ const TIPS: Dictionary[String, String] = {
 ## Состав волн: «кто сколько» через запятую. Можно добавить свою строку.
 @export var waves: Array[String] = [
 	"spider 4, robot 2",
-	"robot 4, spider 6, squad 1",
-	"drone 5, robot 5, bomber 2, sniper 1, squad 1",
+	"robot 4, spider 6, raider 2, squad 1",
+	"drone 5, robot 5, bomber 2, sniper 1, raider 2, squad 1",
 	"arachna 1, spider 8, robot 4, bomber 2, charger 1",
-	"drone 8, robot 8, strider 2, bomber 3, sniper 2, oracle 1, mender 1, squad 1, siege 1",
-	"spider 14, robot 8, strider 3, drone 6, bomber 4, charger 2, phantom 2, jammer 1, ravager 1, squad 1",
-	"dread 1, robot 8, drone 6, bomber 4, sniper 2, phantom 2, reaper 1, squad 1",
-	"spider 12, robot 10, strider 3, charger 3, oracle 2, jammer 2, siege 2, ravager 1, mender 1, reaper 1, squad 2",
-	"drone 12, robot 10, strider 4, phantom 3, sniper 3, bomber 6, jammer 2, siege 3, ravager 2, mender 1, reaper 2, squad 2",
-	"boss 1, strider 3, robot 10, spider 10, drone 8, bomber 5, sniper 2, charger 3, phantom 3, oracle 2, jammer 1, siege 2, ravager 1, mender 2, reaper 1, squad 2",
+	"drone 8, robot 8, strider 2, bomber 3, sniper 2, oracle 1, mender 1, gunship 1, squad 1, siege 1",
+	"spider 14, robot 8, strider 3, drone 6, bomber 4, charger 2, phantom 2, jammer 1, ravager 1, wartank 1, raider 3, squad 1",
+	"dread 1, robot 8, drone 6, bomber 4, sniper 2, phantom 2, reaper 1, gunship 1, flak 1, squad 1",
+	"spider 12, robot 10, strider 3, charger 3, oracle 2, jammer 2, siege 1, wartank 2, warjet 1, flak 1, ravager 1, mender 1, reaper 1, squad 2",
+	"drone 12, robot 10, strider 4, phantom 3, sniper 3, bomber 6, jammer 2, siege 2, wartank 2, gunship 2, warjet 1, raider 4, ravager 2, mender 1, reaper 2, squad 2",
+	"boss 1, strider 3, robot 10, spider 10, drone 8, bomber 5, sniper 2, charger 3, phantom 3, oracle 2, jammer 1, siege 1, wartank 3, gunship 2, warjet 2, flak 2, ravager 1, mender 2, reaper 1, squad 2",
 ]
 @export var start_credits: int = 250
 @export var credits_per_wave: int = 140
@@ -180,7 +191,22 @@ var _met: PackedStringArray = []
 var _purchases: Dictionary[int, Dictionary] = {}
 
 
+## Кого сервер умеет показывать игрокам. Список собираем сами: забытый в сцене
+## моб у вошедших по сети не появлялся бы вовсе.
+func _allow_mobs() -> void:
+	var spawner: MultiplayerSpawner = get_parent().get_node_or_null("RobotSpawner")
+	if spawner == null:
+		return
+	var known: Array[String] = []
+	for i in spawner.get_spawnable_scene_count():
+		known.append(spawner.get_spawnable_scene(i))
+	for scene: PackedScene in SCENES.values():
+		if scene.resource_path not in known:
+			spawner.add_spawnable_scene(scene.resource_path)
+
+
 func _ready() -> void:
+	_allow_mobs()
 	credits = start_credits
 	_first_waves = waves.duplicate()
 	_count_waves()
@@ -397,6 +423,7 @@ func _add_endless_wave() -> void:
 	text += ", sniper %d, charger %d, phantom %d, oracle %d" % [mini(1 + extra / 2, 5), mini(1 + extra / 2, 5), mini(1 + extra / 2, 6), mini(1 + extra / 3, 3)]
 	text += ", squad %d, siege %d, jammer %d" % [mini(2 + extra / 3, 4), mini(1 + extra / 2, 5), mini(1 + extra / 3, 3)]
 	text += ", ravager %d, mender %d, reaper %d" % [mini(1 + extra / 2, 5), mini(1 + extra / 3, 3), mini(1 + extra / 2, 5)]
+	text += ", wartank %d, gunship %d, flak %d, raider %d, warjet %d" % [mini(2 + extra / 3, 5), mini(1 + extra / 3, 4), mini(1 + extra / 4, 3), mini(3 + extra / 2, 8), mini(1 + extra / 4, 3)]
 	if waves.size() % 3 == 0:
 		var first: int = waves.size() / 3
 		text = "%s 1, " % BOSSES[first % 3] + text

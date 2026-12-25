@@ -308,7 +308,7 @@ func _process(delta: float) -> void:
 		var forward: Vector3 = -_camera_pivot.global_basis.z
 		_camera_pivot.global_position = body_position + Vector3.UP * eye_height + forward * eye_forward
 	else:
-		_camera_pivot.global_position = body_position + Vector3.UP * (camera_height if vehicle == null else 2.7)
+		_camera_pivot.global_position = body_position + Vector3.UP * (camera_height if vehicle == null else vehicle.camera_height)
 	_update_camera_zoom(delta)
 	_update_recoil(delta)
 	_update_pointer()
@@ -395,8 +395,8 @@ func board(rover: Rover) -> void:
 	vehicle = rover
 	_walk_shape = _collision.shape
 	var body := CapsuleShape3D.new()
-	body.radius = 0.95
-	body.height = 3.5
+	body.radius = rover.body_radius
+	body.height = rover.body_length
 	_collision.shape = body
 	_visual.rotation.y = rover.global_rotation.y
 	_turn_wide_body()
@@ -419,6 +419,8 @@ func board(rover: Rover) -> void:
 func leave_vehicle() -> void:
 	if vehicle == null:
 		return
+	var width: float = vehicle.body_radius - 0.95
+	var length: float = (vehicle.body_length - 3.5) * 0.5
 	vehicle = null
 	_collision.shape = _walk_shape
 	_collision.rotation = Vector3.ZERO
@@ -427,19 +429,19 @@ func leave_vehicle() -> void:
 	set_collision_mask_value(5, true)
 	_visual.visible = not (is_hidden and _is_foe())
 	if is_local:
-		teleport(_find_exit())
+		teleport(_find_exit(width, length))
 		_apply_view()
 		_wait_for_trigger_release = true
 		get_tree().call_group("rover_view", "show_rover", null)
 
 
 ## Слева, справа, сзади, спереди, а если тесно — на крышу.
-func _find_exit() -> Vector3:
+func _find_exit(width: float, length: float) -> Vector3:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _walk_shape
 	query.exclude = [get_rid()]
 	query.collision_mask = WORLD_LAYER | HERO_LAYER
-	for side: Vector3 in [Vector3(-2.1, 0, 0), Vector3(2.1, 0, 0), Vector3(0, 0, 3.0), Vector3(0, 0, -3.0)]:
+	for side: Vector3 in [Vector3(-2.1 - width, 0, 0), Vector3(2.1 + width, 0, 0), Vector3(0, 0, 3.0 + length), Vector3(0, 0, -3.0 - length)]:
 		var place: Vector3 = global_position + side.rotated(Vector3.UP, _visual.rotation.y) + Vector3.UP * 0.15
 		query.transform.origin = place + Vector3.UP * (_stand_height / 2.0 + 0.05)
 		# За стену не выходим.
@@ -451,7 +453,7 @@ func _find_exit() -> Vector3:
 
 ## Лежачая капсула длиной с машину поворачивается вместе с ней.
 func _turn_wide_body() -> void:
-	_collision.position = Vector3.UP * 1.0
+	_collision.position = Vector3.UP * vehicle.body_height
 	_collision.rotation = Vector3(PI / 2.0, _visual.rotation.y, 0.0)
 
 
@@ -1069,6 +1071,10 @@ func set_fire_speed(value: float) -> void:
 
 
 ## Куда смотрит прицел: точка на стене, на земле или на враге.
+func get_blaster() -> Blaster:
+	return _blaster
+
+
 func get_look_point() -> Vector3:
 	return _find_aim_point()
 
@@ -1151,7 +1157,7 @@ func _find_aim_point() -> Vector3:
 	# Луч начинаем рядом с героем, а не от камеры: иначе можно «попасть»
 	# в предмет, который стоит между камерой и героем.
 	var from: Vector3 = _spring_arm.global_position
-	var to: Vector3 = from - _camera.global_basis.z * AIM_RANGE
+	var to: Vector3 = from - _camera.global_basis.z * (AIM_RANGE if vehicle == null else vehicle.shot_range)
 	var hit: Dictionary = Blaster.cast_precise(get_world_3d(), from, to, [get_rid()], team)
 	return hit.position if hit else to
 
@@ -1180,8 +1186,8 @@ func _update_camera_zoom(delta: float) -> void:
 	if vehicle:
 		_view_model.hide()
 		_camera.attributes = null
-		var part: float = vehicle.get_speed() / Rover.BOOST_SPEED
-		_spring_arm.spring_length = lerpf(_spring_arm.spring_length, 6.6 + part * 1.6, weight * 0.4)
+		var part: float = vehicle.get_speed() / vehicle.get_top_speed()
+		_spring_arm.spring_length = lerpf(_spring_arm.spring_length, vehicle.camera_distance + part * 1.6, weight * 0.4)
 		_spring_arm.position.x = lerpf(_spring_arm.position.x, 0.0, weight)
 		_camera.fov = lerpf(_camera.fov, camera_fov + part * 16.0, weight * 0.5)
 		return

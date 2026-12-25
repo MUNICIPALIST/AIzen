@@ -1,0 +1,82 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/vehicles/flyer.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/jet.glb" id="2"]
+[ext_resource type="AudioStream" path="res://assets/audio/jet_engine.wav" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/rover_shoot.wav" id="4"]
+[ext_resource type="AudioStream" path="res://assets/audio/bomb_drop.wav" id="5"]
+[ext_resource type="Resource" path="res://scenes/vehicles/jet_bomb.tres" id="6"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(4.4, 3.0, 9.5)
+
+[node name="Jet" type="Node3D"]
+script = ExtResource("1")
+title = "Реактивный штурмовик"
+help = "E — выйти     W и S — газ и тормоз     Пробел и Ctrl — выше и ниже     ЛКМ — пушка     ПКМ — бомбы     Shift — форсаж"
+price = 600
+max_armor = 110
+reach = 6.6
+max_speed = 44.0
+boost_speed = 62.0
+acceleration = 17.0
+can_drift = false
+shot_damage = 6
+shot_interval = 0.07
+shot_heat = 0.022
+shot_range = 280.0
+gun_place = Vector3(0, 1.28, -4)
+barrel_gap = 0.08
+heavy_title = "Бомбы"
+heavy_count = 6
+heavy_gap = 0.13
+heavy_reload = 7.0
+heavy_size = 2.6
+body_length = 8.6
+body_radius = 1.4
+body_height = 1.7
+camera_height = 4.6
+camera_distance = 13.5
+is_jet = true
+turn_rate = 1.5
+lift_speed = 12.0
+ceiling = 58.0
+gun_cone = 0.35
+heavy = ExtResource("6")
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 16
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 1.55, 0)
+shape = SubResource("shape")
+
+[node name="Engine" type="AudioStreamPlayer3D" parent="."]
+position = Vector3(0, 1.2, 0)
+stream = ExtResource("3")
+volume_db = -8.0
+unit_size = 9.0
+max_distance = 120.0
+max_polyphony = 4
+bus = &"SFX"
+
+[node name="Shot" type="AudioStreamPlayer3D" parent="."]
+position = Vector3(0, 1.2, 0)
+stream = ExtResource("4")
+volume_db = -6.0
+unit_size = 12.0
+max_distance = 110.0
+max_polyphony = 4
+bus = &"SFX"
+
+[node name="Heavy" type="AudioStreamPlayer3D" parent="."]
+position = Vector3(0, 1.2, 0)
+stream = ExtResource("5")
+volume_db = -2.0
+unit_size = 22.0
+max_distance = 190.0
+max_polyphony = 4
+bus = &"SFX"

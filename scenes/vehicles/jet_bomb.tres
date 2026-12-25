@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scenes/weapons/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Авиабомба"
+head_factor = 1.0
+max_range = 260.0
+shell = 2
+damage = 36
+blast_radius = 7.0
+ruin = 9.0
