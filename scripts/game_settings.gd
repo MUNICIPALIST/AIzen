@@ -46,6 +46,12 @@ static func load_file() -> void:
 	last_mode = str(file.get_value(SECTION, "last_mode", last_mode))
 	last_team = clampi(int(file.get_value(SECTION, "last_team", last_team)), -1, 1)
 	difficulty = clampi(int(file.get_value(SECTION, "difficulty", difficulty)), 0, Difficulty.LEVELS.size() - 1)
+	# Номера уровней поменялись в 0.16.1: старый выбор начинаем заново.
+	if int(file.get_value("graphics", "set", 0)) < 2:
+		Graphics.set_level(Graphics.DEFAULT_LEVEL)
+		if file.has_section("graphics"):
+			file.erase_section("graphics")
+	Graphics.target_fps = maxi(int(file.get_value("graphics", "target_fps", Graphics.target_fps)), 0)
 	for id: String in Graphics.OPTIONS:
 		Graphics.set_option(id, int(file.get_value("graphics", id, Graphics.values[id])))
 	nickname = Nickname.clean(str(file.get_value(SECTION, "nickname", nickname)))
@@ -66,6 +72,8 @@ static func save_file() -> void:
 	file.set_value(SECTION, "last_team", last_team)
 	file.set_value(SECTION, "difficulty", difficulty)
 	file.set_value(SECTION, "nickname", nickname)
+	file.set_value("graphics", "set", 2)
+	file.set_value("graphics", "target_fps", Graphics.target_fps)
 	for id: String in Graphics.OPTIONS:
 		file.set_value("graphics", id, Graphics.values[id])
 	file.save(PATH)
@@ -73,7 +81,6 @@ static func save_file() -> void:
 
 ## Применяет настройки к окну и звуку. FPS и мышь читают их сами.
 static func apply(window: Window) -> void:
-	window.scaling_3d_scale = render_scale
 	Graphics.apply(window)
 	AudioServer.set_bus_volume_db(0, linear_to_db(volume))
 	AudioServer.set_bus_mute(0, is_zero_approx(volume))

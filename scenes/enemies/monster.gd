@@ -175,7 +175,6 @@ func _prepare_model() -> void:
 		if _player.has_animation(clip):
 			_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D", true, false):
-		mesh.material_overlay = _flash_material
 		if tint != Color.WHITE or glow != Color.WHITE:
 			var material: BaseMaterial3D = mesh.mesh.surface_get_material(0).duplicate()
 			material.albedo_color = tint

@@ -5,7 +5,16 @@ extends CanvasLayer
 ## Как часто обновлять число, в секундах. Чаще — трудно прочитать.
 const UPDATE_INTERVAL: float = 0.25
 
+## Как часто проверять, хватает ли кадров.
+const WATCH_TIME: float = 1.0
+
 var _time_left: float = 0.0
+var _watch: float = 0.0
+var _frames: int = 0
+var _gpu_time: float = 0.0
+## Пауза перед следующей попыткой сделать картинку чётче.
+var _patience: float = 0.0
+var _scene: Node
 
 @onready var _fps_label: Label = $FpsLabel
 
@@ -16,6 +25,7 @@ func _ready() -> void:
 		set_process(false)
 		hide()
 		return
+	RenderingServer.viewport_set_measure_render_time(get_window().get_viewport_rid(), true)
 	GameSettings.load_file()
 	GameSettings.apply(get_window())
 	get_tree().node_added.connect(_on_node_added)
@@ -33,6 +43,43 @@ func _process(delta: float) -> void:
 	if _time_left <= 0.0:
 		_time_left = UPDATE_INTERVAL
 		_fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+	_keep_fps(delta)
+
+
+## Держит FPS: если видеокарта не успевает, картинка считается чуть мельче,
+## а когда запас есть — снова чётче. Надписей это не касается.
+func _keep_fps(delta: float) -> void:
+	if get_tree().current_scene != _scene:
+		# После загрузки уровня первые секунды всегда медленные.
+		_scene = get_tree().current_scene
+		_watch = -4.0
+	_watch += delta
+	if Graphics.target_fps == 0 or _watch < 0.0:
+		_frames = 0
+		_gpu_time = 0.0
+		return
+	_frames += 1
+	_gpu_time += RenderingServer.viewport_get_measured_render_time_gpu(get_window().get_viewport_rid())
+	_patience -= delta
+	if _watch < WATCH_TIME:
+		return
+	var fps: float = _frames / _watch
+	var gpu: float = _gpu_time / _frames
+	var wanted: float = 1000.0 / Graphics.target_fps
+	_watch = 0.0
+	_frames = 0
+	_gpu_time = 0.0
+	var part: float = Graphics.auto_part
+	if fps < Graphics.target_fps * 0.95 and gpu > wanted * 0.85:
+		part *= clampf(sqrt(wanted * 0.88 / gpu), 0.75, 0.95)
+		_patience = 8.0
+	elif part < 1.0 and gpu < wanted * 0.76 and _patience <= 0.0:
+		part += 0.05
+		_patience = 3.0
+	part = clampf(snappedf(part, 0.05), 0.5, 1.0)
+	if not is_equal_approx(part, Graphics.auto_part) and get_window().scaling_3d_scale + 0.001 >= Graphics.MIN_SCALE:
+		Graphics.auto_part = part
+		Graphics.apply_scale(get_window())
 
 
 func _input(event: InputEvent) -> void:

@@ -9,23 +9,38 @@ const LEVEL_NAMES: Array[String] = ["Низкое", "Среднее", "Высо�
 const DEFAULT_LEVEL: int = 2
 ## Что можно менять: подпись и варианты от лёгкого к тяжёлому.
 const OPTIONS: Dictionary[String, Array] = {
-	"shadows": ["Тени", ["Простые", "Обычные", "Чёткие", "Лучшие"]],
+	"shadows": ["Тени", ["Простые", "Обычные", "Чёткие", "И от фонарей"]],
 	"occlusion": ["Мягкие тени в углах", ["Нет", "Есть", "Лучшие", "С отсветами"]],
-	"shafts": ["Лучи света в дымке", ["Нет", "Есть", "Лучшие"]],
+	"shafts": ["Лучи света в дымке", ["Нет", "Есть", "Густые"]],
 	"reflections": ["Отражения", ["Только небо", "Всё вокруг"]],
 	"smoothing": ["Гладкие края", ["Нет", "Лёгкие", "Хорошие", "Лучшие"]],
-	"detail": ["Дальность мелочей", ["Близко", "Обычно", "Далеко"]],
+	"detail": ["Мелочи на карте", ["Мало", "Обычно", "Много", "Очень много"]],
 }
 const LEVELS: Array[Dictionary] = [
 	{"shadows": 0, "occlusion": 0, "shafts": 0, "reflections": 0, "smoothing": 1, "detail": 0},
 	{"shadows": 1, "occlusion": 0, "shafts": 1, "reflections": 0, "smoothing": 2, "detail": 1},
-	{"shadows": 1, "occlusion": 1, "shafts": 1, "reflections": 0, "smoothing": 2, "detail": 1},
-	{"shadows": 3, "occlusion": 3, "shafts": 2, "reflections": 1, "smoothing": 3, "detail": 2},
+	{"shadows": 2, "occlusion": 1, "shafts": 1, "reflections": 0, "smoothing": 2, "detail": 2},
+	{"shadows": 3, "occlusion": 2, "shafts": 2, "reflections": 1, "smoothing": 2, "detail": 3},
 ]
+## Чёткость трёхмерной картинки для каждого уровня.
+const SCALES: Array[float] = [0.6, 0.8, 0.85, 1.0]
+## Какой FPS держать. Ноль — не следить.
+const TARGETS: Array[int] = [0, 60, 90, 120, 144]
+## Мельче этого картинку не делаем: станет мыльной.
+const MIN_SCALE: float = 0.6
 ## Во сколько раз дальше видно камни, хлам и кабели.
-const DETAIL_RANGE: Array[float] = [0.6, 1.0, 1.7]
+const DETAIL_RANGE: Array[float] = [0.4, 0.8, 1.0, 1.7]
+## Сколько снежинок в воздухе.
+const SNOW_AMOUNT: Array[float] = [0.3, 0.8, 1.2, 2.0]
+## Сколько луж замёрзло на дорогах.
+const ICE_AMOUNT: Array[float] = [0.0, 0.35, 0.5, 1.0]
+## До какого расстояния светят фонари.
+const LAMP_RANGE: Array[float] = [18.0, 26.0, 34.0, 48.0]
 
 static var values: Dictionary = LEVELS[DEFAULT_LEVEL].duplicate()
+static var target_fps: int = 90
+## Насколько игра сама уменьшила чёткость, чтобы удержать FPS.
+static var auto_part: float = 1.0
 
 
 ## Какой готовый уровень сейчас включён, или CUSTOM.
@@ -37,30 +52,38 @@ static func get_level() -> int:
 static func set_level(level: int) -> void:
 	if level < LEVELS.size():
 		values = LEVELS[level].duplicate()
+		GameSettings.render_scale = SCALES[level]
+		auto_part = 1.0
 
 
 static func set_option(id: String, value: int) -> void:
 	values[id] = clampi(value, 0, OPTIONS[id][1].size() - 1)
 
 
+static func apply_scale(window: Window) -> void:
+	window.scaling_3d_scale = clampf(GameSettings.render_scale * auto_part, MIN_SCALE, 1.0)
+	# Картинку, посчитанную мельче экрана, FSR увеличивает чётче обычного.
+	window.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if window.scaling_3d_scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+	window.fsr_sharpness = 0.2
+
+
 static func apply(window: Window) -> void:
+	apply_scale(window)
 	var shadows: int = values.shadows
-	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][shadows], true)
-	RenderingServer.directional_soft_shadow_filter_set_quality([1, 2, 3, 3][shadows])
-	RenderingServer.positional_soft_shadow_filter_set_quality([1, 2, 2, 3][shadows])
-	window.positional_shadow_atlas_size = [2048, 4096, 4096, 8192][shadows]
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 4096][shadows], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality([1, 2, 2, 3][shadows])
+	RenderingServer.positional_soft_shadow_filter_set_quality([1, 2, 2, 2][shadows])
+	window.positional_shadow_atlas_size = [1024, 2048, 2048, 4096][shadows]
 	var smoothing: int = values.smoothing
 	window.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_SMAA][smoothing]
 	window.msaa_3d = Viewport.MSAA_2X if smoothing == 3 else Viewport.MSAA_DISABLED
-	# Картинку, посчитанную мельче экрана, FSR увеличивает чётче обычного.
-	window.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if window.scaling_3d_scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
-	window.mesh_lod_threshold = [3.0, 1.0, 0.6][values.detail]
-	window.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_16X][values.detail]
+	window.mesh_lod_threshold = [4.0, 2.0, 1.5, 1.0][values.detail]
+	window.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X][values.detail]
 	var quality: int = maxi(int(values.occlusion) - 1, 0)
 	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM, RenderingServer.ENV_SSAO_QUALITY_MEDIUM][quality], true, 0.5, 2, 45.0, 120.0)
 	RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_LOW, true, 0.5, 3, 45.0, 120.0)
 	if values.shafts == 2:
-		RenderingServer.environment_set_volumetric_fog_volume_size(112, 72)
+		RenderingServer.environment_set_volumetric_fog_volume_size(96, 64)
 	else:
 		RenderingServer.environment_set_volumetric_fog_volume_size(64, 56)
 	var tree: SceneTree = window.get_tree()
@@ -94,3 +117,21 @@ static func apply_world(world: WorldEnvironment) -> void:
 
 static func get_detail_range() -> float:
 	return DETAIL_RANGE[values.detail]
+
+
+## Солнце и фонари: у каждого уровня свои тени и своя дальность.
+static func apply_lights(sun: DirectionalLight3D, lamps: Array[Node]) -> void:
+	var shadows: int = values.shadows
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if shadows == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = [38.0, 70.0, 80.0, 110.0][shadows]
+	var reach: float = LAMP_RANGE[values.detail]
+	for lamp: Light3D in lamps:
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = reach
+		lamp.distance_fade_length = 10.0
+		lamp.distance_fade_shadow = 20.0
+		lamp.shadow_enabled = shadows == 3
+		# В густой дымке вокруг фонарей видно сияние.
+		lamp.light_volumetric_fog_energy = 2.2 if values.shafts == 2 else 1.0
+		if lamp is OmniLight3D:
+			lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID

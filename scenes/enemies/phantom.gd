@@ -44,7 +44,6 @@ func _show_cloak(value: bool) -> void:
 	is_cloaked = value
 	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = CLOAK if value else null
-		mesh.material_overlay = null if value else _flash_material
 	if value:
 		for child: Node in get_children():
 			if child is HealthBar:

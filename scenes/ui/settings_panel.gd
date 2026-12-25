@@ -5,6 +5,7 @@ extends Control
 
 ## Списки качества картинки: сначала общий, потом по одному на каждую часть.
 var _level: OptionButton
+var _target: OptionButton
 var _options: Dictionary[String, OptionButton] = {}
 
 @onready var _fullscreen: CheckButton = %Fullscreen
@@ -29,6 +30,8 @@ func _ready() -> void:
 	for id: String in Graphics.OPTIONS:
 		_options[id] = _add_row(Graphics.OPTIONS[id][0], Graphics.OPTIONS[id][1])
 		_options[id].item_selected.connect(_choose_option.bind(id))
+	_target = _add_row("Держать FPS", Graphics.TARGETS.map(func(fps: int) -> String: return "Не следить" if fps == 0 else str(fps)))
+	_target.item_selected.connect(_choose_target)
 	refresh()
 	for button: CheckButton in [_fullscreen, _vsync, _show_fps, _shake, _voice]:
 		button.toggled.connect(func(_is_on: bool) -> void: _change())
@@ -53,6 +56,13 @@ func _add_row(title: String, choices: Array) -> OptionButton:
 
 func _choose_level(index: int) -> void:
 	Graphics.set_level(index)
+	_apply_graphics()
+
+
+## Если кадров мало, игра сама чуть уменьшит чёткость, и наоборот.
+func _choose_target(index: int) -> void:
+	Graphics.target_fps = Graphics.TARGETS[index]
+	Graphics.auto_part = 1.0
 	_apply_graphics()
 
 
@@ -95,6 +105,7 @@ func refresh() -> void:
 	_music.set_value_no_signal(GameSettings.music_volume)
 	_mouse.set_value_no_signal(GameSettings.mouse_speed)
 	_level.select(Graphics.get_level())
+	_target.select(maxi(Graphics.TARGETS.find(Graphics.target_fps), 0))
 	for id: String in _options:
 		_options[id].select(Graphics.values[id])
 	_update_labels()
@@ -106,7 +117,9 @@ func _change() -> void:
 	GameSettings.show_fps = _show_fps.button_pressed
 	GameSettings.shake = _shake.button_pressed
 	GameSettings.voice = _voice.button_pressed
-	GameSettings.render_scale = _sharpness.value
+	if not is_equal_approx(GameSettings.render_scale, _sharpness.value):
+		GameSettings.render_scale = _sharpness.value
+		Graphics.auto_part = 1.0
 	GameSettings.volume = _volume.value
 	GameSettings.music_volume = _music.value
 	GameSettings.mouse_speed = _mouse.value

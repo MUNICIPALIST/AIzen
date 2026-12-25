@@ -16,6 +16,8 @@ uniform sampler2D noise_texture : filter_linear_mipmap, repeat_enable;
 uniform vec4 area = vec4(-36.5, -52.5, 73.0, 105.0);
 // Разметка вокруг реактора: радиус кольца, ноль — без разметки.
 uniform float ring = 0.0;
+// Сколько на дорогах замёрзших луж: зависит от качества картинки.
+uniform float wet : hint_range(0.0, 1.0) = 0.5;
 
 varying vec3 world_point;
 
@@ -95,7 +97,7 @@ void fragment() {
 	vec3 normal = mix(texture(snow_normal, p / 5.0).rgb, texture(road_normal, p / 5.0).rgb, road);
 	normal.xy += slope;
 	// Местами на бетоне лёд, он блестит.
-	float ice = smoothstep(0.55, 0.62, middle * 0.85 + small * 0.15) * road;
+	float ice = smoothstep(0.6 - wet * 0.1, 0.65 - wet * 0.1, middle * 0.85 + small * 0.15) * road;
 	// Лёд ровный: неровности бетона под ним не видны, а сам он темнее.
 	normal = mix(normal, vec3(0.5, 0.5, 1.0), ice * 0.9);
 	ALBEDO *= mix(vec3(1.0), vec3(0.5, 0.56, 0.62), ice);

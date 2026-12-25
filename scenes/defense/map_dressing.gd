@@ -79,6 +79,7 @@ func _ready() -> void:
 			_pile_snow(child as Node3D)
 	_place_barriers()
 	_scatter_stones()
+	_scatter_crumbs()
 	for i in range(0, cables.size() - 1, 2):
 		_lay_cable(cables[i], cables[i + 1])
 	_flush()
@@ -87,7 +88,12 @@ func _ready() -> void:
 
 ## Дальше или ближе видно мелочи: зависит от качества картинки.
 func refresh_graphics() -> void:
+	var ground: ShaderMaterial = (get_parent().get_node("Geometry/Ground") as CSGBox3D).material as ShaderMaterial
+	if ground:
+		ground.set_shader_parameter("wet", Graphics.ICE_AMOUNT[Graphics.values.detail])
+	var detail: int = Graphics.values.detail
 	for thing: GeometryInstance3D in find_children("*", "GeometryInstance3D", false, false):
+		thing.visible = detail >= int(thing.get_meta("layer", 0))
 		if not thing.has_meta("range"):
 			thing.set_meta("range", thing.visibility_range_end)
 		thing.visibility_range_end = thing.get_meta("range") * Graphics.get_detail_range()
@@ -218,6 +224,22 @@ func _scatter_stones() -> void:
 			_add("Drift%d" % _random.randi_range(0, 2), spot, _random.randf() * TAU, Vector3(big * 3.4, big * 0.32, big * 2.6))
 
 
+## Каменная крошка и снежные кочки: их видно только на высоком качестве.
+func _scatter_crumbs() -> void:
+	for i in stones * 6:
+		var spot := Vector3(_random.randf_range(-1, 1) * half_size.x, 0, _random.randf_range(-1, 1) * half_size.y)
+		if spot.length() < 12.0 or not _is_free(spot, 0.15):
+			continue
+		var layer: int = 2 if i % 3 == 0 else 3
+		if _random.randf() < 0.3:
+			var wide: float = _random.randf_range(0.5, 1.3)
+			_add("Drift%d" % _random.randi_range(0, 2), spot, _random.randf() * TAU, Vector3(wide * 1.5, wide * 0.16, wide), layer)
+			continue
+		for k in _random.randi_range(2, 6):
+			var away := Vector3(_random.randfn(0, 0.45), 0, _random.randfn(0, 0.45))
+			_add("Rock%d" % _random.randi_range(0, 3), spot + away, _random.randf() * TAU, Vector3.ONE * _random.randf_range(0.07, 0.26), layer)
+
+
 func _is_free(spot: Vector3, radius: float) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()
@@ -266,9 +288,9 @@ func _lay_cable(from: Vector2, to: Vector2) -> void:
 
 
 ## Записывает вещь в очередь: одинаковые рисуются одним махом.
-func _add(kind: String, spot: Vector3, turn: float, size: Vector3) -> void:
+func _add(kind: String, spot: Vector3, turn: float, size: Vector3, layer: int = 0) -> void:
 	# Карта разбита на квадраты, чтобы не рисовать то, что за спиной.
-	var key := [kind, floori(spot.x / 24.0), floori(spot.z / 24.0)]
+	var key := [kind, floori(spot.x / 24.0), floori(spot.z / 24.0), layer]
 	if not _batches.has(key):
 		_batches[key] = [] as Array[Transform3D]
 	_batches[key].append(Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(size), spot))
@@ -286,9 +308,10 @@ func _flush() -> void:
 			multi.set_instance_transform(i, places[i])
 		var instance := MultiMeshInstance3D.new()
 		instance.multimesh = multi
+		instance.set_meta("layer", key[3])
 		if kind == "Barrier":
 			instance.material_overlay = CAP
-		instance.visibility_range_end = 90.0 if kind.begins_with("Drift") or kind == "Barrier" else FAR
+		instance.visibility_range_end = 90.0 if kind.begins_with("Drift") or kind == "Barrier" else FAR if key[3] == 0 else 32.0
 		if kind.begins_with("Drift") or kind.begins_with("Rock"):
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(instance)

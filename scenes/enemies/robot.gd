@@ -128,6 +128,8 @@ var _target: PhysicsBody3D
 var _attack_timer: float = 0.0
 var _repath_timer: float = 0.0
 var _flash_tween: Tween
+var _meshes: Array[MeshInstance3D] = []
+var _overlay_now: Material = null
 var _last_health: int
 var _charge_time: float = 0.0
 ## Замороженный робот медленнее: 1 — обычная скорость, 0.5 — вдвое ниже.
@@ -185,6 +187,7 @@ func _ready() -> void:
 	if Network.is_bases:
 		_paint_team()
 	_prepare_model()
+	_lighten_model()
 	_last_health = health.current
 	health.changed.connect(_on_health_changed)
 	health.died.connect(_die)
@@ -203,6 +206,33 @@ func _ready() -> void:
 	for i in WAKE_UP_FRAMES:
 		await get_tree().physics_frame
 	set_physics_process(true)
+
+
+func _process(_delta: float) -> void:
+	_show_overlay()
+
+
+## Плёнка для вспышки видна доли секунды. Если держать её на модели всегда,
+## враг рисуется дважды, поэтому надеваем её только на это время.
+func _show_overlay() -> void:
+	var wanted: Material = null
+	if not is_cloaked and (_flash_material.albedo_color.a > 0.004 or _flash_material.next_pass):
+		wanted = _flash_material
+	if wanted == _overlay_now:
+		return
+	_overlay_now = wanted
+	for mesh in _meshes:
+		if is_instance_valid(mesh):
+			mesh.material_overlay = wanted
+
+
+## Мелкие детали не отбрасывают тень: её всё равно не разглядеть.
+func _lighten_model() -> void:
+	_meshes.assign($Visual/Model.find_children("*", "MeshInstance3D", true, false))
+	for mesh in _meshes:
+		var size: Vector3 = mesh.mesh.get_aabb().size * mesh.global_basis.get_scale().abs() if mesh.mesh else Vector3.ZERO
+		if size.length() < 0.45:
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _physics_process(delta: float) -> void:
@@ -892,7 +922,6 @@ func _paint_team() -> void:
 ## Надевает на модель собственный материал и плёнку для вспышки.
 func _prepare_model() -> void:
 	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D"):
-		mesh.material_overlay = _flash_material
 		for i in mesh.mesh.get_surface_count():
 			if mesh.mesh.surface_get_material(i) == MATERIAL:
 				mesh.set_surface_override_material(i, _material)

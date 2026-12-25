@@ -73,11 +73,16 @@ func _ready() -> void:
 	world.adjustment_enabled = true
 	world.adjustment_contrast = 1.18
 	world.adjustment_saturation = 1.12
-	_apply()
+	refresh_graphics()
 
 
 ## Игрок сменил качество картинки.
 func refresh_graphics() -> void:
+	var lamps: Array[Node] = []
+	for root: String in ["Decor", "Crystals", "Gadgets"]:
+		if get_parent().has_node(root):
+			lamps.append_array(get_parent().get_node(root).find_children("*", "Light3D", true, false))
+	Graphics.apply_lights(sun, lamps)
 	_apply()
 
 
@@ -121,7 +126,7 @@ func _apply() -> void:
 	# С лучами света часть дымки становится объёмной: обычной нужно меньше.
 	var has_shafts: bool = world.volumetric_fog_enabled
 	world.fog_density = _now.mist * (lerpf(0.55, 1.0, _now.gale) if has_shafts else 1.0)
-	world.volumetric_fog_density = 0.004 + _now.mist * 0.4
+	world.volumetric_fog_density = (0.004 + _now.mist * 0.4) * (1.5 if Graphics.values.shafts == 2 else 1.0)
 	world.volumetric_fog_albedo = (_now.fog as Color).lightened(0.4)
 	world.volumetric_fog_anisotropy = 0.62
 	world.volumetric_fog_length = 80.0
@@ -134,7 +139,7 @@ func _apply() -> void:
 		_sky.set_shader_parameter(id, _now[id])
 	_sky.set_shader_parameter("mountains", _now.middle.darkened(0.2))
 	_sky.set_shader_parameter("clouds", (_now.fog as Color).lightened(0.35 * clampf(_now.power, 0.0, 1.0)))
-	snowfall.amount_ratio = _now.snow
+	snowfall.amount_ratio = minf(_now.snow * Graphics.SNOW_AMOUNT[Graphics.values.detail], 1.0)
 	snowfall.speed_scale = 1.0 + _now.gale * 2.2
 	_gale.emitting = _now.gale > 0.05
 	_gale.amount_ratio = clampf(_now.gale, 0.05, 1.0)
