@@ -266,7 +266,9 @@ func _control_by_player() -> bool:
 ## Наводится сама. Возвращает true, когда пора стрелять.
 func _control_by_itself(delta: float) -> bool:
 	_search_time -= delta
-	if _search_time <= 0.0 or not _is_good_target(_target):
+	if not is_instance_valid(_target):
+		_target = null
+	if _search_time <= 0.0 or _target == null or not _is_good_target(_target):
 		_search_time = 0.25
 		_target = _find_target()
 	if _target == null:
@@ -477,7 +479,7 @@ func _hurt(victim: Object, power: int) -> void:
 func _strike_chain() -> void:
 	var from: Vector3 = _model.get_muzzle()
 	var struck: Array = []
-	var victim: CharacterBody3D = _target if driver == 0 else _find_chain_target(_aim.global_position - _aim.global_basis.z * get_reach() * 0.6, get_reach() * 0.7, struck)
+	var victim: CharacterBody3D = (_target if is_instance_valid(_target) else null) if driver == 0 else _find_chain_target(_aim.global_position - _aim.global_basis.z * get_reach() * 0.6, get_reach() * 0.7, struck)
 	var power: int = _get_damage(DAMAGE[kind])
 	for i in TESLA_TARGETS + level - 1:
 		if not is_instance_valid(victim):

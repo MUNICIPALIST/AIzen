@@ -159,6 +159,9 @@ func _shoot_ray(from: Vector3, direction: Vector3, barrel_tip: Vector3, exclude:
 		hit.collider.show_hit(end)
 	if hit and (hit.collider is Cover or not hit.collider.has_method("take_damage")) and Impact.is_visible_here():
 		Impact.leave_mark(get_tree().current_scene, end, normal, weapon.beam_width)
+	if hit and weapon.blast_radius <= 0.0 and (hit.collider is StaticBody3D or hit.collider is CSGShape3D) and not hit.collider.has_method("take_damage"):
+		# Пули тоже крошат стены, только медленно.
+		get_tree().call_group("map_ruin", "chip_at", end, 0.4, maxi(roundi(weapon.damage), 1))
 	fired.emit(end, not hit.is_empty(), normal)
 
 
@@ -182,6 +185,7 @@ func _blast(center: Vector3) -> void:
 		if barrel not in _hits and barrel.global_position.distance_to(center) < weapon.blast_radius:
 			barrel.take_damage(barrel.toughness)
 	Team.hurt_others(get_tree(), center, weapon.blast_radius, team, 3, 0, 0)
+	get_tree().call_group("map_ruin", "chip_at", center, weapon.blast_radius * 0.8, roundi(weapon.damage * 3.0))
 
 
 ## Отклоняет луч в случайную сторону внутри конуса разброса.

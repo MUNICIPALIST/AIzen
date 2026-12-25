@@ -52,7 +52,6 @@ const HURRY_FROM: float = 50.0
 @export var body_half_width: float = 0.6
 
 const XRAY: Material = preload("res://scenes/enemies/xray.tres")
-const BOLT: PackedScene = preload("res://scenes/enemies/robot_bolt.tscn")
 const WRECK: PackedScene = preload("res://scenes/enemies/robot_wreck.tscn")
 const MATERIAL: StandardMaterial3D = preload("res://assets/models/robot/robot_material.tres")
 ## За сколько секунд до выстрела загораются глаза и шар у дула: это подсказка игроку.
@@ -115,6 +114,8 @@ const SEARCH_FRAMES: int = 15
 ## Ближе этого боец считает, что дошёл до точки пути.
 const ROUTE_REACH: float = 6.0
 
+## Не через preload: скрипты ссылаются друг на друга, и сцена бывала пустой.
+static var _bolt_scene: PackedScene
 var state: State = State.IDLE
 ## Летает: стены и земля ему не мешают.
 var is_flying: bool = false
@@ -841,7 +842,7 @@ func _shoot() -> void:
 ## Выпускает заряд. Сервер вызывает это сразу у всех игроков.
 @rpc("authority", "call_local", "reliable")
 func _launch_bolt(body_point: Vector3, from: Vector3, target: Vector3, power: int) -> void:
-	var bolt: RobotBolt = BOLT.instantiate()
+	var bolt: RobotBolt = make_bolt()
 	# Заряд живёт отдельно от робота: робот может погибнуть раньше.
 	get_parent().add_child(bolt)
 	bolt.shooter_title = get_title()
@@ -979,3 +980,9 @@ func _create_flash_material() -> StandardMaterial3D:
 ## Как враг называется на экране смерти. Имя берём из файла сцены.
 func get_title() -> String:
 	return ELITE_NAMES[elite] + DefenseWaves.NAMES.get(scene_file_path.get_file().get_basename(), "Робот").capitalize()
+
+
+static func make_bolt() -> RobotBolt:
+	if _bolt_scene == null:
+		_bolt_scene = load("res://scenes/enemies/robot_bolt.tscn")
+	return _bolt_scene.instantiate()

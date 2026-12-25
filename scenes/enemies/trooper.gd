@@ -229,7 +229,7 @@ func _shoot_bullet() -> void:
 func _fire_bullet(body_point: Vector3, from: Vector3, target: Vector3, power: int) -> void:
 	if state == State.DEAD:
 		return
-	var bolt: RobotBolt = BOLT.instantiate()
+	var bolt: RobotBolt = make_bolt()
 	bolt.speed = bullet_speed
 	get_parent().add_child(bolt)
 	bolt.shooter_title = get_title()

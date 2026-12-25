@@ -10,11 +10,11 @@ signal changed
 
 const MAX_LEVEL: int = 5
 ## Цена второго, третьего, четвёртого и пятого уровня.
-const PRICES: Array[int] = [400, 850, 1500, 2400]
+const PRICES: Array[int] = [300, 700, 1300, 2200]
 ## Сколько здоровья прибавляется к обычному.
 const HEALTH: Array[int] = [0, 120, 280, 480, 750]
 ## Кредитов в секунду.
-const INCOME: Array[float] = [1.0, 2.0, 3.5, 5.5, 8.0]
+const INCOME: Array[float] = [1.5, 3.0, 5.0, 7.5, 10.0]
 const RADIUS: Array[float] = [3.4, 4.4, 5.7, 5.7, 6.9]
 const HEIGHT: Array[float] = [5.0, 8.0, 8.0, 13.0, 13.0]
 ## Что открывает уровень.

@@ -91,6 +91,9 @@ func _physics_process(delta: float) -> void:
 			hit.collider.take_damage(_power * 4)
 		elif hit.collider is Structure and hit.collider.team != _boss.team:
 			hit.collider.take_robot_damage(_power)
+		else:
+			# Луч режет стены.
+			get_tree().call_group("map_ruin", "hurt_at", end, 1.4, 40)
 
 
 ## Героя проверяем каждый кадр: луч метёт быстро и мог бы проскочить.

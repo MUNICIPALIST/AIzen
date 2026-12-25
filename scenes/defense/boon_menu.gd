@@ -36,6 +36,8 @@ func _process(_delta: float) -> void:
 		_waiting += 1
 		if offer.is_empty():
 			_deal()
+	# В режиме командира справа список башен: карточки сдвигаем, чтобы не мешали.
+	offset = Vector2(-62, 74) if not _hero.is_controlled() and _hero.health.is_alive() else Vector2.ZERO
 	visible = not offer.is_empty() and waves.outcome == WaveManager.Outcome.NONE and not ArmyPanel.is_window_open(get_tree())
 
 

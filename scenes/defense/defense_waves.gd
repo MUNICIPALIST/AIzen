@@ -461,6 +461,7 @@ func _start_next_wave() -> void:
 	# За передышку башни чинятся сами.
 	for turret: Turret in get_tree().get_nodes_in_group("turrets"):
 		turret.health.restore()
+	MapRuin.heal(get_tree())
 	var gates: Array[Marker3D] = get_open_portals()
 	if wave > 1:
 		for i in WaveTwist.get_value(twist, "supplies", 1):
@@ -633,9 +634,9 @@ func _start_mission(id: int, site: String, point: Vector3, reward: int) -> void:
 func pick_ambush(squad: int) -> Array[String]:
 	var pool: Array[String] = ["spider", "spider", "robot"]
 	if wave >= 3:
-		pool.append_array(["robot", "bomber"])
+		pool.append_array(["robot", "bomber", "trooper", "trooper"])
 	if wave >= 4:
-		pool.append_array(["phantom", "phantom"])
+		pool.append_array(["phantom", "phantom", "trooper", "grenadier", "shielder"])
 	var kinds: Array[String] = []
 	for i in mini(_scale_count("spider", mini(1 + squad + wave / 3, 6)), 10):
 		kinds.append(pool.pick_random())
@@ -1145,6 +1146,7 @@ func _receive_state(cores: Array, list: Array, extra: Dictionary) -> void:
 		get_core(team).health.current = cores[team]
 	for tower: Array in list:
 		_add_tower.callv(tower)
+	MapRuin.restore(get_tree(), extra.ruin)
 	# Вошли посреди задания: ставим его сразу, остальное пришлёт сервер.
 	if extra.mission:
 		_start_mission.callv(extra.mission)
@@ -1162,7 +1164,7 @@ func _describe_extra() -> Dictionary:
 		guards[home.team] = home.guard.describe()
 		towns[home.team] = home.town.describe()
 	var mission: Mission = get_mission()
-	return {"difficulty": Difficulty.level, "guards": guards, "towns": towns, "mission": mission.describe() if mission else []}
+	return {"difficulty": Difficulty.level, "guards": guards, "towns": towns, "ruin": MapRuin.describe(get_tree()), "mission": mission.describe() if mission else []}
 
 
 func get_progress_text() -> String:

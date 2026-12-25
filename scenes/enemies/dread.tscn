@@ -76,7 +76,7 @@ shape = SubResource("CapsuleShape3D_robot")
 
 [node name="Health" type="Node" parent="."]
 script = ExtResource("2_health")
-maximum = 240
+maximum = 200
 
 [node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
 path_desired_distance = 0.6

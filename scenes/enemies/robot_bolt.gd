@@ -67,6 +67,8 @@ func _check_path(from: Vector3, to: Vector3) -> bool:
 		hit.collider.take_robot_damage(_damage)
 	elif hit.collider is Robot and hit.collider.team != _team and Network.is_host():
 		hit.collider.take_damage(_damage)
+	elif Network.is_host():
+		get_tree().call_group("map_ruin", "hurt_at", hit.position, 0.5, _damage)
 	Impact.burst(get_tree(), hit.position, hit.normal)
 	set_physics_process(false)
 	queue_free()

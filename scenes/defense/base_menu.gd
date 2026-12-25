@@ -100,7 +100,7 @@ func _add_row(id: String) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	var texts := VBoxContainer.new()
-	texts.custom_minimum_size.x = 250.0
+	texts.custom_minimum_size.x = 310.0
 	texts.add_theme_constant_override("separation", 0)
 	texts.add_child(_make_label(data[0], 17, Color.WHITE))
 	var hint: Label = _make_label("", 13, Color(0.75, 0.83, 0.92))

@@ -59,6 +59,7 @@ func _ask_damage(amount: int) -> void:
 static func hurt_all(tree: SceneTree, point: Vector3, radius: float, damage: int) -> void:
 	if not Network.is_host():
 		return
+	tree.call_group("map_ruin", "hurt_at", point, radius, damage)
 	for cover: Node in tree.get_nodes_in_group("covers"):
 		if cover is Cover and cover.global_position.distance_to(point) < radius + 1.2:
 			cover.take_damage(damage)
