@@ -12,6 +12,7 @@ const MAX_SPEED: float = 30.0
 var is_real: bool = true
 var team: int = Team.BLUE
 var damage: int = 5
+var radius: float = RADIUS
 ## Больше нуля — ракета врага: ранит героев и башни.
 var hero_damage: int = 0
 var shooter_title: String = "Ракета"
@@ -113,12 +114,12 @@ func _explode(place: Vector3) -> void:
 	if is_real:
 		for node: Node in get_tree().get_nodes_in_group("enemies"):
 			var robot := node as Robot
-			if robot and robot.team != team and robot.health.is_alive() and robot.get_aim_point().distance_to(place) < RADIUS + (1.5 if not robot.is_head_deadly else 0.0):
+			if robot and robot.team != team and robot.health.is_alive() and robot.get_aim_point().distance_to(place) < radius + (1.5 if not robot.is_head_deadly else 0.0):
 				robot.take_damage(damage)
 		if hero_damage > 0:
-			Team.hurt_by_mob(get_tree(), place, RADIUS, team, hero_damage, shooter_title)
+			Team.hurt_by_mob(get_tree(), place, radius, team, hero_damage, shooter_title)
 		else:
-			Team.hurt_others(get_tree(), place, RADIUS, team, 2, damage, damage)
-		Cover.hurt_all(get_tree(), place, RADIUS * 0.7, maxi(damage, hero_damage * 5))
+			Team.hurt_others(get_tree(), place, radius, team, 2, damage, damage)
+		Cover.hurt_all(get_tree(), place, radius * 0.7, maxi(damage, hero_damage * 5))
 	Blast.burst(get_parent(), place, 0.55)
 	queue_free()

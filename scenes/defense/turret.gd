@@ -44,6 +44,7 @@ const HEAT_POWER: float = 3.0
 const TESLA_JUMP: float = 7.0
 const TESLA_TARGETS: int = 4
 const TESLA_COLOR := Color(0.55, 0.75, 1.0)
+const PRISM_COLOR := Color(1.0, 0.5, 0.25)
 ## Под управлением игрока башня стреляет быстрее: есть смысл вселяться.
 const MANUAL_SPEED: float = 1.6
 const TURN_SPEED: float = 6.0
@@ -82,6 +83,8 @@ var kind: Kind = Kind.GUN
 ## Своя башня базы: она стоит на крепости, её нельзя ни сломать, ни продать.
 var is_fixed: bool = false
 var level: int = 1
+## Путь, выбранный на третьем уровне, см. TurretPaths. Минус один — ещё не выбран.
+var path: int = -1
 var spent: int = 0
 ## Башней управляет игрок за этим компьютером.
 var is_manual: bool = false
@@ -102,6 +105,7 @@ var _publish_time: float = 0.0
 ## Насколько разогрет лазер, от 0 до 1.
 var _heat: float = 0.0
 var _heat_target: Object
+var _burn_count: int = 0
 ## Дробная часть урона переходит на следующий выстрел.
 var _damage_rest: float = 0.0
 ## Башня оглушена глушителем и не стреляет.
@@ -114,7 +118,12 @@ var _stun_time: float = 0.0
 
 ## Дальность с учётом погоды.
 func get_reach() -> float:
-	return RANGE[kind] * range_factor * get_boost("reach")
+	return RANGE[kind] * range_factor * get_boost("reach") * get_trait("reach")
+
+
+## Число выбранного пути: множитель или количество.
+func get_trait(id: String, usual: float = 1.0) -> float:
+	return TurretPaths.get_value(kind, path, id, usual)
 
 
 ## Во сколько раз исследование базы усиливает эту башню.
@@ -157,7 +166,7 @@ func _physics_process(delta: float) -> void:
 	if _stun_time > 0.0:
 		_model.is_active = false
 		return
-	var interval: float = INTERVAL[kind] / LEVEL_SPEED[level - 1] / speed_factor / get_boost("fire") / (MANUAL_SPEED if driver != 0 else 1.0)
+	var interval: float = INTERVAL[kind] / LEVEL_SPEED[level - 1] / speed_factor / get_boost("fire") / get_trait("speed") / (MANUAL_SPEED if driver != 0 else 1.0)
 	_cooldown -= delta
 	_heat = maxf(_heat - delta * 0.6, 0.0)
 	var wants_fire: bool
@@ -212,9 +221,17 @@ func stun(time: float) -> void:
 	_stun_time = maxf(_stun_time, time)
 
 
-func upgrade() -> void:
+## Следующий уровень просит выбрать путь.
+func needs_path() -> bool:
+	return level + 1 == TurretPaths.LEVEL and path < 0 and not is_fixed
+
+
+func upgrade(chosen: int = -1) -> void:
 	spent += get_upgrade_cost()
 	level += 1
+	if chosen >= 0 and path < 0:
+		path = mini(chosen, 1)
+		TurretPaths.add_ring(self, path)
 	_model.set_level(level)
 	refresh_health()
 	if not is_fixed:
@@ -226,6 +243,8 @@ func get_refund() -> int:
 
 
 func get_title() -> String:
+	if path >= 0:
+		return "%s, уровень %d" % [TurretPaths.get_title(kind, path), level]
 	return "%s, уровень %d" % [NAMES[kind], level]
 
 
@@ -351,7 +370,7 @@ func _fire() -> void:
 	_model.fire()
 	match kind:
 		Kind.GUN:
-			_shoot_ray(1, TRACER, 0.7)
+			_shoot_ray(int(get_trait("pierce")), TRACER, 0.7)
 		Kind.RAIL:
 			_shoot_ray(8, RAIL_BEAM, 2.6)
 		Kind.MORTAR:
@@ -377,6 +396,7 @@ func _shoot_ray(pierce: int, material: Material, width: float) -> void:
 		end = from + from.direction_to(_target.get_aim_point()) * 90.0
 	var exclude: Array[RID] = _get_own_bodies()
 	var power: int = _get_damage(DAMAGE[kind])
+	var first: Robot = null
 	for i in pierce:
 		var hit: Dictionary = _cast_ray(from, end, exclude)
 		if hit.is_empty():
@@ -394,15 +414,32 @@ func _shoot_ray(pierce: int, material: Material, width: float) -> void:
 				hit.collider.take_damage(HERO_DAMAGE[kind], Player.Source.SHOT, "Башня «%s»" % NAMES[kind])
 			else:
 				hit.collider.take_damage(power)
+		if first == null and hit.collider is AnimatableBody3D:
+			first = hit.collider.get("robot")
 		exclude.append(hit.rid)
 		if i == pierce - 1:
 			end = hit.position
+	if first and get_trait("sparks", 0.0) > 0.0:
+		_spread_sparks(first, int(get_trait("sparks")), ceili(power * 0.4))
 	if Network.mode == Network.Mode.SERVER:
 		return
 	var beam: LaserBeam = LASER_BEAM.instantiate()
 	get_parent().add_child(beam)
 	beam.set_look(material, width)
 	beam.show_between(_model.get_muzzle(), end)
+
+
+## Молнии от цели к соседям: искровой заряд и призма.
+func _spread_sparks(victim: CharacterBody3D, count: int, power: int, color: Color = TESLA_COLOR) -> void:
+	var struck: Array = [victim]
+	for i in count:
+		var next: CharacterBody3D = _find_chain_target(victim.get_aim_point(), TESLA_JUMP, struck)
+		if next == null:
+			return
+		struck.append(next)
+		Lightning.strike(get_parent(), victim.get_aim_point(), next.get_aim_point(), color)
+		if _is_real() and power > 0:
+			_hurt(next, power)
 
 
 func _launch_shell() -> void:
@@ -416,16 +453,23 @@ func _launch_shell() -> void:
 			return
 		# Снаряд летит долго, поэтому бьём с упреждением.
 		point = _target.global_position + _target.velocity * MortarShell.FLIGHT_TIME
-	var shell: MortarShell = MortarShell.create()
-	shell.is_real = _is_real()
-	shell.team = team
-	get_parent().add_child(shell)
-	shell.launch(_model.get_muzzle(), point, _get_damage(DAMAGE[kind]))
+	var count: int = int(get_trait("shells"))
+	var turn: float = global_position.x + point.z
+	for i in count:
+		var shell: MortarShell = MortarShell.create()
+		shell.is_real = _is_real()
+		shell.team = team
+		shell.radius = MortarShell.RADIUS * get_trait("blast")
+		shell.flight_time = MortarShell.FLIGHT_TIME + i * 0.12
+		get_parent().add_child(shell)
+		# Кассета ложится треугольником вокруг цели.
+		var aside: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, turn + TAU * i / count) * (2.2 if count > 1 else 0.0)
+		shell.launch(_model.get_muzzle(), point + aside, _get_damage(DAMAGE[kind]))
 
 
 ## Урон с исследованием базы. Лишняя доля копится до следующего выстрела.
 func _get_damage(value: float) -> int:
-	_damage_rest += value * get_boost("damage")
+	_damage_rest += value * get_boost("damage") * get_trait("damage")
 	var whole: int = maxi(floori(_damage_rest), 0)
 	_damage_rest -= whole
 	return whole
@@ -456,14 +500,20 @@ func _burn() -> void:
 	if victim != _heat_target:
 		_heat_target = victim
 		_heat *= 0.4
-	_heat = minf(_heat + INTERVAL[kind] / LEVEL_SPEED[level - 1] / HEAT_TIME + 0.02, 1.0)
+	_heat = minf(_heat + INTERVAL[kind] / LEVEL_SPEED[level - 1] / HEAT_TIME * get_trait("heat_speed") + 0.02, 1.0)
 	_model.show_beam(trace[1], _heat)
 	if not $ShotSound.playing:
 		$ShotSound.play()
 	$ShotSound.pitch_scale = lerpf(0.85, 1.25, _heat)
+	# Призма: каждый второй раз часть луча уходит на соседей.
+	_burn_count += 1
+	var mob: Robot = victim.get("robot") if victim is AnimatableBody3D else null
+	if mob and _burn_count % 2 == 0 and get_trait("split", 0.0) > 0.0:
+		_spread_sparks(mob, int(get_trait("split")), _get_damage(DAMAGE[kind] * lerpf(1.0, HEAT_POWER, _heat)) if _is_real() else 0, PRISM_COLOR)
 	if trace[0].is_empty() or not _is_real():
 		return
-	_hurt(victim, _get_damage(DAMAGE[kind] * lerpf(1.0, HEAT_POWER, _heat)))
+	var power: int = _get_damage(DAMAGE[kind] * lerpf(1.0, HEAT_POWER * get_trait("heat"), _heat))
+	_hurt(victim, power)
 
 
 func _hurt(victim: Object, power: int) -> void:
@@ -481,18 +531,18 @@ func _strike_chain() -> void:
 	var struck: Array = []
 	var victim: CharacterBody3D = (_target if is_instance_valid(_target) else null) if driver == 0 else _find_chain_target(_aim.global_position - _aim.global_basis.z * get_reach() * 0.6, get_reach() * 0.7, struck)
 	var power: int = _get_damage(DAMAGE[kind])
-	for i in TESLA_TARGETS + level - 1:
+	for i in TESLA_TARGETS + level - 1 + int(get_trait("targets", 0.0)):
 		if not is_instance_valid(victim):
 			break
 		struck.append(victim)
 		var point: Vector3 = victim.get_aim_point()
 		Lightning.strike(get_parent(), from, point, TESLA_COLOR)
 		if victim is Robot:
-			victim.chill(0.75, 0.5)
+			victim.chill(get_trait("chill", 0.75), 0.5)
 		if _is_real():
 			_hurt(victim, power)
 		from = point
-		victim = _find_chain_target(point, TESLA_JUMP, struck)
+		victim = _find_chain_target(point, TESLA_JUMP * get_trait("jump"), struck)
 
 
 func _find_chain_target(point: Vector3, reach: float, struck: Array) -> CharacterBody3D:
@@ -514,15 +564,17 @@ func _launch_rockets() -> void:
 	if is_instance_valid(_target) and driver == 0:
 		victims.append(_target)
 	var point: Vector3 = _trace(60.0)[1]
-	for i in 1 + level:
+	var count: int = maxi(roundi((1 + level) * get_trait("rockets")), 1)
+	for i in count:
 		var victim: CharacterBody3D = _find_chain_target(point if driver != 0 else _target.get_aim_point() if is_instance_valid(_target) else point, 9.0, victims)
 		if victim:
 			victims.append(victim)
-	for i in 1 + level:
+	for i in count:
 		var rocket := HomingRocket.new()
 		rocket.is_real = _is_real()
 		rocket.team = team
 		rocket.damage = _get_damage(DAMAGE[kind])
+		rocket.radius = HomingRocket.RADIUS * get_trait("blast")
 		rocket.target = victims[i % victims.size()] if victims else null
 		rocket.point = point
 		get_parent().add_child(rocket)

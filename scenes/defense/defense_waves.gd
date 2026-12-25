@@ -808,8 +808,9 @@ func request_tower(kind: Turret.Kind, point: Vector3) -> void:
 	_ask_tower.rpc_id(1, kind, point)
 
 
-func request_upgrade(id: int) -> void:
-	_ask_upgrade.rpc_id(1, id)
+## path — какой из двух путей выбран на третьем уровне, см. TurretPaths.
+func request_upgrade(id: int, path: int = -1) -> void:
+	_ask_upgrade.rpc_id(1, id, path)
 
 
 func request_sell(id: int) -> void:
@@ -902,7 +903,7 @@ func _build_tower(kind: int, point: Vector3, team: int) -> bool:
 	if outcome != Outcome.NONE or get_place_problem(point, team) or not pay(Turret.COSTS[kind], team):
 		return false
 	_last_tower_id += 1
-	_add_tower.rpc(_last_tower_id, kind, point, 1, Turret.COSTS[kind], -1, 0, team)
+	_add_tower.rpc(_last_tower_id, kind, point, 1, Turret.COSTS[kind], -1, 0, team, -1)
 	return true
 
 
@@ -912,16 +913,21 @@ func is_tower_open(kind: int, team: int) -> bool:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _ask_upgrade(id: int) -> void:
+func _ask_upgrade(id: int, path: int) -> void:
 	var peer: int = _get_asker()
 	if peer and _is_own_tower(id, peer):
-		_improve_tower(id)
+		_improve_tower(id, path)
 
 
-func _improve_tower(id: int) -> void:
+func _improve_tower(id: int, path: int = -1) -> void:
 	var turret: Turret = _towers[id].turret
+	if not turret.needs_path():
+		path = -1
+	elif path not in [0, 1]:
+		# Компьютеру всё равно, какой путь.
+		path = randi() % 2
 	if turret.can_upgrade() and pay(turret.get_upgrade_cost(), turret.team):
-		_upgrade_tower.rpc(id)
+		_upgrade_tower.rpc(id, path)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -1074,7 +1080,7 @@ func get_place_problem(point: Vector3, _team: int = Team.BLUE) -> String:
 # --- Происходит у всех ---
 
 @rpc("authority", "call_local", "reliable")
-func _add_tower(id: int, kind: int, point: Vector3, level: int, spent: int, health: int, driver: int, team: int) -> void:
+func _add_tower(id: int, kind: int, point: Vector3, level: int, spent: int, health: int, driver: int, team: int, path: int) -> void:
 	var pad: TowerPad = PAD.instantiate()
 	pad.id = id
 	pad.name = "Tower%d" % id
@@ -1088,7 +1094,7 @@ func _add_tower(id: int, kind: int, point: Vector3, level: int, spent: int, heal
 	var turret: Turret = pad.build(kind, team)
 	turret.driver = driver
 	for i in level - 1:
-		turret.upgrade()
+		turret.upgrade(path if turret.needs_path() else -1)
 	turret.spent = spent
 	if health > 0:
 		turret.health.current = health
@@ -1099,9 +1105,9 @@ func _add_tower(id: int, kind: int, point: Vector3, level: int, spent: int, heal
 
 
 @rpc("authority", "call_local", "reliable")
-func _upgrade_tower(id: int) -> void:
+func _upgrade_tower(id: int, path: int) -> void:
 	if _towers.has(id):
-		_towers[id].turret.upgrade()
+		_towers[id].turret.upgrade(path)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1195,7 +1201,7 @@ func _describe_towers() -> Array:
 	var list: Array = []
 	for id: int in _towers:
 		var turret: Turret = _towers[id].turret
-		list.append([id, turret.kind, _towers[id].global_position, turret.level, turret.spent, turret.health.current, turret.driver, turret.team])
+		list.append([id, turret.kind, _towers[id].global_position, turret.level, turret.spent, turret.health.current, turret.driver, turret.team, turret.path])
 	return list
 
 

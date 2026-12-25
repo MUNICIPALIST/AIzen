@@ -65,7 +65,8 @@ func _ready() -> void:
 	for kind: Turret.Kind in Turret.NAMES:
 		_add_build_button(kind)
 	waves.boss_appeared.connect(_watch_boss)
-	%UpgradeButton.pressed.connect(_upgrade)
+	%UpgradeButton.pressed.connect(_upgrade.bind(0))
+	%PathButton.pressed.connect(_upgrade.bind(1))
 	%UseButton.pressed.connect(func() -> void: _use_turret(_pad.turret))
 	%SellButton.pressed.connect(_sell)
 	%StrikeButton.pressed.connect(_toggle_strike)
@@ -180,8 +181,8 @@ func _press_slot(event: InputEvent) -> void:
 			continue
 		if _pad == null:
 			_start_placing(i)
-		elif i == 0:
-			_upgrade()
+		elif i <= 1:
+			_upgrade(i)
 
 
 # --- Стройка ---
@@ -319,7 +320,7 @@ func _update_range() -> void:
 	$RangeRing.visible = kind >= 0
 	if kind >= 0:
 		$RangeRing.global_position = point + Vector3.UP * 0.2
-		$RangeRing.scale = Vector3.ONE * Turret.RANGE[kind] * Turret.range_factor * float(Turret.boosts[waves.get_team()].get("reach", 1.0))
+		$RangeRing.scale = Vector3.ONE * (_pad.turret.get_reach() if _placing < 0 else Turret.RANGE[kind] * Turret.range_factor * float(Turret.boosts[waves.get_team()].get("reach", 1.0)))
 
 
 ## Меню паузы забирает управление и возвращает его обратно.
@@ -414,8 +415,12 @@ func _select(pad: TowerPad) -> void:
 	_update_panel()
 
 
-func _upgrade() -> void:
-	waves.request_upgrade(_pad.id)
+## На третьем уровне два пути: клавиши 1 и 2. На остальных работает только 1.
+func _upgrade(path: int) -> void:
+	if _pad.turret.needs_path():
+		waves.request_upgrade(_pad.id, path)
+	elif path == 0:
+		waves.request_upgrade(_pad.id)
 
 
 func _sell() -> void:
@@ -429,6 +434,7 @@ func _update_panel() -> void:
 	%PanelTitle.text = turret.get_title() if turret else "Построить башню"
 	for button: Button in [%UpgradeButton, %UseButton, %SellButton]:
 		button.visible = turret != null
+	%PathButton.visible = turret != null and turret.needs_path()
 	for kind: Turret.Kind in _build_buttons:
 		var button: Button = _build_buttons[kind]
 		button.visible = turret == null
@@ -442,6 +448,15 @@ func _update_panel() -> void:
 	if turret:
 		%UpgradeButton.text = "1  Улучшить: %d" % turret.get_upgrade_cost() if turret.can_upgrade() else ("Лучший уровень" if turret.level >= Turret.MAX_LEVEL else "Дальше — с базой %d уровня" % (turret.level + 1))
 		%UpgradeButton.disabled = not turret.can_upgrade() or waves.credits < turret.get_upgrade_cost()
+		if turret.needs_path():
+			for i in 2:
+				var path: Dictionary = TurretPaths.LIST[turret.kind][i]
+				var button: Button = [%UpgradeButton, %PathButton][i]
+				button.text = "%d  %s: %d\n%s" % [i + 1, tr(path.title), turret.get_upgrade_cost(), tr(path.hint)]
+				button.add_theme_color_override("font_color", TurretPaths.COLORS[i].lerp(Color.WHITE, 0.35))
+			%PathButton.disabled = %UpgradeButton.disabled
+		else:
+			%UpgradeButton.remove_theme_color_override("font_color")
 		%UseButton.disabled = turret.driver != 0
 		%SellButton.text = "X  Продать: +%d" % turret.get_refund()
 
