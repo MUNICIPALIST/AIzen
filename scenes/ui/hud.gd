@@ -86,7 +86,7 @@ func _process(_delta: float) -> void:
 	var ammo: int = _hero.gun.get_ammo()
 	var magazine: int = _hero.get_weapon().magazine
 	var label: Label = $Crosshair/AmmoLabel
-	label.visible = _hero.health.is_alive() and _hero.vehicle == null
+	label.visible = _hero.health.is_alive() and _hero.vehicle == null and _hero.is_controlled()
 	# Подробный экран выше: в нём ещё и клавиши.
 	var top: float = -226.0 if HudLayout.is_full else -124.0
 	label.offset_top = top

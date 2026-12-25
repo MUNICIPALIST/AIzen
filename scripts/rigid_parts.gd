@@ -9,7 +9,7 @@ extends Resource
 ## Имя узла в исходной модели, кость и сам кусок. Пустая кость — гибкий остаток.
 @export var nodes: PackedStringArray = []
 @export var bones: PackedStringArray = []
-@export var meshes: Array[ArrayMesh] = []
+@export var meshes: Array[Mesh] = []
 
 
 ## Заменяет гибкие узлы модели кусками. Имена узлов остаются прежними.

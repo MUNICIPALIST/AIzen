@@ -40,6 +40,7 @@ var _pad: TowerPad
 var _core: Structure
 var _turret: Turret
 var _fighter := FighterView.new()
+var _big_map := BigMap.new()
 var _is_controlled: bool = true
 ## Командир выбирает, куда ударить с орбиты.
 var _is_striking: bool = false
@@ -67,6 +68,12 @@ func _ready() -> void:
 	var instruments := RoverView.new()
 	instruments.add_to_group("rover_view")
 	$UI.add_child(instruments)
+	var map_layer := CanvasLayer.new()
+	map_layer.layer = 2
+	add_child(map_layer)
+	_big_map.commander = self
+	map_layer.add_child(_big_map)
+	_big_map.visibility_changed.connect(func() -> void: $UI/Minimap.visible = not _big_map.visible)
 	add_to_group("player_ui")
 	for kind: Turret.Kind in Turret.NAMES:
 		_add_build_button(kind)
@@ -538,7 +545,7 @@ func _update_labels() -> void:
 		Mode.HERO:
 			text = "Tab — командир    V — вид    Ctrl — сесть    Z — лечь" if is_full else ""
 			if _hero.vehicle:
-				text = "E — выйти     Shift — форсаж     Пробел — занос"
+				text = tr("E — выйти     Shift — форсаж     Пробел — занос")
 			elif Rover.find_near(_hero):
 				text = "E — сесть в машину     " + text
 			elif _find_near_turret():

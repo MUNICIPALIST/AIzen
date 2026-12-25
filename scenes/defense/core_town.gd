@@ -140,10 +140,11 @@ func reset() -> void:
 ## Приводит здоровье, размеры, турели и усиления в соответствие с уровнями.
 func _apply() -> void:
 	var health: Health = _core.health
-	var gain: int = get_health() - health.maximum
+	# Прокачка не чинит: побитая база остаётся побитой на столько же процентов.
+	var share: float = float(health.current) / maxi(health.maximum, 1)
 	health.maximum = get_health()
 	if health.is_alive() and Network.is_host():
-		health.current = clampi(health.current + maxi(gain, 0), 1, health.maximum)
+		health.current = clampi(roundi(health.maximum * share), 1, health.maximum)
 	var factor: float = get_scale_factor()
 	_core.radius = RADIUS[level - 1] * factor
 	var shape: CylinderShape3D = _core.get_node("Shape").shape
