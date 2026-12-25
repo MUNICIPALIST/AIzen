@@ -48,7 +48,7 @@ func _start_server() -> void:
 
 ## Игрок загрузил уровень и просится в игру.
 @rpc("any_peer", "call_remote", "reliable")
-func _request_join(protocol: String, bases: bool = false, wished_team: int = -1) -> void:
+func _request_join(protocol: String, bases: bool = false, wished_team: int = -1, nickname: String = "", difficulty: int = Difficulty.NORMAL) -> void:
 	var id: int = multiplayer.get_remote_sender_id()
 	if not multiplayer.is_server() or _heroes.has(id):
 		return
@@ -70,7 +70,10 @@ func _request_join(protocol: String, bases: bool = false, wished_team: int = -1)
 		return
 	var slot: int = _find_free_slot(wished_team)
 	var is_first: bool = _heroes.is_empty()
-	_heroes[id] = spawner.spawn({"id": id, "slot": slot})
+	if is_first:
+		# Сложность выбирает тот, кто пришёл первым.
+		Difficulty.level = clampi(difficulty, 0, Difficulty.LEVELS.size() - 1)
+	_heroes[id] = spawner.spawn({"id": id, "slot": slot, "name": Nickname.clean(nickname)})
 	print("Вошёл игрок %d. Всего: %d" % [slot + 1, _heroes.size()])
 	waves.hero_joined(_heroes[id])
 	if is_first:
@@ -114,7 +117,7 @@ func _find_free_slot(wished_team: int) -> int:
 
 func _connect_to_server() -> void:
 	get_tree().call_group("player_ui", "show_status", "Подключаемся...")
-	multiplayer.connected_to_server.connect(func() -> void: _request_join.rpc_id(1, Network.PROTOCOL, Network.is_bases, Network.wished_team))
+	multiplayer.connected_to_server.connect(func() -> void: _request_join.rpc_id(1, Network.PROTOCOL, Network.is_bases, Network.wished_team, GameSettings.nickname, Difficulty.level))
 	multiplayer.connection_failed.connect(_leave.bind("Не удалось подключиться"))
 	multiplayer.server_disconnected.connect(_leave.bind("Связь с сервером потеряна"))
 	_open_connection()
@@ -164,6 +167,7 @@ func _create_hero(data: Dictionary) -> Node:
 	hero.name = "Hero%d" % data.id
 	hero.peer_id = data.id
 	hero.slot = data.slot
+	hero.nickname = data.name
 	hero.team = data.slot % 2 if Network.is_bases else Team.BLUE
 	hero.position = (get_child(data.slot) as Marker3D).position
 	# Своё движение каждый игрок рассчитывает сам, поэтому нет задержки.

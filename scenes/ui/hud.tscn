@@ -13,6 +13,8 @@
 [ext_resource type="AudioStream" path="res://assets/audio/ui_headkill.wav" id="snd_ui_headkill"]
 [ext_resource type="Shader" path="res://scenes/ui/scope.gdshader" id="scope"]
 
+[ext_resource type="PackedScene" path="res://scenes/ui/death_screen.tscn" id="death"]
+
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_scope"]
 shader = ExtResource("scope")
 
@@ -81,6 +83,8 @@ vertical_alignment = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 34
+
+[node name="DeathScreen" parent="." instance=ExtResource("death")]
 
 [node name="HealthBar" type="ProgressBar" parent="."]
 anchors_preset = 2

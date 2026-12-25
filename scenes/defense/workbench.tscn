@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scenes/defense/recoil_view.gd" id="recoil"]
 [ext_resource type="Script" path="res://scenes/defense/workbench.gd" id="1"]
 [ext_resource type="AudioStream" path="res://assets/audio/reload_in.wav" id="fit"]
 
@@ -64,24 +65,39 @@ theme_override_constants/separation = 20
 
 [node name="Left" type="VBoxContainer" parent="Window/Panel/Box/Columns"]
 layout_mode = 2
-custom_minimum_size = Vector2(380, 0)
+custom_minimum_size = Vector2(610, 0)
+theme_override_constants/separation = 8
 
 [node name="View" type="SubViewportContainer" parent="Window/Panel/Box/Columns/Left"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(380, 190)
+custom_minimum_size = Vector2(610, 230)
 size_flags_vertical = 3
 stretch = true
+
+[node name="Recoil" type="Control" parent="Window/Panel/Box/Columns/Left/View"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 150)
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("recoil")
+
+[node name="Places" type="HBoxContainer" parent="Window/Panel/Box/Columns/Left"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 5
 
 [node name="Stats" type="GridContainer" parent="Window/Panel/Box/Columns/Left"]
 unique_name_in_owner = true
 layout_mode = 2
-columns = 2
+columns = 4
+theme_override_constants/h_separation = 18
 theme_override_constants/v_separation = 0
 
 [node name="Slots" type="VBoxContainer" parent="Window/Panel/Box/Columns"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(290, 300)
 theme_override_constants/separation = 4
 
 [node name="Hint" type="Label" parent="Window/Panel/Box"]

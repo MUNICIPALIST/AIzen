@@ -39,7 +39,8 @@ func _ready() -> void:
 
 ## local_velocity: скорость относительно фигуры героя (минус Z — вперёд).
 ## pitch: наклон прицела в радианах, вверх — плюс.
-func update(local_velocity: Vector3, on_floor: bool, aiming: bool, pitch: float, delta: float, crouching: bool = false) -> void:
+func update(local_velocity: Vector3, on_floor: bool, aiming: bool, pitch: float, delta: float, crouching: bool = false, prone: bool = false, grip: Vector3 = Vector3.INF) -> void:
+	hero_aim.set_grip(grip, delta)
 	var weight: float = 1.0 - exp(-BLEND_SPEED * delta)
 	var ground_velocity := Vector2(local_velocity.x, -local_velocity.z)
 	var speed: float = ground_velocity.length()
@@ -48,6 +49,7 @@ func update(local_velocity: Vector3, on_floor: bool, aiming: bool, pitch: float,
 	_aim = lerpf(_aim, float(aiming), weight)
 	_air = lerpf(_air, float(not on_floor), weight)
 	hero_crouch.amount = lerpf(hero_crouch.amount, float(crouching), weight)
+	hero_crouch.prone = lerpf(hero_crouch.prone, float(prone), 1.0 - exp(-7.0 * delta))
 	_strafe = _strafe.lerp((ground_velocity / STRAFE_CLIP_SPEED).limit_length(), weight)
 
 	set("parameters/Move/blend_amount", _move)
@@ -79,9 +81,8 @@ func set_head_hidden(value: bool) -> void:
 	hero_aim.is_head_hidden = value
 
 
-## Надевает на руку насадку выбранного оружия.
+## Даёт герою в руки выбранное оружие.
 func set_weapon(weapon: WeaponData) -> void:
-	hero_aim.barrel_length = weapon.barrel_length
 	HeroGear.hold(hero_aim.get_skeleton(), weapon)
 
 
@@ -112,7 +113,8 @@ func _update_stride(ground_velocity: Vector2, ratio: float, weight: float) -> vo
 
 
 func _apply_aim(pitch: float) -> void:
-	hero_aim.weight = _aim
+	# Лёжа пушка всегда у плеча: опускать её некуда.
+	hero_aim.weight = maxf(_aim, hero_crouch.prone)
 	hero_aim.pitch = pitch
 	set("parameters/Aim/blend_amount", _aim)
 	# В прыжке ноги прыгают, а верх тела целится.

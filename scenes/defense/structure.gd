@@ -15,6 +15,15 @@ const SIEGE_FACTOR: int = 3
 
 @onready var health: Health = $Health
 
+## Щит и другая защита. Есть только у базы.
+var guard: CoreGuard
+
+
+## Создаёт защиту базы. Имя у узла одинаковое у всех: по нему сервер находит её по сети.
+func add_guard() -> void:
+	guard = CoreGuard.new()
+	add_child(guard)
+
 
 ## Точка, в которую целятся роботы.
 func get_aim_point() -> Vector3:
@@ -22,13 +31,21 @@ func get_aim_point() -> Vector3:
 
 
 func take_robot_damage(amount: int) -> void:
-	health.take_damage(amount * (SIEGE_FACTOR if Network.is_bases else 1))
+	_lose(amount * (SIEGE_FACTOR if Network.is_bases else 1))
+
+
+## Сначала удар принимает щит, остальное достаётся самой постройке.
+func _lose(amount: int) -> void:
+	if guard:
+		amount = guard.absorb(amount)
+	if amount > 0:
+		health.take_damage(amount)
 
 
 ## Чужой герой попал в постройку. Бывает только в режиме «Две базы».
 func hit_by_player(amount: int) -> void:
 	if Network.is_host():
-		health.take_damage(amount)
+		_lose(amount)
 	else:
 		_request_hit.rpc_id(1, amount)
 
@@ -39,4 +56,4 @@ func _request_hit(amount: int) -> void:
 		return
 	for hero: Player in get_tree().get_nodes_in_group("player"):
 		if hero.peer_id == multiplayer.get_remote_sender_id() and hero.team != team:
-			health.take_damage(clampi(amount, 0, 60))
+			_lose(clampi(amount, 0, 60))

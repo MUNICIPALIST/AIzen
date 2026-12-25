@@ -1,6 +1,6 @@
 class_name SkillsMenu
 extends CanvasLayer
-## Окно прокачки (T): слева навыки за очки, справа выбор способности.
+## Окно прокачки (T): вкладки с навыками за очки и вкладка выбора способности.
 ## Открывается и героем, и из режима командира. Бой при этом не останавливается.
 ## Очки у каждого свои: их дают за всё, что заработала команда.
 
@@ -10,6 +10,10 @@ extends CanvasLayer
 ## Навык -> его строка: точки ступеней, значение и кнопка.
 var _rows: Dictionary[String, Array] = {}
 var _cards: Dictionary[HeroAbilities.Kind, Button] = {}
+## Вкладка -> её кнопка и содержимое.
+var _tabs: Dictionary[String, Array] = {}
+
+const ABILITY_TAB: String = "Способность Q"
 
 ## В сетевой игре герой появляется не сразу.
 @onready var _hero: Player = Player.find_local(get_tree())
@@ -20,6 +24,8 @@ func _ready() -> void:
 	%Window.hide()
 	for group: String in HeroSkills.GROUPS:
 		_add_group(group)
+	_add_tab(ABILITY_TAB, %Right)
+	_show_tab(ABILITY_TAB)
 	for kind: HeroAbilities.Kind in HeroAbilities.TITLES:
 		_add_card(kind)
 	waves.skill_learned.connect(func(_id: String) -> void: %LearnSound.play())
@@ -88,35 +94,52 @@ func _on_match_restarted() -> void:
 
 
 func _add_group(group: String) -> void:
-	var title := Label.new()
-	title.text = group
-	title.add_theme_color_override("font_color", Color(0.45, 0.8, 1.0))
-	%Skills.add_child(title)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 6)
+	%Pages.add_child(list)
+	_add_tab(group, list)
 	for id: String in HeroSkills.GROUPS[group]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		var texts: Array = []
-		for width: float in [205.0, 80.0, 185.0]:
+		for width: float in [260.0, 100.0, 230.0]:
 			var label := Label.new()
 			label.custom_minimum_size.x = width
-			label.add_theme_font_size_override("font_size", 14)
+			label.add_theme_font_size_override("font_size", 16)
 			row.add_child(label)
 			texts.append(label)
 		texts[0].text = HeroSkills.SKILLS[id][0]
 		texts[1].add_theme_color_override("font_color", Color(1.0, 0.82, 0.3))
 		var button := Button.new()
-		button.text = "+"
-		button.custom_minimum_size = Vector2(34, 26)
+		button.text = "Улучшить"
+		button.custom_minimum_size = Vector2(120, 32)
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(waves.request_skill.bind(id))
 		row.add_child(button)
-		%Skills.add_child(row)
+		list.add_child(row)
 		_rows[id] = [texts[1], texts[2], button]
+
+
+func _add_tab(title: String, page: Control) -> void:
+	var tab := Button.new()
+	tab.text = title
+	tab.toggle_mode = true
+	tab.focus_mode = Control.FOCUS_NONE
+	tab.custom_minimum_size = Vector2(125, 36)
+	tab.pressed.connect(_show_tab.bind(title))
+	%Tabs.add_child(tab)
+	_tabs[title] = [tab, page]
+
+
+func _show_tab(title: String) -> void:
+	for other: String in _tabs:
+		(_tabs[other][0] as Button).set_pressed_no_signal(other == title)
+		(_tabs[other][1] as Control).visible = other == title
 
 
 func _add_card(kind: HeroAbilities.Kind) -> void:
 	var card := Button.new()
-	card.custom_minimum_size = Vector2(400, 54)
+	card.custom_minimum_size = Vector2(405, 50)
 	card.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	card.focus_mode = Control.FOCUS_NONE
 	card.toggle_mode = true
@@ -139,6 +162,7 @@ func _update(points: int) -> void:
 		var now: String = HeroSkills.describe(id, rank)
 		_rows[id][1].text = now if rank == maximum else "%s → %s" % [now, HeroSkills.describe(id, rank + 1)]
 		_rows[id][2].disabled = rank == maximum or points <= 0
+		_rows[id][2].text = "Готово" if rank == maximum else "Улучшить"
 	for kind: HeroAbilities.Kind in _cards:
 		_cards[kind].set_pressed_no_signal(kind == _hero.abilities.selected)
-	%AbilityTitle.text = "Способность (Q), перезарядка %d с" % HeroSkills.get_cooldown(_hero.skills)
+	%AbilityTitle.text = "Одна на выбор, менять можно в любой момент. Перезарядка %d с" % HeroSkills.get_cooldown(_hero.skills)

@@ -87,7 +87,7 @@ func hero_joined(hero: Player) -> void:
 	hero.health.died.connect(_reward.bind(HERO_BOUNTY, Team.other(hero.team)))
 	hero.health.changed.connect(func(_current: int, _maximum: int) -> void: hero.regen_wait = Player.REGEN_DELAY)
 	if Network.is_online():
-		_receive_state.rpc_id(hero.peer_id, _describe_cores(), _describe_towers())
+		_receive_state.rpc_id(hero.peer_id, _describe_cores(), _describe_towers(), _describe_extra())
 
 
 func _physics_process(delta: float) -> void:
@@ -97,7 +97,7 @@ func _physics_process(delta: float) -> void:
 	if not Network.is_host() or not _is_running or outcome != Outcome.NONE:
 		return
 	for team: int in [Team.BLUE, Team.RED]:
-		_money[team] += (income + income_growth * wave) * (bot_income_factor if is_bot(team) else 1.0) * delta
+		_money[team] += (income + income_growth * wave) * (bot_income_factor * Difficulty.get_value("bot") if is_bot(team) else 1.0) * delta
 		var whole: int = floori(_money[team])
 		_money[team] -= whole
 		_earn(whole, team)
@@ -116,6 +116,10 @@ func _physics_process(delta: float) -> void:
 
 func get_core(team: int) -> Structure:
 	return red_core if team == Team.RED else core
+
+
+func get_cores() -> Array[Structure]:
+	return [core, red_core]
 
 
 ## В команде нет людей, играет компьютер.
@@ -150,9 +154,19 @@ func _earn(amount: int, team: int) -> void:
 		blue_earned += amount
 
 
+## Компьютер покупает защиту своей базы.
+func buy_guard(item: String, team: int) -> bool:
+	var guard: CoreGuard = get_core(team).guard
+	var price: int = CoreGuard.get_price(item, guard.levels[item])
+	if price < 0 or not pay(price, team):
+		return price < 0
+	guard.set_level.rpc(item, guard.levels[item] + 1)
+	return true
+
+
 ## Премия за сбитого врага.
 func _reward(amount: int, team: int) -> void:
-	_earn(amount, team)
+	_earn(roundi(amount * (1.0 + _get_team_bonus("bounty", team))), team)
 	if team == Team.RED:
 		red_kills += 1
 	else:
@@ -251,7 +265,6 @@ func _drain_cores() -> void:
 func stop_match() -> void:
 	super()
 	robots_per_wave.clear()
-	red_core.health.restore()
 	_queues = [[], []]
 	_money = [0.0, 0.0]
 	_reset_numbers()

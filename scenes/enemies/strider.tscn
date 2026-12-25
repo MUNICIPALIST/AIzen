@@ -54,6 +54,7 @@ sight_range = 24.0
 attack_range = 14.0
 attack_interval = 2.4
 damage = 4
+barrage = 2
 bounty = 45
 aim_height = 2.4
 bolts = 2

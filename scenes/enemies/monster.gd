@@ -21,14 +21,27 @@ signal called_help(count: int)
 @export var help_count: int = 0
 @export var help_interval: float = 14.0
 
+## Прыгает на героя с такого расстояния. Ноль — не прыгает.
+@export var leap_range: float = 0.0
+## Залп по герою с неба: сколько снарядов, как часто и как далеко.
+@export var barrage: int = 0
+@export var barrage_interval: float = 11.0
+@export var barrage_range: float = 34.0
+@export var barrage_damage: int = 3
+
 @export_group("Вид")
+## Чем светится. Белый — ничем.
+@export var glow: Color = Color.WHITE
 @export var walk_clip: String = "Walk"
 ## Скорость моба, при которой анимация ходьбы идёт без ускорения.
 @export var walk_clip_speed: float = 2.0
 @export var tint: Color = Color.WHITE
 @export var blast_size: float = 0.8
 
-const BLAST: PackedScene = preload("res://scenes/defense/blast.tscn")
+const LEAP_TIME: float = 0.7
+const LEAP_COOLDOWN: float = 4.5
+const SHELL_TIME: float = 1.5
+const SHELL_RADIUS: float = 2.8
 ## Анимации, которые повторяются по кругу.
 const LOOPS: Array[String] = ["Walk", "Run", "Idle"]
 
@@ -37,6 +50,9 @@ var _age: float = randf() * 10.0
 var _side: float = [-1.0, 1.0].pick_random()
 var _help_time: float = 6.0
 var _stomp_time: float = 0.0
+var _leap_wait: float = randf_range(0.5, 2.5)
+var _leap_time: float = 0.0
+var _barrage_time: float = randf_range(3.0, 7.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -53,7 +69,78 @@ func _physics_process(delta: float) -> void:
 				called_help.emit(help_count)
 		if help_count > 0:
 			_stomp(delta)
+		if barrage > 0 and state != State.IDLE and Network.is_host():
+			_barrage_time -= delta * Difficulty.get_value("rate")
+			if _barrage_time <= 0.0:
+				_fire_barrage()
 	super(delta)
+
+
+## Паук прыгает на героя: в полёте он не сворачивает, поэтому можно отскочить.
+func _think(delta: float) -> void:
+	_leap_wait -= delta
+	if _leap_time > 0.0:
+		_leap_time -= delta
+		if _leap_time < LEAP_TIME - 0.15 and is_on_floor():
+			_leap_time = 0.0
+		if _leap_time <= 0.0 and _target is Player and _target.health.is_alive() and global_position.distance_to(_target.global_position) < 2.0:
+			_target.take_damage(damage + 1, Player.Source.MELEE, get_title())
+		return
+	super(delta)
+	if leap_range <= 0.0 or _leap_wait > 0.0 or state != State.CHASE or not _target is Player or not is_on_floor():
+		return
+	var way: Vector3 = _target.global_position - global_position
+	if absf(way.y) > 1.5 or way.length() > leap_range or way.length() < 3.0 or not _can_see_player():
+		return
+	_leap_wait = LEAP_COOLDOWN / Difficulty.get_value("rate") * randf_range(0.8, 1.3)
+	_leap_time = LEAP_TIME
+	velocity = way * Vector3(1, 0, 1) / LEAP_TIME + Vector3.UP * get_gravity().length() * LEAP_TIME * 0.5
+	_show_attack.rpc()
+
+
+## Снаряды падают с неба вокруг ближайшего героя. Красные круги видно заранее.
+func _fire_barrage() -> void:
+	_barrage_time = barrage_interval
+	var victim: Player = null
+	for hero: Player in get_tree().get_nodes_in_group("player"):
+		var distance: float = hero.global_position.distance_to(global_position)
+		if hero.team != team and hero.health.is_alive() and not hero.is_hidden and distance < barrage_range:
+			if victim == null or distance < victim.global_position.distance_to(global_position):
+				victim = hero
+	if victim == null:
+		_barrage_time = 2.0
+		return
+	var points: PackedVector3Array = []
+	for i in barrage:
+		var point: Vector3 = victim.global_position
+		if i > 0:
+			point += (Vector3.FORWARD * randf_range(2.0, 6.0)).rotated(Vector3.UP, randf() * TAU)
+		var query := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 3.0, point + Vector3.DOWN * 20.0, 1)
+		var ground: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+		points.append(ground.position if ground else point)
+	_launch_barrage.rpc(points, roundi(barrage_damage * Difficulty.get_value("damage")))
+
+
+@rpc("authority", "call_local", "reliable")
+func _launch_barrage(points: PackedVector3Array, power: int) -> void:
+	_play_once("Shoot" if _player.has_animation("Shoot") else "Attack")
+	$ShotSound.play()
+	for i in points.size():
+		var shell: MortarShell = MortarShell.create()
+		shell.is_real = Network.is_host()
+		shell.team = team
+		shell.hero_damage = maxi(power, 1)
+		shell.shooter_title = get_title()
+		shell.radius = SHELL_RADIUS
+		shell.flight_time = SHELL_TIME + i * 0.18
+		shell.arc_height = 13.0
+		get_parent().add_child(shell)
+		shell.launch(get_aim_point() + Vector3.UP * aim_height * 0.6, points[i], 0)
+		DangerZone.show_at(get_parent(), points[i], SHELL_RADIUS, shell.flight_time)
+
+
+func _can_strafe() -> bool:
+	return not is_melee and not is_flying and is_head_deadly
 
 
 ## От шагов босса дрожит земля.
@@ -82,9 +169,13 @@ func _prepare_model() -> void:
 			_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D"):
 		mesh.material_overlay = _flash_material
-		if tint != Color.WHITE:
+		if tint != Color.WHITE or glow != Color.WHITE:
 			var material: StandardMaterial3D = mesh.mesh.surface_get_material(0).duplicate()
 			material.albedo_color = tint
+			if glow != Color.WHITE:
+				material.emission_enabled = true
+				material.emission = glow
+				material.emission_energy_multiplier = 0.5
 			mesh.set_surface_override_material(0, material)
 
 
@@ -119,11 +210,15 @@ func _move(direction: Vector3, delta: float) -> void:
 
 func _shoot() -> void:
 	_show_attack.rpc()
+	if is_melee and death_blast > 0.0:
+		# Подрывник добежал.
+		health.take_damage(health.maximum)
+		return
 	if is_melee:
 		if _target is Structure:
 			_target.take_robot_damage(damage)
 		elif _target is Player:
-			_target.take_damage(damage, Player.Source.MELEE)
+			_target.take_damage(damage, Player.Source.MELEE, get_title())
 		elif _target is Robot:
 			_target.take_damage(damage)
 		return
@@ -131,7 +226,7 @@ func _shoot() -> void:
 	var body_point := Vector3(global_position.x, _muzzle.global_position.y, global_position.z)
 	for i in bolts:
 		var offset: Vector3 = side * (i - (bolts - 1) * 0.5)
-		_launch_bolt.rpc(body_point + offset, _muzzle.global_position + offset, _target.get_aim_point() + offset * 0.4)
+		_launch_bolt.rpc(body_point + offset, _muzzle.global_position + offset, _predict_aim() + offset * 0.4, damage)
 
 
 @rpc("authority", "call_local", "unreliable")
@@ -177,6 +272,4 @@ func _show_death() -> void:
 		_player.play("TurnOff", 0.05, 1.6)
 		await get_tree().create_timer(0.55, false).timeout
 	_visual.hide()
-	var blast: Blast = BLAST.instantiate()
-	get_parent().add_child(blast)
-	blast.play(get_aim_point() if is_flying else global_position, blast_size)
+	Blast.burst(get_parent(), get_aim_point() if is_flying else global_position, blast_size)

@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scenes/weapons/weapon_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/weapons/judge.glb" id="2"]
+[ext_resource type="Material" path="res://scenes/weapons/data/beam_red.tres" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/weapon_judge.wav" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "Судья"
+hint = "одно попадание — один враг, пробивает всех на линии"
+price = 700
+damage = 45
+is_one_shot = true
+fire_interval = 1.9
+max_range = 250.0
+pierce = 12
+spread = 6.0
+move_spread = 4.0
+kick = 8.0
+kick_side = 1.4
+falloff_start = 200.0
+falloff_end = 250.0
+magazine = 3
+reload_time = 3.4
+bloom = 1.5
+max_bloom = 2.0
+aim_time = 0.42
+parts = 7
+volume_db = 0.0
+beam_width = 3.4
+flash_color = Color(1, 0.25, 0.15, 1)
+barrel_tip = Vector3(0, 0.143, -1.29)
+hand_mount = Vector3(0, 0.026, -0.46)
+optic_mount = Vector3(0, 0.211, -0.09)
+grip_mount = Vector3(0, 0.062, -0.55)
+cell_mount = Vector3(0, -0.103, -0.18)
+side_mount = Vector3(0, 0.208, -0.31)
+muzzle_size = 1.5
+bolt_travel = 0.1
+is_manual = true
+pattern = PackedVector2Array(0.3, 1, -0.5, 1, 0.6, 1)
+model = ExtResource("2")
+beam_material = ExtResource("3")
+sound = ExtResource("4")

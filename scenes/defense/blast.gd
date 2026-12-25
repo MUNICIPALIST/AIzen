@@ -5,6 +5,21 @@ extends Node3D
 const BIG_SOUND: AudioStream = preload("res://assets/audio/blast_big.wav")
 
 
+## Сцену загружаем при первом взрыве, а не через preload: взрыв нужен многим
+## скриптам, они ссылаются друг на друга, и Godot отдал бы пустую сцену.
+static var _scene: PackedScene
+
+
+static func burst(parent: Node, point: Vector3, size: float) -> void:
+	if Network.mode == Network.Mode.SERVER:
+		return
+	if _scene == null:
+		_scene = load("res://scenes/defense/blast.tscn")
+	var blast: Blast = _scene.instantiate()
+	parent.add_child(blast)
+	blast.play(point, size)
+
+
 func play(point: Vector3, size: float) -> void:
 	global_position = point
 	scale = Vector3.ONE * size

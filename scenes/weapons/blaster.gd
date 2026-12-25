@@ -18,6 +18,7 @@ const BODY_FACTOR: float = 1.5
 const WEAK_SPOT_FACTOR: float = 3.0
 ## Урон, который убивает кого угодно.
 const DEADLY: float = 100000.0
+const HEAD_COLOR := Color(1.0, 0.13, 0.1)
 
 
 ## Сколько урона один выстрел нанёс одному врагу.
@@ -34,8 +35,13 @@ class Hit:
 ## Критический удар: вероятность и во сколько раз он сильнее.
 var crit_chance: float = 0.0
 var crit_power: float = 2.0
+## Прокачка: прибавка к урону и отдельно к урону по великанам.
+var damage_bonus: float = 1.0
+var giant_bonus: float = 1.0
 ## Команда того, кто держит оружие.
 var team: int = Team.BLUE
+## Как подписать стрелка на экране смерти его жертвы.
+var owner_title: String = ""
 
 const LASER_BEAM: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
 const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
@@ -80,7 +86,12 @@ func set_weapon(value: WeaponData) -> void:
 		randomizer.random_pitch = 1.08
 		randomizer.add_stream(0, weapon.sound)
 		_shot_sound.stream = randomizer
-	_shot_sound.volume_db = weapon.volume_db
+	_shot_sound.volume_db = weapon.volume_db - (12.0 if weapon.is_silent else 0.0)
+
+
+## Следующий выстрел очереди раньше обычного.
+func hurry(interval: float) -> void:
+	_cooldown = interval / fire_speed
 
 
 func can_shoot() -> bool:
@@ -128,14 +139,37 @@ func _shoot_ray(from: Vector3, direction: Vector3, barrel_tip: Vector3, exclude:
 		if hit.is_empty():
 			break
 		_add_hit(hit.collider, from, hit.position)
-		if i == weapon.pierce - 1 or not hit.collider.has_method("take_damage"):
+		if i == weapon.pierce - 1 or hit.collider is EnergyDome or not hit.collider.has_method("take_damage"):
 			end = hit.position
 			break
 		_spawn_impact(hit.position, hit.normal)
 		skipped.append(hit.rid)
 	var normal: Vector3 = hit.normal if hit else Vector3.UP
+	if weapon.blast_radius > 0.0:
+		_blast(end)
 	show_shot(barrel_tip, end, not hit.is_empty(), normal, is_first)
+	if hit and hit.collider is EnergyDome:
+		hit.collider.show_hit(end)
+	if hit and not hit.collider.has_method("take_damage") and Impact.is_visible_here():
+		Impact.leave_mark(get_tree().current_scene, end, normal, weapon.beam_width)
 	fired.emit(end, not hit.is_empty(), normal)
+
+
+## Взрыв там, куда попал луч: ранит всех рядом, кроме своих и того,
+## в кого попали прямо. Чем дальше от центра, тем слабее.
+func _blast(center: Vector3) -> void:
+	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
+		var distance: float = robot.get_aim_point().distance_to(center)
+		if robot.team == team or robot in _hits or not robot.health.is_alive() or distance > weapon.blast_radius + 0.5:
+			continue
+		var hit := Hit.new()
+		hit.damage = weapon.damage * weapon.damage_factor * lerpf(1.0, 0.45, distance / (weapon.blast_radius + 0.5))
+		hit.point = robot.get_aim_point()
+		_hits[robot] = hit
+	for barrel: ExplosiveBarrel in get_tree().get_nodes_in_group("barrels"):
+		if barrel not in _hits and barrel.global_position.distance_to(center) < weapon.blast_radius:
+			barrel.take_damage(barrel.toughness)
+	Team.hurt_others(get_tree(), center, weapon.blast_radius, team, 3, 0, 0)
 
 
 ## Отклоняет луч в случайную сторону внутри конуса разброса.
@@ -158,8 +192,9 @@ func _add_hit(target: Object, from: Vector3, point: Vector3) -> void:
 	var damage: float = weapon.damage
 	var is_head: bool = false
 	if victim is Robot or (victim is Player and Network.is_bases):
+		var zone: Zone = victim.get_zone(from, from.direction_to(point), point)
 		damage *= weapon.damage_factor * _get_falloff(from.distance_to(point))
-		match victim.get_zone(from, from.direction_to(point), point):
+		match zone:
 			Zone.HEAD:
 				is_head = true
 				damage = DEADLY if weapon.head_factor <= 0.0 else damage * weapon.head_factor
@@ -168,6 +203,8 @@ func _add_hit(target: Object, from: Vector3, point: Vector3) -> void:
 				damage *= WEAK_SPOT_FACTOR
 			Zone.BODY:
 				damage *= BODY_FACTOR
+		if weapon.is_one_shot and damage < DEADLY and (victim is Player and zone == Zone.BODY or victim is Robot and victim.is_head_deadly):
+			damage = DEADLY
 	elif not victim is Player:
 		damage *= weapon.damage_factor
 	var hit: Hit = _hits.get_or_add(victim, Hit.new())
@@ -193,6 +230,8 @@ func _deal_damage() -> void:
 
 func _hurt(victim: Object, hit: Hit) -> void:
 	var is_deadly: bool = hit.damage >= DEADLY
+	if victim is Robot and not is_deadly:
+		hit.damage *= damage_bonus * (1.0 if victim.is_head_deadly else giant_bonus)
 	var is_critical: bool = victim is Robot and not is_deadly and randf() < crit_chance
 	if is_critical:
 		hit.damage *= crit_power
@@ -213,7 +252,7 @@ func _hurt(victim: Object, hit: Hit) -> void:
 		if victim is Structure:
 			victim.hit_by_player(damage)
 		elif victim is Player:
-			victim.take_damage(damage, Player.Source.SHOT)
+			victim.take_damage(damage, Player.Source.SHOT, owner_title)
 		else:
 			victim.take_damage(damage)
 	if victim is Robot:
@@ -223,7 +262,7 @@ func _hurt(victim: Object, hit: Hit) -> void:
 	hit_confirmed.emit(is_kill, hit.is_head)
 
 
-## Число у места попадания: белое — тело, жёлтое — голова, оранжевое — крит.
+## Число у места попадания: белое — тело, красное — голова, оранжевое — крит.
 func _show_number(hit: Hit, damage: int, is_critical: bool, is_kill: bool) -> void:
 	var label := Label3D.new()
 	label.text = str(damage)
@@ -234,9 +273,9 @@ func _show_number(hit: Hit, damage: int, is_critical: bool, is_kill: bool) -> vo
 		label.modulate = Color(1.0, 0.5, 0.1)
 		label.font_size = 44
 	if hit.is_head:
-		label.text = "В ГОЛОВУ!" if is_kill else "СЛАБОЕ МЕСТО %d" % damage
-		label.modulate = Color(1.0, 0.85, 0.2)
-		label.font_size = 44
+		label.text = "HEADSHOT" if is_kill else "HEADSHOT %d" % damage
+		label.modulate = HEAD_COLOR
+		label.font_size = 50
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.fixed_size = true
 	# Через оптику картинка крупнее, а число должно остаться прежним.
@@ -262,8 +301,11 @@ func show_shot(from: Vector3, to: Vector3, has_hit: bool, normal: Vector3, with_
 	if with_flash:
 		_flash.global_position = from
 		_shot_sound.play()
-		_show_flash()
-	if has_hit:
+		if not weapon.is_silent:
+			_show_flash()
+	if weapon.blast_radius > 0.0 and with_flash and Impact.is_visible_here():
+		Blast.burst(get_tree().current_scene, to, 0.7)
+	elif has_hit:
 		_spawn_impact(to, normal)
 
 

@@ -39,13 +39,20 @@ static func cast_ray(world: World3D, from: Vector3, to: Vector3, mask: int, excl
 	var query := PhysicsRayQueryParameters3D.create(from, to, mask, exclude)
 	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
 	if not Network.is_bases:
-		return hit
+		return _stop_at_dome(from, to, team, hit)
 	var skipped: Array[RID] = exclude.duplicate()
 	while hit and is_friend(hit.collider, team) and (with_heroes or not hit.collider is Player):
 		skipped.append(hit.rid)
 		query.exclude = skipped
 		hit = world.direct_space_state.intersect_ray(query)
-	return hit
+	return _stop_at_dome(from, to, team, hit)
+
+
+## Чужой энергокупол по пути ближе всего остального? Тогда луч останавливает он.
+static func _stop_at_dome(from: Vector3, to: Vector3, team: int, hit: Dictionary) -> Dictionary:
+	var end: Vector3 = hit.position if hit else to
+	var dome: Dictionary = EnergyDome.find_hit(Engine.get_main_loop(), from, end, team)
+	return dome if dome else hit
 
 
 ## Взрыв в режиме «Две базы»: ранит чужих героев и постройки.
@@ -55,15 +62,29 @@ static func hurt_others(tree: SceneTree, point: Vector3, radius: float, team: in
 		return
 	for hero: Player in tree.get_nodes_in_group("player"):
 		if hero.team != team and hero.health.is_alive() and hero.get_aim_point().distance_to(point) < radius:
-			hero.take_damage(mini(hero_damage, MAX_HERO_HIT), Player.Source.SHOT)
+			hero.take_damage(mini(hero_damage, MAX_HERO_HIT), Player.Source.SHOT, "Взрыв")
 	for structure: Structure in tree.get_nodes_in_group("turrets") + tree.get_nodes_in_group("core"):
 		var damage: int = core_damage if structure.is_in_group("core") else tower_damage
 		if damage > 0 and structure.team != team and structure.health.is_alive() and structure.global_position.distance_to(point) < radius + structure.radius:
 			structure.hit_by_player(damage)
 
 
+## Взрыв от моба: ранит чужих героев и башни в любом режиме. Зовёт сервер.
+static func hurt_by_mob(tree: SceneTree, point: Vector3, radius: float, team: int, damage: int, title: String) -> void:
+	for hero: Player in tree.get_nodes_in_group("player"):
+		if hero.team != team and hero.health.is_alive() and hero.global_position.distance_to(point) < radius:
+			hero.take_damage(damage, Player.Source.SHOT, title)
+	for structure: Structure in tree.get_nodes_in_group("turrets") + tree.get_nodes_in_group("core"):
+		if structure.team != team and structure.health.is_alive() and structure.global_position.distance_to(point) < radius + structure.radius:
+			structure.take_robot_damage(damage)
+
+
 ## Светящееся кольцо цвета команды под мобом или башней.
 static func add_ring(node: Node3D, team: int, radius: float) -> void:
+	add_glow_ring(node, COLORS[team], radius)
+
+
+static func add_glow_ring(node: Node3D, color: Color, radius: float) -> void:
 	if Network.mode == Network.Mode.SERVER:
 		return
 	var mesh := TorusMesh.new()
@@ -73,7 +94,7 @@ static func add_ring(node: Node3D, team: int, radius: float) -> void:
 	mesh.ring_segments = 4
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = COLORS[team]
+	material.albedo_color = color
 	var ring := MeshInstance3D.new()
 	ring.mesh = mesh
 	ring.material_override = material

@@ -5,7 +5,6 @@ extends Node3D
 const DELAY: float = 1.0
 const RADIUS: float = 7.0
 const DAMAGE: int = 30
-const BLAST: PackedScene = preload("res://scenes/defense/blast.tscn")
 
 ## Кто ударил: своих луч не трогает. Базу он не пробивает.
 var team: int = Team.BLUE
@@ -35,6 +34,4 @@ func _strike() -> void:
 			robot.take_damage(DAMAGE)
 	if Network.is_host():
 		Team.hurt_others(get_tree(), global_position, RADIUS, team, Team.MAX_HERO_HIT, DAMAGE, 0)
-	var blast: Blast = BLAST.instantiate()
-	get_parent().add_child(blast)
-	blast.play(global_position, 2.4)
+	Blast.burst(get_parent(), global_position, 2.4)

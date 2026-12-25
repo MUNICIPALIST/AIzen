@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scenes/weapons/weapon_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/weapons/thunder.glb" id="2"]
+[ext_resource type="Material" path="res://scenes/weapons/data/beam_teal.tres" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/weapon_thunder.wav" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "Громобой"
+hint = "плазма взрывается и ранит всех рядом"
+price = 350
+damage = 8
+head_factor = 1.5
+fire_interval = 0.95
+blast_radius = 3.4
+max_range = 80.0
+spread = 1.2
+aim_spread = 0.3
+kick = 4.6
+kick_side = 0.9
+magazine = 4
+reload_time = 2.7
+bloom = 0.8
+max_bloom = 1.6
+aim_time = 0.26
+volume_db = -3.0
+beam_width = 3.2
+flash_color = Color(0.3, 1, 0.85, 1)
+barrel_tip = Vector3(0, 0.125, -0.68)
+hand_mount = Vector3(0, -0.005, -0.43)
+optic_mount = Vector3(0, 0.221, 0)
+grip_mount = Vector3(0, 0.022, -0.5)
+cell_mount = Vector3(0, -0.1, -0.163)
+side_mount = Vector3(0, 0.219, -0.1)
+muzzle_size = 2.6
+pattern = PackedVector2Array(0.2, 1, -0.6, 1, 0.8, 0.95, -0.4, 0.9)
+model = ExtResource("2")
+beam_material = ExtResource("3")
+sound = ExtResource("4")

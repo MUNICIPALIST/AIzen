@@ -35,6 +35,15 @@ extends CharacterBody3D
 ## Как быстро герой приседает и встаёт.
 @export var crouch_blend_speed: float = 12.0
 
+@export_group("Лёжа")
+## Скорость ползком.
+@export var prone_speed: float = 1.3
+@export var prone_height: float = 0.8
+## На сколько опускается камера.
+@export var prone_drop: float = 1.0
+## Высота пушки и точки, в которую целятся враги.
+@export var prone_gun_height: float = 0.35
+
 @export_group("Камера")
 ## Поворот в градусах на один пиксель движения мыши.
 @export var mouse_sensitivity: float = 0.1
@@ -73,8 +82,7 @@ const BASE_HEALTH: int = 10
 ## Саморемонт: сколько секунд без урона ждать и как часто лечить.
 const REGEN_DELAY: float = 5.0
 const REGEN_INTERVAL: float = 1.0
-const GRENADE: PackedScene = preload("res://scenes/defense/mortar_shell.tscn")
-const GRENADE_DAMAGE: int = 6
+const GRENADE_DAMAGE: int = 10
 ## Сколько секунд после выстрела герой ещё смотрит туда, куда целился.
 const COMBAT_STANCE_TIME: float = 0.6
 ## Дальность, на которой ищем точку под прицелом.
@@ -91,8 +99,10 @@ const FLAG_ON_FLOOR: int = 1
 const FLAG_COMBAT: int = 2
 const FLAG_HIDDEN: int = 4
 const FLAG_CROUCH: int = 8
+const FLAG_PRONE: int = 16
+const FLAG_CLIMB: int = 32
 ## Выше этого бита в том же числе лежит снаряжение, см. HeroGear.pack.
-const GEAR_SHIFT: int = 4
+const GEAR_SHIFT: int = 6
 
 ## Чем ранили: от выстрелов и от ударов вблизи защищают разные навыки.
 enum Source { OTHER, SHOT, MELEE }
@@ -104,6 +114,8 @@ signal hit_confirmed(is_kill: bool, is_head: bool)
 var peer_id: int = 1
 ## Место в команде, от 0 до 3: цвет и точка появления.
 var slot: int = 0
+## Ник. Пусто — подписываем номером.
+var nickname: String = ""
 ## За кого играет, см. Team.
 var team: int = Team.BLUE
 ## Этим героем управляют на этом компьютере.
@@ -120,9 +132,19 @@ var skills: Dictionary[String, int] = {}
 var is_hidden: bool = false
 ## Присел: ниже, медленнее, помещается за низким укрытием.
 var is_crouching: bool = false
+## Лежит: самый низкий, самый точный и почти не двигается.
+var is_prone: bool = false
+## Кто сбил героя в последний раз: показывает экран смерти.
+var killer: String = ""
+var _fall_time: float = 0.0
+## Встал в этом кадре: пробел уже потрачен, прыгать не нужно.
+var _has_got_up: bool = false
 ## Пока больше нуля, герой летит в рывке.
 var dash_time: float = 0.0
 var regen_wait: float = 0.0
+## Крюк: куда он тянет и сколько секунд ещё может тянуть.
+var _hook_point: Vector3
+var _hook_time: float = 0.0
 ## Летит с прыжковой платформы: дугу сбивать нельзя, только чуть поправить.
 var _is_launched: bool = false
 
@@ -149,6 +171,8 @@ var _fall_tween: Tween
 var _fittings: Dictionary[int, int] = {}
 ## Камера сейчас в глазах героя: выбран такой вид или смотрим в прицел.
 var _was_in_eyes: bool = false
+## Сколько выстрелов осталось в очереди.
+var _burst_left: int = 0
 
 @onready var health: Health = $Health
 @onready var abilities: HeroAbilities = $Abilities
@@ -163,8 +187,10 @@ var _was_in_eyes: bool = false
 @onready var _animation: HeroAnimation = $AnimationTree
 @onready var _motion: NetMotion = $Motion
 @onready var gun: GunHandling = $Gun
+@onready var climb: HeroClimb = $Climb
 @onready var _sounds: HeroSounds = $Sounds
 @onready var _view_model: ViewModel = $CameraPivot/SpringArm3D/Camera3D/ViewModel
+@onready var _pointer: MeshInstance3D = $Pointer
 @onready var _name_label: Label3D = $NameLabel
 @onready var _label_height: float = _name_label.position.y
 
@@ -172,10 +198,12 @@ var _was_in_eyes: bool = false
 ## Вызывается один раз, когда герой появился в игре.
 func _ready() -> void:
 	is_local = not Network.is_online() or peer_id == multiplayer.get_unique_id()
+	_pointer.hide()
 	_spawn_transform = global_transform
 	# У каждого героя своя форма тела: иначе присели бы сразу все.
 	_collision.shape = _collision.shape.duplicate()
 	_blaster.team = team
+	_blaster.owner_title = get_title()
 	if team == Team.RED:
 		# База красных на севере: сразу смотрим на поле боя.
 		_camera_pivot.rotation.y = PI
@@ -190,9 +218,12 @@ func _ready() -> void:
 	_blaster.attack_landed.connect(_drain_life)
 	_view_model.set_weapon(_blaster.weapon)
 	gun.set_weapon(_blaster.weapon)
+	_animation.set_weapon(_blaster.weapon)
 	# Пока по сети ничего не пришло, герой стоит там, где появился.
 	_motion.net_position = global_position
 	_apply_slot_look()
+	if is_local:
+		get_tree().call_group("player", "_update_label")
 	_camera.current = is_local
 	if is_local:
 		_apply_view()
@@ -232,7 +263,7 @@ func _process(delta: float) -> void:
 	# Физика считается 60 раз в секунду, а кадров больше. Берём сглаженное
 	# положение героя, чтобы камера не дёргалась.
 	var body_position: Vector3 = get_global_transform_interpolated().origin
-	_camera_drop = lerpf(_camera_drop, crouch_drop if is_crouching else 0.0, 1.0 - exp(-crouch_blend_speed * delta))
+	_camera_drop = lerpf(_camera_drop, _get_camera_drop(), 1.0 - exp(-(7.0 if is_prone else crouch_blend_speed) * delta))
 	body_position.y -= _camera_drop
 	if is_in_eyes() != _was_in_eyes:
 		_apply_view()
@@ -243,7 +274,9 @@ func _process(delta: float) -> void:
 		_camera_pivot.global_position = body_position + Vector3.UP * camera_height
 	_update_camera_zoom(delta)
 	_update_recoil(delta)
+	_update_pointer()
 	if is_in_eyes():
+		_view_model.is_climbing = climb.is_active
 		_view_model.update(Vector2(velocity.x, velocity.z).length(), is_on_floor(), gun.aim, gun.get_reload_part(), delta)
 
 
@@ -258,13 +291,19 @@ func _physics_process(delta: float) -> void:
 		_publish()
 		return
 
-	_is_aiming = _is_controlled and Input.is_action_pressed("aim")
+	_is_aiming = _is_controlled and Input.is_action_pressed("aim") and not climb.is_active
 	_stance_time_left -= delta
-	gun.update(delta, _is_aiming, Vector2(velocity.x, velocity.z).length(), not is_on_floor(), is_crouching, _is_controlled and Input.is_action_pressed("sprint"))
+	gun.update(delta, _is_aiming, Vector2(velocity.x, velocity.z).length(), not is_on_floor(), is_crouching, _is_controlled and Input.is_action_pressed("sprint"), is_prone)
 	_measure_shoulder_space()
-	_update_crouch()
+	_update_stance()
 
-	if dash_time > 0.0:
+	if _update_climb(delta):
+		_update_animation(delta)
+		_publish()
+		return
+	if _hook_time > 0.0:
+		_fly_to_hook(delta)
+	elif dash_time > 0.0:
 		dash_time -= delta
 		# После рывка остаётся немного разгона.
 		velocity = _dash_velocity if dash_time > 0.0 else _dash_velocity * 0.2
@@ -281,6 +320,28 @@ func _physics_process(delta: float) -> void:
 	_publish()
 
 
+## Залезание: в воздухе у стены и с нажатым движением к ней. Пока лезем,
+## обычное движение и стрельба не работают. Возвращает true, если лезем.
+func _update_climb(delta: float) -> bool:
+	if _hook_time > 0.0:
+		return false
+	if climb.is_active:
+		return climb.advance(delta)
+	if is_on_floor() or not _is_controlled or dash_time > 0.0 or velocity.y > 3.5:
+		return false
+	var input: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if input.y > -0.5:
+		return false
+	var direction: Vector3 = Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, _camera_pivot.rotation.y)
+	if not climb.try_start(direction):
+		return false
+	_is_launched = false
+	_stance_time_left = 0.0
+	_visual.rotation.y = atan2(-direction.x, -direction.z)
+	_sounds.grab()
+	return true
+
+
 ## Чужой герой: двигается и анимируется по данным из сети.
 func _follow_network(delta: float) -> void:
 	_motion.follow(self, _visual, delta)
@@ -292,9 +353,17 @@ func _follow_network(delta: float) -> void:
 	if bool(_motion.net_flags & FLAG_HIDDEN) != is_hidden:
 		set_hidden(not is_hidden)
 	set_crouching(bool(_motion.net_flags & FLAG_CROUCH))
+	set_prone(bool(_motion.net_flags & FLAG_PRONE))
+	var climbs: bool = _motion.net_flags & FLAG_CLIMB
+	if climbs and not climb.is_active:
+		# Край ищем сами: товарищ прислал только, что он лезет.
+		var ahead: Vector3 = -_visual.global_basis.z
+		var top: Vector3 = climb.find_ledge(ahead)
+		climb.ledge = top - ahead * HeroClimb.STEP_IN if top != Vector3.INF else global_position + ahead * 0.5 + Vector3.UP * 1.8
+	climb.is_active = climbs
 	if _motion.net_flags >> GEAR_SHIFT != _gear:
 		_apply_gear(_motion.net_flags >> GEAR_SHIFT)
-	_animation.update(local_velocity, on_floor, in_combat, _motion.net_pitch, delta, is_crouching)
+	_animation.update(local_velocity, on_floor, in_combat, _motion.net_pitch, delta, is_crouching, is_prone, _get_grip())
 	_sounds.update(velocity, on_floor)
 
 
@@ -309,27 +378,42 @@ func _publish() -> void:
 		flags |= FLAG_HIDDEN
 	if is_crouching:
 		flags |= FLAG_CROUCH
+	if is_prone:
+		flags |= FLAG_PRONE
+	if climb.is_active:
+		flags |= FLAG_CLIMB
 	flags |= _gear << GEAR_SHIFT
 	_motion.publish(self, _visual.rotation.y, _spring_arm.rotation.x, flags)
 
 
-## Этот метод вызывают заряд робота и бластер товарища.
-func take_damage(amount: int, source: Source = Source.OTHER) -> void:
+## Этот метод вызывают заряд робота и бластер товарища. by — кто ранил.
+func take_damage(amount: int, source: Source = Source.OTHER, by: String = "") -> void:
 	if Network.is_host():
-		_hurt(amount, source)
+		_hurt(amount, source, by)
 	else:
-		_request_damage.rpc_id(1, amount, source)
+		_request_damage.rpc_id(1, amount, source, by)
 
 
 ## Игрок сообщает серверу о попадании: робота в него самого или своём в товарища.
 @rpc("any_peer", "call_remote", "reliable")
-func _request_damage(amount: int, source: int) -> void:
+func _request_damage(amount: int, source: int, by: String) -> void:
 	if Network.is_host() and _is_player(multiplayer.get_remote_sender_id()):
-		_hurt(clampi(amount, 0, health.maximum), source)
+		_hurt(clampi(amount, 0, health.maximum), source, by.left(24))
+
+
+## Сервер рассказывает игроку, кто его сбил.
+@rpc("authority", "call_remote", "reliable")
+func _tell_killer(by: String) -> void:
+	killer = by
+
+
+## Как подписать этого героя, когда он кого-то сбил.
+func get_title() -> String:
+	return nickname if nickname else "Игрок %d" % (slot + 1)
 
 
 ## Уменьшает урон на защиту. Здоровье целое, поэтому дробную часть копим.
-func _hurt(amount: int, source: int) -> void:
+func _hurt(amount: int, source: int, by: String = "") -> void:
 	var defense: float = 0.0
 	if source == Source.SHOT:
 		defense = HeroSkills.get_bonus(skills, "shot_defense")
@@ -339,6 +423,10 @@ func _hurt(amount: int, source: int) -> void:
 	# Крошечная прибавка прячет ошибки округления.
 	var whole: int = floori(_damage_rest + 0.001)
 	_damage_rest = maxf(_damage_rest - whole, 0.0)
+	if health.is_alive() and whole >= health.current:
+		killer = by
+		if Network.is_online() and peer_id != multiplayer.get_unique_id():
+			_tell_killer.rpc_id(peer_id, by)
 	health.take_damage(whole)
 
 
@@ -362,6 +450,11 @@ func _ask_drain() -> void:
 
 ## Прокачка изменилась: пересчитываем то, что от неё зависит.
 func apply_skills() -> void:
+	_blaster.damage_bonus = 1.0 + HeroSkills.get_bonus(skills, "damage")
+	_blaster.giant_bonus = 1.0 + HeroSkills.get_bonus(skills, "giant")
+	gun.recoil_factor = (1.0 - HeroSkills.get_bonus(skills, "recoil")) * (0.4 if abilities.is_raging() else 1.0)
+	gun.reload_factor = 1.0 - HeroSkills.get_bonus(skills, "reload")
+	gun.magazine_factor = 1.0 + HeroSkills.get_bonus(skills, "magazine")
 	_blaster.crit_chance = HeroSkills.get_bonus(skills, "crit_chance")
 	_blaster.crit_power = HeroSkills.BASE_CRIT_POWER + HeroSkills.get_bonus(skills, "crit_power")
 	_update_fire_speed()
@@ -371,16 +464,47 @@ func apply_skills() -> void:
 func _update_fire_speed() -> void:
 	var id: String = HeroGear.WEAPON_IDS[HeroGear.unpack_weapon(_gear)]
 	var shop: float = 1.0 + HeroGear.FIRE_SPEED_STEP * HeroGear.unpack_levels(_gear).speed
-	set_fire_speed(shop * (1.0 + HeroSkills.get_bonus(skills, "rate_" + id)))
+	set_fire_speed(shop * (1.0 + HeroSkills.get_bonus(skills, "rate_" + id)) * (HeroAbilities.RAGE_SPEED if abilities.is_raging() else 1.0))
+
+
+## За что держится левая рука. INF — ни за что.
+func _get_grip() -> Vector3:
+	return climb.ledge if climb.is_active else Vector3.INF
 
 
 func dash(dash_velocity: Vector3, time: float) -> void:
+	climb.stop()
+	set_prone(false)
 	_dash_velocity = dash_velocity
 	dash_time = time
 
 
+## Крюк зацепился: летим к этой точке.
+func hook(point: Vector3) -> void:
+	set_prone(false)
+	climb.stop()
+	_hook_point = point
+	_hook_time = HeroAbilities.HOOK_TIME
+
+
+## Тянет, пока не долетим, не упрёмся или игрок не прыгнет.
+func _fly_to_hook(delta: float) -> void:
+	_hook_time -= delta
+	var way: Vector3 = _hook_point - get_aim_point()
+	velocity = way.normalized() * HeroAbilities.HOOK_SPEED
+	var is_stuck: bool = get_slide_collision_count() > 0 and _hook_time < HeroAbilities.HOOK_TIME - 0.15 and get_real_velocity().length() < 4.0
+	if way.length() < 1.6 or is_stuck or (_is_controlled and Input.is_action_just_pressed("jump")):
+		_hook_time = 0.0
+	if _hook_time <= 0.0:
+		# В конце подбрасывает: можно сразу зацепиться за край.
+		velocity = velocity * 0.25 + Vector3.UP * 5.0
+		_is_launched = false
+
+
 ## Бросок с прыжковой платформы.
 func launch(launch_velocity: Vector3) -> void:
+	climb.stop()
+	set_prone(false)
 	velocity = launch_velocity
 	_is_launched = true
 
@@ -390,6 +514,8 @@ func get_gravity_force() -> float:
 
 
 func teleport(point: Vector3) -> void:
+	_hook_time = 0.0
+	climb.stop()
 	global_position = point
 	velocity = Vector3.ZERO
 	reset_physics_interpolation()
@@ -419,6 +545,8 @@ func get_camera() -> Camera3D:
 
 ## Точка, в которую целятся враги: грудь героя.
 func get_aim_point() -> Vector3:
+	if is_prone:
+		return global_position + Vector3.UP * prone_gun_height
 	return global_position + Vector3.UP * (1.1 - (crouch_drop if is_crouching else 0.0))
 
 
@@ -426,40 +554,78 @@ func get_aim_point() -> Vector3:
 func get_zone(from: Vector3, direction: Vector3, point: Vector3) -> Blaster.Zone:
 	var drop: float = crouch_drop if is_crouching else 0.0
 	var head: Vector3 = global_position + Vector3.UP * (1.6 - drop)
+	if is_prone:
+		# Лежит головой вперёд.
+		head = global_position + Vector3.UP * 0.5 - _visual.global_basis.z * 0.35
 	var nearest: Vector3 = from + direction * maxf((head - from).dot(direction), 0.0)
 	if nearest.distance_to(head) < 0.25:
 		return Blaster.Zone.HEAD
+	if is_prone:
+		return Blaster.Zone.BODY
 	return Blaster.Zone.LIMB if point.y - global_position.y < 0.75 - drop else Blaster.Zone.BODY
 
 
-## Приседаем, пока держат кнопку. В прыжке стоим, а под низким потолком
-## остаёмся в приседе, даже если кнопку отпустили.
-func _update_crouch() -> void:
+## Присед держат кнопкой, а лечь и встать — одно нажатие. В прыжке стоим,
+## а под низким потолком остаёмся внизу, даже если кнопку отпустили.
+func _update_stance() -> void:
+	_has_got_up = false
+	if is_prone:
+		var gets_up: bool = _is_controlled and (Input.is_action_just_pressed("prone") or Input.is_action_just_pressed("jump") \
+			or Input.is_action_just_pressed("sprint") or Input.is_action_just_pressed("crouch"))
+		_fall_time = 0.0 if is_on_floor() else _fall_time + get_physics_process_delta_time()
+		if (gets_up or _fall_time > 0.2) and _has_room(crouch_height):
+			set_crouching(not _has_room(_stand_height))
+			set_prone(false)
+			_has_got_up = true
+		return
+	if _is_controlled and Input.is_action_just_pressed("prone") and is_on_floor():
+		set_crouching(false)
+		set_prone(true)
+		return
 	var wants: bool = _is_controlled and Input.is_action_pressed("crouch") and is_on_floor()
-	if wants or not is_crouching or _can_stand_up():
+	if wants or not is_crouching or _has_room(_stand_height):
 		set_crouching(wants)
 
 
-## Меняет высоту тела. Ступни остаются на месте, опускается макушка.
 func set_crouching(value: bool) -> void:
-	if value == is_crouching:
-		return
-	is_crouching = value
-	var height: float = crouch_height if value else _stand_height
+	if value != is_crouching:
+		is_crouching = value
+		_resize_body()
+
+
+func set_prone(value: bool) -> void:
+	if value != is_prone:
+		is_prone = value
+		_resize_body()
+
+
+## Меняет высоту тела. Ступни остаются на месте, опускается макушка.
+func _resize_body() -> void:
+	var height: float = prone_height if is_prone else crouch_height if is_crouching else _stand_height
 	(_collision.shape as CapsuleShape3D).height = height
 	_collision.position.y = height / 2.0
-	_blaster.position.y = _blaster_height - (crouch_drop if value else 0.0)
-	_name_label.position.y = _label_height - (crouch_drop if value else 0.0)
+	_blaster.position.y = prone_gun_height if is_prone else _blaster_height - (crouch_drop if is_crouching else 0.0)
+	_name_label.position.y = _label_height - (prone_drop if is_prone else crouch_drop if is_crouching else 0.0)
 
 
-## Хватает ли места над головой: двигаем шар вверх до роста стоя.
-func _can_stand_up() -> bool:
+func _get_camera_drop() -> float:
+	if not health.is_alive():
+		# Камера смотрит на лежащего героя.
+		return 1.1
+	return prone_drop if is_prone else crouch_drop if is_crouching else 0.0
+
+
+## Хватает ли места над головой: двигаем шар вверх до нужного роста.
+func _has_room(height: float) -> bool:
+	var capsule: CapsuleShape3D = _collision.shape
+	if capsule.height >= height:
+		return true
 	var head := SphereShape3D.new()
-	head.radius = (_collision.shape as CapsuleShape3D).radius - 0.05
+	head.radius = capsule.radius - 0.05
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = head
-	query.transform.origin = global_position + Vector3.UP * (crouch_height - head.radius - 0.05)
-	query.motion = Vector3.UP * (_stand_height - crouch_height + 0.05)
+	query.transform.origin = global_position + Vector3.UP * (capsule.height - head.radius - 0.05)
+	query.motion = Vector3.UP * (height - capsule.height + 0.05)
 	query.exclude = [get_rid()]
 	query.collision_mask = WORLD_LAYER
 	return get_world_3d().direct_space_state.cast_motion(query)[0] >= 1.0
@@ -469,7 +635,7 @@ func _apply_gravity_and_jump(delta: float) -> void:
 	var gravity: Vector3 = get_gravity() * gravity_scale
 	if not is_on_floor():
 		velocity += gravity * delta
-	elif _is_controlled and Input.is_action_just_pressed("jump") and (not is_crouching or _can_stand_up()):
+	elif _is_controlled and Input.is_action_just_pressed("jump") and not is_prone and not _has_got_up and _has_room(_stand_height):
 		# Формула из школьной физики: какая скорость нужна для такой высоты.
 		velocity.y = sqrt(2.0 * gravity.length() * jump_height * (1.0 + HeroSkills.get_bonus(skills, "jump")))
 
@@ -483,13 +649,15 @@ func _apply_movement(delta: float) -> void:
 	var direction: Vector3 = Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, _camera_pivot.rotation.y)
 
 	var speed: float = walk_speed
-	if _is_aiming:
+	if is_prone:
+		speed = prone_speed
+	elif _is_aiming:
 		speed = minf(aim_walk_speed, crouch_speed) if is_crouching else aim_walk_speed
 	elif is_crouching:
 		speed = crouch_speed
 	elif Input.is_action_pressed("sprint"):
 		speed = sprint_speed
-	speed *= 1.0 + HeroSkills.get_bonus(skills, "run")
+	speed *= (1.0 + HeroSkills.get_bonus(skills, "run")) * (1.3 if abilities.is_raging() else 1.0)
 	var acceleration: float = ground_acceleration if is_on_floor() else air_acceleration
 
 	if is_on_floor() and velocity.y <= 0.0:
@@ -517,7 +685,7 @@ func _apply_movement(delta: float) -> void:
 
 
 func _is_in_combat_stance() -> bool:
-	return _is_aiming or _stance_time_left > 0.0 or (is_local and is_in_eyes())
+	return _is_aiming or _stance_time_left > 0.0 or (is_local and is_in_eyes() and not climb.is_active)
 
 
 func _update_weapon(delta: float) -> void:
@@ -525,10 +693,13 @@ func _update_weapon(delta: float) -> void:
 	var target_pitch: float = _spring_arm.rotation.x if _is_in_combat_stance() else 0.0
 	_blaster.rotation.x = lerp_angle(_blaster.rotation.x, target_pitch, 1.0 - exp(-turn_speed * delta))
 
-	if not Input.is_action_pressed("shoot"):
+	var is_pulled: bool = Input.is_action_pressed("shoot")
+	if not is_pulled:
 		_wait_for_trigger_release = false
-		return
-	if not _is_controlled or _wait_for_trigger_release:
+	if climb.is_active or not _is_controlled or not gun.can_fire():
+		_burst_left = 0
+	# Начатая очередь достреливается, даже если кнопку отпустили.
+	if _burst_left <= 0 and (not is_pulled or _wait_for_trigger_release or not _is_controlled or climb.is_active):
 		return
 
 	_stance_time_left = COMBAT_STANCE_TIME
@@ -542,6 +713,10 @@ func _update_weapon(delta: float) -> void:
 		_animation.raise_gun(_spring_arm.rotation.x)
 		var barrel_tip: Vector3 = _view_model.get_barrel_tip() if is_in_eyes() else _animation.get_barrel_tip()
 		_blaster.shoot(_find_aim_point(), body_point, barrel_tip, [get_rid()], gun.get_spread())
+		var weapon: WeaponData = _blaster.weapon
+		_burst_left = (_burst_left if _burst_left > 0 else weapon.burst) - 1
+		if _burst_left > 0:
+			_blaster.hurry(weapon.burst_interval)
 		_view_model.fire(0.35 + _blaster.weapon.kick * 0.3)
 		gun.fire()
 		CameraShake.add(_camera, _camera.global_position, 0.12 + _blaster.weapon.kick * 0.06)
@@ -624,14 +799,17 @@ func _show_grenade(from: Vector3, to: Vector3) -> void:
 
 
 func _launch_grenade(from: Vector3, to: Vector3, is_real: bool) -> void:
-	var grenade: MortarShell = GRENADE.instantiate()
+	var grenade: MortarShell = MortarShell.create()
 	grenade.is_real = is_real
+	# Радиус у всех одинаковый на вид, а ранит тот, кто бросил.
+	var bonus: float = 1.0 + HeroSkills.get_bonus(skills, "grenade_power")
+	grenade.radius = MortarShell.RADIUS * sqrt(bonus)
 	grenade.team = team
 	grenade.flight_time = 0.75
 	grenade.arc_height = 2.2
 	grenade.scale = Vector3.ONE * 0.7
 	get_parent().add_child(grenade)
-	grenade.launch(from, to, GRENADE_DAMAGE)
+	grenade.launch(from, to, roundi(GRENADE_DAMAGE * bonus))
 
 
 func get_weapon() -> WeaponData:
@@ -652,8 +830,9 @@ func is_controlled() -> bool:
 
 
 ## Смотрим ли глазами героя: такой вид выбран или подняли прицел с кратностью.
+## Сбитого героя всегда видно со стороны.
 func is_in_eyes() -> bool:
-	return is_first_person or (_blaster.weapon.zoom > 0.0 and gun.aim > 0.25)
+	return health.is_alive() and (is_first_person or (_blaster.weapon.zoom > 0.0 and gun.aim > 0.25))
 
 
 ## Отдача поворачивает камеру, а сильная оптика ещё и чуть плывёт.
@@ -664,12 +843,13 @@ func _update_recoil(delta: float) -> void:
 	var sway: Vector2 = gun.get_sway(delta)
 	_camera.rotation.x = sway.y
 	_camera.rotation.y = sway.x
+	_camera.rotation.z = deg_to_rad(gun.roll) if health.is_alive() else 0.0
 
 
 ## Рассказывает анимациям и звукам, что сейчас делает герой.
 func _update_animation(delta: float) -> void:
 	var local_velocity: Vector3 = _visual.global_basis.inverse() * velocity
-	_animation.update(local_velocity, is_on_floor(), _is_in_combat_stance(), _spring_arm.rotation.x, delta, is_crouching)
+	_animation.update(local_velocity, is_on_floor(), _is_in_combat_stance(), _spring_arm.rotation.x, delta, is_crouching, is_prone, _get_grip())
 	_sounds.update(velocity, is_on_floor())
 
 
@@ -721,6 +901,9 @@ func _measure_shoulder_space() -> void:
 
 func _update_camera_zoom(delta: float) -> void:
 	var weight: float = 1.0 - exp(-aim_blend_speed * delta)
+	if not health.is_alive():
+		_circle_fallen(delta)
+		return
 	var is_scoped: bool = _blaster.weapon.zoom > 0.0
 	# В окуляр ×4 и ×8 пушка не видна: вместо неё рисуется сам прицел.
 	_view_model.visible = is_in_eyes() and not is_looking_through_scope()
@@ -735,6 +918,29 @@ func _update_camera_zoom(delta: float) -> void:
 	# От стены отодвигаемся сразу, обратно возвращаемся плавно.
 	var offset: float = lerpf(_spring_arm.position.x, _free_shoulder_offset, weight)
 	_spring_arm.position.x = minf(offset, _free_shoulder_offset)
+
+
+## Героя сбили: камера отъезжает и медленно обходит его по кругу.
+func _circle_fallen(delta: float) -> void:
+	_view_model.hide()
+	var weight: float = 1.0 - exp(-1.5 * delta)
+	_camera_pivot.rotation.y += 0.16 * delta
+	_spring_arm.rotation.x = lerp_angle(_spring_arm.rotation.x, -0.45, weight)
+	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, 5.0, weight)
+	_spring_arm.position.x = lerpf(_spring_arm.position.x, 0.0, weight)
+	_camera.fov = lerpf(_camera.fov, camera_fov, weight)
+
+
+## Лазерная точка: красное пятно там, куда смотрит прицел. Видит её только хозяин.
+func _update_pointer() -> void:
+	var is_on: bool = _blaster.weapon.has_pointer and health.is_alive() and not gun.is_reloading() and _camera.current
+	_pointer.visible = is_on
+	if not is_on:
+		return
+	var point: Vector3 = _find_aim_point()
+	var distance: float = _camera.global_position.distance_to(point)
+	_pointer.global_position = point + _camera.global_position.direction_to(point) * -0.05
+	_pointer.scale = Vector3.ONE * clampf(distance * 0.12, 0.6, 5.0) * _camera.fov / camera_fov
 
 
 ## Угол обзора, при котором всё выглядит крупнее ровно в zoom раз.
@@ -791,6 +997,7 @@ func _rotate_camera(mouse_delta: Vector2) -> void:
 func respawn() -> void:
 	if not is_local:
 		return
+	climb.stop()
 	global_transform = _spawn_transform
 	velocity = Vector3.ZERO
 	# Это мгновенный перенос, сглаживать его не нужно.
@@ -799,11 +1006,15 @@ func respawn() -> void:
 
 ## Герой падает. Меню поражения откроет GameMenu.
 func _die() -> void:
+	_hook_time = 0.0
+	climb.stop()
 	_is_aiming = false
 	# Об лежащего товарища никто не спотыкается.
 	collision_layer = 0
-	# Замирает в последней позе и падает.
+	# Замирает в последней позе и падает. Лежачему падать некуда.
 	_animation.active = false
+	if is_prone:
+		return
 	_fall_tween = create_tween()
 	_fall_tween.tween_property(_visual, "rotation:x", PI / 2.0, 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 
@@ -811,7 +1022,9 @@ func _die() -> void:
 ## Герой вернулся в бой: в сетевой игре это бывает с новой волной.
 func _stand_up() -> void:
 	gun.refill()
+	killer = ""
 	set_crouching(false)
+	set_prone(false)
 	if _fall_tween:
 		_fall_tween.kill()
 	_visual.rotation.x = 0.0
@@ -819,10 +1032,16 @@ func _stand_up() -> void:
 	collision_layer = HERO_LAYER
 
 
+## Кто за этим компьютером, известно не сразу: команда товарищей
+## определяется заново, когда появился наш герой.
+func _update_label() -> void:
+	_name_label.visible = not (is_local or _is_foe())
+
+
 ## Красит броню в цвет игрока и подписывает товарищей.
 func _apply_slot_look() -> void:
-	_name_label.visible = not is_local
-	_name_label.text = "Игрок %d" % (slot + 1)
+	_update_label()
+	_name_label.text = get_title()
 	_name_label.modulate = get_color()
 	if slot == 0 and not Network.is_bases:
 		return
@@ -844,6 +1063,6 @@ func _is_foe() -> bool:
 	return Network.is_bases and not is_local and team != Team.get_local(get_tree())
 
 
-## Противники не подписаны, пока их не выдаст рентген.
+## Рентген товарищей не касается, а ники врагов в «Двух базах» скрыты всегда.
 func set_revealed(value: bool) -> void:
-	_name_label.visible = value or not (is_local or _is_foe())
+	_name_label.visible = not (is_local or _is_foe()) or (value and not _is_foe())

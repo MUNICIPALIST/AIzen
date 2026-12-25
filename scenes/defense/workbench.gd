@@ -1,6 +1,7 @@
 class_name Workbench
 extends CanvasLayer
-## Верстак (F): ставит на оружие прицел, ствол, рукоять и батарею.
+## Верстак (F): ставит на оружие прицел, ствол, рукоять, батарею и планку.
+## Внизу — места на пушке, справа — что туда можно поставить.
 ## Купленный обвес свой до конца боя, переставлять его можно сколько угодно
 ## и сразу на несколько пушек. Справа видно, что изменится.
 
@@ -9,6 +10,8 @@ extends CanvasLayer
 @export var arsenal: Arsenal
 
 const STAGE: PackedScene = preload("res://scenes/defense/model_stage.tscn")
+## Пушка стоит боком, стволом вправо.
+const START_YAW: float = -1.35
 const GOOD := Color(0.45, 1.0, 0.55)
 const BAD := Color(1.0, 0.5, 0.4)
 
@@ -20,7 +23,11 @@ var _weapon: int = 0
 var _hovered_slot: String = ""
 var _hovered_part: int = 0
 var _tabs: Array[Button] = []
+## Какое место на пушке сейчас выбрано и его кнопка внизу.
+var _slot: String = "optic"
+var _slot_buttons: Dictionary[String, Button] = {}
 var _buttons: Dictionary[String, Array] = {}
+var _lists: Dictionary[String, VBoxContainer] = {}
 var _stats: Dictionary[String, Label] = {}
 var _stage: ModelStage
 
@@ -67,7 +74,8 @@ func open() -> void:
 		return
 	_weapon = arsenal.get_selected()
 	_stage = STAGE.instantiate()
-	_stage.start_yaw = -1.1
+	_stage.start_yaw = START_YAW
+	_stage.is_spinning = false
 	%View.add_child(_stage)
 	%Window.show()
 	commander.set_controlled(false)
@@ -106,6 +114,11 @@ func select_weapon(index: int) -> void:
 	_update()
 
 
+func select_slot(slot: String) -> void:
+	_slot = slot
+	_update()
+
+
 func _fit(slot: String, index: int) -> void:
 	_hero.set_fitting(_weapon, Attachments.set_part(_hero.get_fitting(_weapon), slot, index))
 	%FitSound.play()
@@ -132,9 +145,8 @@ func _on_match_restarted() -> void:
 func _show_model() -> void:
 	var weapon: WeaponData = Attachments.fit(HeroGear.WEAPONS[_weapon], _get_shown_parts())
 	var model: Node3D = weapon.model.instantiate()
-	model.find_child("Arm").hide()
 	Attachments.dress(model, weapon)
-	_stage.start_yaw = _stage.get_node("Turntable").rotation.y if _stage.has_model() else -1.1
+	_stage.start_yaw = _stage.get_node("Turntable").rotation.y if _stage.has_model() else START_YAW
 	_stage.show_model(model)
 
 
@@ -160,16 +172,22 @@ func _update() -> void:
 		_tabs[i].set_pressed_no_signal(i == _weapon)
 	var parts: int = _hero.get_fitting(_weapon)
 	for slot: String in Attachments.SLOTS:
+		var chosen: int = Attachments.get_part(parts, slot)
+		_lists[slot].visible = slot == _slot
+		_slot_buttons[slot].set_pressed_no_signal(slot == _slot)
+		_slot_buttons[slot].text = "%s\n%s" % [Attachments.SLOT_TITLES[slot], Attachments.PARTS[slot][chosen - 1].title if chosen else "пусто"]
 		for i in _buttons[slot].size():
 			var button: Button = _buttons[slot][i]
 			var is_mine: bool = has_part(slot, i)
-			button.set_pressed_no_signal(Attachments.get_part(parts, slot) == i)
-			if i > 0:
-				var part: Dictionary = Attachments.PARTS[slot][i - 1]
-				button.text = part.title + ("\n" + ("стоит" if button.button_pressed else "есть") if is_mine else "\n%d кредитов" % part.price)
-				button.modulate.a = 1.0 if is_mine or waves.credits >= part.price else 0.45
+			button.set_pressed_no_signal(chosen == i)
+			var price: Label = button.get_node("Price")
+			var cost: int = Attachments.PARTS[slot][i - 1].price if i > 0 else 0
+			price.text = "стоит" if chosen == i else "поставить" if is_mine else "%d кр." % cost
+			price.modulate = GOOD if chosen == i else Color(0.6, 0.85, 1.0) if is_mine else Color(1.0, 0.85, 0.3)
+			button.modulate.a = 1.0 if is_mine or waves.credits >= cost else 0.5
 	%Hint.text = Attachments.PARTS[_hovered_slot][_hovered_part - 1].hint if _hovered_slot and _hovered_part > 0 else "Наведи мышь на обвес, чтобы увидеть, что он изменит."
 	_update_stats(parts)
+	%Recoil.show_weapon(Attachments.fit(HeroGear.WEAPONS[_weapon], _get_shown_parts()))
 
 
 func _update_stats(parts: int) -> void:
@@ -177,7 +195,7 @@ func _update_stats(parts: int) -> void:
 	var then: WeaponData = Attachments.fit(HeroGear.WEAPONS[_weapon], _get_shown_parts())
 	var body: Callable = func(weapon: WeaponData) -> float: return weapon.damage * weapon.pellets * weapon.damage_factor * Blaster.BODY_FACTOR
 	_show_stat("Урон в тело", body.call(now), body.call(then), "%.1f", true)
-	_show_stat("Выстрелов в минуту", 60.0 / now.fire_interval, 60.0 / then.fire_interval, "%.0f", true)
+	_show_stat("Выстрелов в минуту", 60.0 * now.get_rate(), 60.0 * then.get_rate(), "%.0f", true)
 	_show_stat("Отдача", now.kick, then.kick, "%.2f°", false)
 	_show_stat("Разброс с бедра", now.spread + now.move_spread, then.spread + then.move_spread, "%.1f°", false)
 	_show_stat("Прицеливание", now.aim_time, then.aim_time, "%.2f с", false)
@@ -202,33 +220,56 @@ func _add_tab(index: int) -> void:
 	tab.text = HeroGear.WEAPONS[index].title
 	tab.toggle_mode = true
 	tab.focus_mode = Control.FOCUS_NONE
-	tab.custom_minimum_size = Vector2(140, 36)
+	tab.custom_minimum_size = Vector2(108, 34)
+	tab.add_theme_font_size_override("font_size", 14)
 	tab.pressed.connect(select_weapon.bind(index))
 	%Tabs.add_child(tab)
 	_tabs.append(tab)
 
 
 func _add_slot(slot: String) -> void:
-	var title := Label.new()
-	title.text = Attachments.SLOT_TITLES[slot]
-	title.add_theme_color_override("font_color", Color(0.75, 0.83, 0.92))
-	%Slots.add_child(title)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	%Slots.add_child(row)
+	var place := Button.new()
+	place.toggle_mode = true
+	place.focus_mode = Control.FOCUS_NONE
+	place.custom_minimum_size = Vector2(118, 50)
+	place.clip_text = true
+	place.add_theme_font_size_override("font_size", 13)
+	place.pressed.connect(select_slot.bind(slot))
+	%Places.add_child(place)
+	_slot_buttons[slot] = place
+
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 4)
+	%Slots.add_child(list)
+	_lists[slot] = list
 	_buttons[slot] = []
 	for i in Attachments.PARTS[slot].size() + 1:
-		var button := Button.new()
-		button.toggle_mode = true
-		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(56 if i == 0 else 118, 52)
-		button.add_theme_font_size_override("font_size", 13)
-		button.text = "нет"
-		button.pressed.connect(choose.bind(slot, i))
-		button.mouse_entered.connect(_hover.bind(slot, i))
-		button.mouse_exited.connect(_hover.bind("", 0))
-		row.add_child(button)
-		_buttons[slot].append(button)
+		_buttons[slot].append(_add_card(list, slot, i))
+
+
+## Строка с названием слева и ценой справа.
+func _add_card(list: VBoxContainer, slot: String, index: int) -> Button:
+	var button := Button.new()
+	button.toggle_mode = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(290, 36)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.add_theme_font_size_override("font_size", 15)
+	button.text = "  " + (Attachments.PARTS[slot][index - 1].title if index > 0 else "Без обвеса")
+	button.pressed.connect(choose.bind(slot, index))
+	button.mouse_entered.connect(_hover.bind(slot, index))
+	button.mouse_exited.connect(_hover.bind("", 0))
+	var price := Label.new()
+	price.name = "Price"
+	price.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	price.offset_right = -10.0
+	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	price.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	price.add_theme_font_size_override("font_size", 13)
+	button.add_child(price)
+	list.add_child(button)
+	return button
 
 
 func _add_stat(title: String) -> void:

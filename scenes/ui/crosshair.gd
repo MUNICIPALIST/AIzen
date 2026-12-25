@@ -10,7 +10,6 @@ extends Control
 @export var thickness: float = 2.0
 
 const HIT_TIME: float = 0.22
-const HEAD_COLOR := Color(1.0, 0.82, 0.2)
 const SIGHT_COLOR := Color(1.0, 0.22, 0.12)
 
 var _hit_left: float = 0.0
@@ -28,14 +27,14 @@ func watch(hero: Player) -> void:
 	_hero = hero
 
 
-## Крестик поверх прицела: белый — попал, жёлтый — в голову, красный — уничтожил.
+## Крестик поверх прицела: белый — попал, красный — в голову. С кольцом — уничтожил.
 func show_hit(is_kill: bool, is_head: bool = false) -> void:
 	# Отметку «уничтожил» обычное попадание не перебивает.
 	if _hit_left > 0.0 and _is_kill and not is_kill:
 		return
 	_is_kill = is_kill
 	_hit_left = HIT_TIME * (1.6 if is_kill else 1.0)
-	_hit_color = HEAD_COLOR if is_head else Color.RED if is_kill else Color.WHITE
+	_hit_color = Blaster.HEAD_COLOR if is_head else Color.WHITE
 	_hit_size = 1.5 if is_head else 1.0
 
 
@@ -67,6 +66,8 @@ func _update_scope(delta: float) -> void:
 
 
 func _draw() -> void:
+	if is_instance_valid(_hero) and not _hero.health.is_alive():
+		return
 	var center: Vector2 = size / 2.0
 	var zoom: float = _hero.get_weapon().zoom if is_instance_valid(_hero) else 0.0
 	var aim: float = _hero.gun.aim if is_instance_valid(_hero) else 0.0
@@ -76,6 +77,7 @@ func _draw() -> void:
 		_draw_sight(center, zoom)
 	if is_instance_valid(_hero):
 		_draw_reload(center)
+		_draw_distance(center)
 	if _hit_left > 0.0:
 		_draw_hit(center)
 
@@ -112,6 +114,18 @@ func _draw_reload(center: Vector2) -> void:
 		draw_rect(bar, Color(0.6, 0.85, 1.0, 0.9))
 
 
+## Дальномер: метры до того, что под прицелом.
+func _draw_distance(center: Vector2) -> void:
+	if not _hero.get_weapon().has_ranger:
+		return
+	var distance: float = _hero.global_position.distance_to(_hero.get_look_point())
+	var text: String = "%d м" % roundi(distance) if distance < Player.AIM_RANGE - 2.0 else "— м"
+	var font: Font = ThemeDB.fallback_font
+	var place: Vector2 = center + Vector2(44.0, 24.0)
+	draw_string_outline(font, place, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0.0, 0.0, 0.0, 0.7))
+	draw_string(font, place, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.55, 1.0, 0.65))
+
+
 func _draw_hit(center: Vector2) -> void:
 	var fade: float = clampf(_hit_left / HIT_TIME, 0.0, 1.0)
 	var shift: float = 9.0 + 6.0 * (1.0 - fade) + (4.0 if _is_kill else 0.0)
@@ -120,3 +134,5 @@ func _draw_hit(center: Vector2) -> void:
 		var to: Vector2 = from + corner * 8.0 * _hit_size
 		draw_line(from, to, Color(0, 0, 0, 0.5 * fade), thickness + 3.0)
 		draw_line(from, to, Color(_hit_color, fade), thickness + 0.5)
+	if _is_kill:
+		draw_arc(center, shift + 20.0 * _hit_size, 0.0, TAU, 48, Color(_hit_color, fade * 0.8), 2.0, true)

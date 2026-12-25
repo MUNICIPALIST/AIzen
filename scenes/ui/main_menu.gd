@@ -16,6 +16,11 @@ const TIPS: Array[String] = [
 	"На верстаке (F) можно поставить прицел до ×8.",
 	"Мортира не бьёт дронов: рядом нужен пулемёт.",
 	"Крио замедляет врагов, и другие башни успевают больше.",
+	"Прыгни к стене и держи вперёд: герой ухватится за край и залезет.",
+	"Рисунок отдачи у каждой пушки свой и всегда одинаковый. Он виден на верстаке (F).",
+	"Подрывник бежит прямо на тебя. Собьёшь его в толпе — взорвутся все.",
+	"Красный круг на земле? Сейчас туда упадёт снаряд, отбегай.",
+	"Щит реактора продаётся в магазине (B) и защищает всех, кто стоит внутри.",
 	"Мало здоровья? Встань на зелёную ремонтную станцию.",
 ]
 ## Насколько картинка больше экрана: запас, чтобы она могла плавно двигаться.
@@ -38,6 +43,7 @@ const PICTURE_ZOOM: float = 1.07
 ## Ключи запуска читаем один раз, а не при каждом возврате в меню.
 static var _has_read_arguments: bool = false
 
+var _levels: Array[Button] = []
 var _updater: Updater
 ## Выбранная карточка.
 var _card: Button
@@ -66,6 +72,13 @@ func _ready() -> void:
 	%ControlsButton.pressed.connect(%ControlsPanel.show)
 	%CreditsButton.pressed.connect(%CreditsPanel.show)
 	_skip_button.pressed.connect(_skip_update)
+	_add_levels()
+	%Nickname.text = GameSettings.nickname
+	%Nickname.max_length = Nickname.MAX_LENGTH
+	%Nickname.text_changed.connect(func(text: String) -> void: GameSettings.nickname = Nickname.clean(text))
+	# Сохраняем, когда закончили писать.
+	%Nickname.focus_exited.connect(GameSettings.save_file)
+	%Nickname.text_submitted.connect(func(_text: String) -> void: _solo_button.grab_focus(true))
 	_connect_sounds()
 
 	_address.text = Network.address
@@ -116,6 +129,7 @@ func _choose(card: Button, is_instant: bool = false) -> void:
 	%ServerButton.disabled = not card.has_online
 	_address.visible = card.has_online and %ServerButton.button_pressed
 	%TeamRow.visible = card.mode == "bases"
+	%LevelRow.modulate.a = 1.0 if card.mode != "arena" else 0.0
 	%Snow.visible = card.mode != "arena"
 	if _fade:
 		_fade.kill()
@@ -129,6 +143,28 @@ func _choose(card: Button, is_instant: bool = false) -> void:
 	_next_picture.modulate.a = 0.0
 	_fade = create_tween()
 	_fade.tween_property(_next_picture, "modulate:a", 1.0, 0.45)
+
+
+## Кнопки сложности делаем по таблице: новый уровень появится сам.
+func _add_levels() -> void:
+	var group := ButtonGroup.new()
+	for i in Difficulty.LEVELS.size():
+		var button := Button.new()
+		button.text = Difficulty.LEVELS[i].title
+		button.tooltip_text = Difficulty.LEVELS[i].hint
+		button.toggle_mode = true
+		button.button_group = group
+		button.add_theme_font_size_override("font_size", 14)
+		button.pressed.connect(_set_level.bind(i))
+		%LevelRow.add_child(button)
+		_levels.append(button)
+	_set_level(GameSettings.difficulty)
+
+
+func _set_level(level: int) -> void:
+	Difficulty.level = level
+	GameSettings.difficulty = level
+	_levels[level].button_pressed = true
 
 
 func _set_team(team: int) -> void:

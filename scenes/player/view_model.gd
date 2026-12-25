@@ -1,50 +1,101 @@
 class_name ViewModel
 extends Node3D
-## Рука с пушкой, которую видно от первого лица. Качается при ходьбе,
-## отстаёт от мыши и дёргается при выстреле. На стрельбу не влияет.
+## Руки с пушкой, которые видно от первого лица. Качаются при ходьбе, отстают
+## от мыши, дёргаются при выстреле, меняют магазин и передёргивают затвор.
+## Всё это считается на ходу, готовых анимаций нет. На стрельбу не влияет.
 
-## Где рука относительно глаз: обычно и при прицеливании.
-const REST := Vector3(0.25, -0.23, -0.44)
-const AIM := Vector3(0.12, -0.18, -0.42)
+## Где рукоять относительно глаз: обычно, при прицеливании и на бегу.
+const REST := Vector3(0.17, -0.27, -0.4)
+const AIM := Vector3(0.075, -0.262, -0.36)
+const RUN := Vector3(0.1, -0.29, -0.34)
+const RUN_TURN := Vector3(-0.3, 0.75, 0.25)
+## Глаз от прицела: ближе — крупнее окно.
+const EYE_RELIEF: float = 0.34
 const SPIN_SPEED: float = 30.0
+## Пушку рисуем со своим углом обзора: от приближения она не раздувается.
+const FOV: float = 62.0
+const ARMS: PackedScene = preload("res://assets/models/weapons/arms.glb")
+
+## Моменты перезарядки, доли от всего времени.
+const REACH_END: float = 0.16
+const OUT_END: float = 0.34
+const IN_START: float = 0.42
+const IN_END: float = 0.62
+const BOLT_START: float = 0.74
+const BOLT_END: float = 0.86
+
+## Копии материалов с особым углом обзора: одни на все пушки.
+static var _materials: Dictionary[Material, Material] = {}
 
 var _weapon: WeaponData
 var _model: Node3D
-var _reload: float = 0.0
+var _arms: Node3D
+var _left: Node3D
 var _tip: Node3D
 var _spin: Node3D
+var _mag: Node3D
+var _bolt: Node3D
+var _mag_rest: Vector3
 var _spin_velocity: float = 0.0
 var _step: float = 0.0
 var _bob: float = 0.0
 var _aim: float = 0.0
-var _recoil: float = 0.0
+var _run: float = 0.0
+var _kick: float = 0.0
+var _kick_speed: float = 0.0
+var _roll: float = 0.0
 var _switch: float = 0.0
+var _since_shot: float = 10.0
+var _reload: float = 0.0
+## Герой лезет: пушка уходит вниз, левая рука тянется к краю.
+var is_climbing: bool = false
+var _climb: float = 0.0
+## Где ладонь на краю относительно камеры.
+var climb_hand := Transform3D(Basis(Vector3.UP, 2.4) * Basis(Vector3.RIGHT, 1.5), Vector3(-0.17, -0.16, -0.45))
 var _sway: Vector2 = Vector2.ZERO
 
 
 func set_weapon(weapon: WeaponData) -> void:
 	if _model:
 		_model.queue_free()
+		_arms.queue_free()
 	_weapon = weapon
 	_model = weapon.model.instantiate()
 	Attachments.dress(_model, weapon)
 	add_child(_model)
+	_arms = ARMS.instantiate()
+	add_child(_arms)
+	_left = _arms.find_child("ArmL")
 	_tip = _model.find_child("Tip")
-	_tip.position.z -= Attachments.BARREL_LENGTHS[Attachments.get_part(weapon.parts, "barrel")] * weapon.muzzle_size
+	_tip.position = weapon.get_tip()
 	_spin = _model.find_child("Spin")
-	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D"):
+	_mag = _model.find_child("Mag")
+	_bolt = _model.find_child("Bolt")
+	_mag_rest = _mag.position
+	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in mesh.mesh.get_surface_count():
+			mesh.set_surface_override_material(i, _get_near_material(mesh.mesh.surface_get_material(i)))
 	# Новая пушка поднимается снизу.
 	_switch = 1.0
+	_since_shot = 10.0
 
 
+## Точка у конца ствола в мире. Пушка нарисована с другим углом обзора,
+## поэтому сдвигаем точку туда, где ствол виден на экране.
 func get_barrel_tip() -> Vector3:
-	return _tip.global_position
+	var camera: Camera3D = get_parent()
+	var point: Vector3 = camera.global_transform.affine_inverse() * _tip.global_position
+	var scale_factor: float = tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(FOV * 0.5))
+	return camera.global_transform * Vector3(point.x * scale_factor, point.y * scale_factor, point.z)
 
 
 func fire(strength: float) -> void:
-	_recoil = minf(_recoil + strength, 1.6)
+	_kick_speed += 9.0 + strength * 11.0
+	_roll = randf_range(-1.0, 1.0) * minf(strength, 1.5)
 	_spin_velocity = SPIN_SPEED
+	_since_shot = 0.0
+	_run = 0.0
 
 
 func add_sway(mouse_delta: Vector2) -> void:
@@ -52,26 +103,110 @@ func add_sway(mouse_delta: Vector2) -> void:
 
 
 func update(speed: float, on_floor: bool, aim: float, reload: float, delta: float) -> void:
+	_since_shot += delta
+	_reload = reload
 	_aim = smoothstep(0.0, 1.0, aim)
-	# Перезарядка: пушка уходит вниз и набок, потом возвращается.
-	_reload = lerpf(_reload, sin(minf(reload * 1.15, 1.0) * PI), 1.0 - exp(-12.0 * delta))
+	var is_running: bool = speed > 6.5 and on_floor and aim <= 0.0 and reload <= 0.0 and _since_shot > 0.5
+	_run = lerpf(_run, float(is_running), 1.0 - exp(-9.0 * delta))
 	_bob = lerpf(_bob, minf(speed / 5.0, 1.5) if on_floor else 0.0, 1.0 - exp(-8.0 * delta))
 	_step += delta * (5.0 + speed * 0.9)
-	_recoil = lerpf(_recoil, 0.0, 1.0 - exp(-13.0 * delta))
+	# Отдача — пружина: толкнули, вернулась и чуть качнулась.
+	var steps: int = maxi(ceili(delta / 0.008), 1)
+	for i in steps:
+		_kick_speed += (-_kick * 520.0 - _kick_speed * 34.0) * delta / steps
+		_kick += _kick_speed * delta / steps
 	_sway = _sway.lerp(Vector2.ZERO, 1.0 - exp(-9.0 * delta))
-	_switch = lerpf(_switch, 0.0, 1.0 - exp(-9.0 * delta))
-	var calm: float = 1.0 - _aim * 0.8
-	var swing := Vector3(sin(_step) * 0.014, -absf(cos(_step)) * 0.012, 0.0) * _bob * calm
+	_switch = lerpf(_switch, 0.0, 1.0 - exp(-8.0 * delta))
+	_climb = move_toward(_climb, float(is_climbing), delta * 7.0)
+	_place_gun()
+	_move_parts(delta)
+
+
+func _place_gun() -> void:
+	var calm: float = 1.0 - _aim * 0.85
+	var swing := Vector3(sin(_step) * 0.013, -absf(cos(_step)) * 0.011, 0.0) * _bob * calm * (1.0 + _run * 1.6)
 	# Лёгкое дыхание, когда герой стоит.
 	swing.y += sin(_step * 0.35) * 0.003 * calm
 	var aim_place: Vector3 = AIM
 	if _weapon.zoom > 0.0:
 		# Глаз смотрит точно через прицел.
-		aim_place = Vector3(0.0, -_weapon.optic_mount.y - Attachments.SIGHT_HEIGHT, -0.3)
+		aim_place = Vector3(0.0, -_weapon.optic_mount.y - Attachments.SIGHT_HEIGHT, -EYE_RELIEF - _weapon.optic_mount.z)
 		swing *= 1.0 - _aim
-	swing += Vector3(0.02, -0.16, 0.05) * _reload
-	position = REST.lerp(aim_place, _aim) + swing + Vector3(-_sway.x, _sway.y - _switch * 0.35, _recoil * 0.07)
-	rotation = Vector3(_recoil * 0.09 * (1.0 - _aim * 0.7) - _switch * 0.8 - _reload * 0.45 + _sway.y, -_sway.x * 1.5 + 0.05 * (1.0 - _aim), sin(_step) * 0.012 * _bob * calm + _reload * 0.5)
+	# Перезарядка: пушка наклоняется и показывает магазин.
+	var tilt: float = smoothstep(0.0, REACH_END, _reload) * (1.0 - smoothstep(BOLT_END, 1.0, _reload)) if _reload > 0.0 else 0.0
+	var bump: float = _pulse(IN_END, 0.07) + _pulse(BOLT_END, 0.06) * 0.7
+	var place: Vector3 = REST.lerp(RUN, _run).lerp(aim_place, _aim)
+	place += swing + Vector3(-_sway.x, _sway.y - _switch * 0.4, _kick * 0.13 * (1.0 - _aim * 0.45))
+	place += Vector3(-0.03, 0.05, 0.03) * tilt + Vector3(0.0, 0.018, 0.0) * bump
+	place += Vector3(0.05, -0.12, 0.04) * smoothstep(0.0, 1.0, _climb)
+	position = place
+	var turn: Vector3 = RUN_TURN * _run * (1.0 - _aim)
+	turn += Vector3(0.3, -0.12, -0.42) * tilt + Vector3(0.05, 0.0, 0.03) * bump
+	turn.x += _kick * 0.13 * (1.0 - _aim * 0.8) - _switch * 0.9 + _sway.y
+	turn.y += -_sway.x * 1.5 + 0.035 * (1.0 - _aim)
+	turn.z += sin(_step) * 0.014 * _bob * calm + _kick * _roll * 0.07 * (1.0 - _aim * 0.7) + _switch * 0.35
+	turn += Vector3(-0.25, 0.5, -0.5) * smoothstep(0.0, 1.0, _climb)
+	rotation = turn
+
+
+## Магазин, затвор, стволы и левая рука.
+func _move_parts(delta: float) -> void:
 	if _spin:
 		_spin_velocity = lerpf(_spin_velocity, 0.0, 1.0 - exp(-2.0 * delta))
 		_spin.rotate_z(_spin_velocity * delta)
+	# Магазин уходит вниз, а новый приходит оттуда же.
+	var out: float = 0.0
+	if _reload > 0.0:
+		out = smoothstep(REACH_END, OUT_END, _reload) * (1.0 - smoothstep(IN_START, IN_END, _reload))
+	_mag.position = _mag_rest + Vector3(-0.05, -0.42, 0.1) * out
+	_mag.rotation = Vector3(0.5, 0.0, -0.25) * out
+
+	var pull: float = 0.0
+	if _reload > 0.0:
+		pull = smoothstep(BOLT_START, BOLT_END - 0.05, _reload) * (1.0 - smoothstep(BOLT_END - 0.03, BOLT_END, _reload))
+	elif _weapon.is_manual:
+		# Передёргиваем после выстрела: назад и вперёд.
+		var time: float = _since_shot / minf(_weapon.fire_interval, 0.9)
+		pull = smoothstep(0.2, 0.42, time) * (1.0 - smoothstep(0.5, 0.75, time))
+	else:
+		pull = 1.0 - smoothstep(0.0, 0.07, _since_shot)
+	_bolt.position.z = _weapon.bolt_travel * pull
+	_left.transform = _get_left_place(pull)
+	if _climb > 0.0:
+		# Ладонь ложится на край перед глазами: место задано относительно камеры.
+		var local: Transform3D = _arms.global_transform.affine_inverse() * (get_parent() as Node3D).global_transform * climb_hand
+		_left.transform = _left.transform.interpolate_with(local.orthonormalized(), smoothstep(0.0, 1.0, _climb))
+
+
+## Левая ладонь: на цевье, на магазине или у затвора.
+func _get_left_place(pull: float) -> Transform3D:
+	var hold := Transform3D(Basis.IDENTITY, _weapon.hand_mount)
+	if _weapon.is_pump:
+		hold.origin.z += _weapon.bolt_travel * pull
+	if _reload <= 0.0:
+		return hold
+	var on_mag := Transform3D(Basis(Vector3.UP, -0.35), _mag.position + _weapon.cell_mount - _mag_rest + Vector3(0.0, -0.01, 0.01))
+	var at_bolt := Transform3D(Basis(Vector3.RIGHT, 0.55) * Basis(Vector3.FORWARD, -0.1), Vector3(-0.07, 0.085, -0.13 + _bolt.position.z))
+	if _weapon.is_pump:
+		at_bolt = hold
+	var place: Transform3D = hold.interpolate_with(on_mag, smoothstep(0.0, REACH_END, _reload))
+	place = place.interpolate_with(at_bolt, smoothstep(IN_END + 0.02, BOLT_START, _reload))
+	return place.interpolate_with(hold, smoothstep(BOLT_END, 1.0, _reload))
+
+
+## Короткий толчок посреди перезарядки.
+func _pulse(moment: float, width: float) -> float:
+	return maxf(1.0 - absf(_reload - moment - width * 0.4) / width, 0.0) if _reload > 0.0 else 0.0
+
+
+static func _get_near_material(source: Material) -> Material:
+	if source not in _materials:
+		var copy: BaseMaterial3D = source.duplicate()
+		copy.use_fov_override = true
+		copy.fov_override = FOV
+		# Пушка не протыкает стену, к которой подошли вплотную.
+		copy.use_z_clip_scale = true
+		copy.z_clip_scale = 0.3
+		copy.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_DISABLED
+		_materials[source] = copy
+	return _materials[source]

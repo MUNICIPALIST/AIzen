@@ -42,7 +42,6 @@ const SOUNDS: Dictionary[Kind, AudioStream] = {
 const VOLUMES: Dictionary[Kind, float] = {Kind.GUN: -13.0, Kind.RAIL: -7.0, Kind.MORTAR: -7.0, Kind.CRYO: -15.0}
 const LASER_BEAM: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
 const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
-const SHELL: PackedScene = preload("res://scenes/defense/mortar_shell.tscn")
 const RAIL_BEAM: Material = preload("res://scenes/defense/rail_beam.tres")
 const TRACER: Material = preload("res://scenes/defense/tracer.tres")
 ## Стены (слой 1) и точные хитбоксы роботов (слой 3).
@@ -297,7 +296,7 @@ func _shoot_ray(pierce: int, material: Material, width: float) -> void:
 			break
 		if _is_real():
 			if hit.collider is Player:
-				hit.collider.take_damage(HERO_DAMAGE[kind], Player.Source.SHOT)
+				hit.collider.take_damage(HERO_DAMAGE[kind], Player.Source.SHOT, "Башня «%s»" % NAMES[kind])
 			else:
 				hit.collider.take_damage(DAMAGE[kind])
 		exclude.append(hit.rid)
@@ -322,7 +321,7 @@ func _launch_shell() -> void:
 			return
 		# Снаряд летит долго, поэтому бьём с упреждением.
 		point = _target.global_position + _target.velocity * MortarShell.FLIGHT_TIME
-	var shell: MortarShell = SHELL.instantiate()
+	var shell: MortarShell = MortarShell.create()
 	shell.is_real = _is_real()
 	shell.team = team
 	get_parent().add_child(shell)

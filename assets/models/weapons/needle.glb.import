@@ -42,20 +42,15 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={
 "materials": {
-"t_metal": {
+"g_atlas": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/models/turrets/t_metal.tres",
-"use_external/path": "res://assets/models/turrets/t_metal.tres"
+"use_external/fallback_path": "res://assets/models/weapons/needle_metal.tres",
+"use_external/path": "res://assets/models/weapons/needle_metal.tres"
 },
-"t_paint": {
+"t_glow": {
 "use_external/enabled": true,
-"use_external/fallback_path": "res://assets/models/turrets/t_paint.tres",
-"use_external/path": "res://assets/models/turrets/t_paint.tres"
-},
-"t_steel": {
-"use_external/enabled": true,
-"use_external/fallback_path": "res://assets/models/turrets/t_steel.tres",
-"use_external/path": "res://assets/models/turrets/t_steel.tres"
+"use_external/fallback_path": "res://assets/models/weapons/needle_glow.tres",
+"use_external/path": "res://assets/models/weapons/needle_glow.tres"
 }
 }
 }

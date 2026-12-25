@@ -1,6 +1,6 @@
 class_name Arsenal
 extends CanvasLayer
-## Снаряжение героя в обороне: оружие (клавиши 1–4 или колёсико),
+## Снаряжение героя в обороне: оружие (клавиши 1–8 или колёсико),
 ## граната (G) и магазин (B). Покупки действуют до конца боя.
 ## В магазине два 3D-показа: сам товар и герой, на котором он надет.
 ## Покупает не он, а DefenseWaves: по сети решает сервер.
@@ -8,14 +8,13 @@ extends CanvasLayer
 @export var waves: DefenseWaves
 @export var commander: Commander
 
-const GRENADE_COOLDOWN: float = 8.0
 const GRENADE_RANGE: float = 24.0
 const STAGE: PackedScene = preload("res://scenes/defense/model_stage.tscn")
 const HERO_MODEL: PackedScene = preload("res://assets/models/hero/hero.glb")
 const CORE_MODEL: PackedScene = preload("res://assets/models/center_base/citadel.glb")
 const SKELETON: NodePath = ^"Robot_Skeleton/Skeleton3D"
 ## Порядок карточек в магазине.
-const ITEMS: Array[String] = ["shotgun", "storm", "needle", "armor", "speed", "regen", "core"]
+const ITEMS: Array[String] = ["shotgun", "storm", "needle", "pulse", "cannon", "thunder", "judge", "armor", "speed", "regen", "shield", "guards", "wave", "core"]
 const TITLES: Dictionary[String, String] = {
 	"armor": "Броня", "speed": "Ускоритель", "regen": "Саморемонт", "core": "Ремонт базы",
 }
@@ -56,6 +55,7 @@ func _ready() -> void:
 	waves.match_restarted.connect(_on_match_restarted)
 	for core: Structure in get_tree().get_nodes_in_group("core"):
 		core.health.changed.connect(func(_current: int, _maximum: int) -> void: _update_shop())
+		core.guard.changed.connect(_update_shop)
 	for item: String in ITEMS:
 		_add_card(item)
 	%BuyButton.pressed.connect(func() -> void: waves.request_buy(_selected))
@@ -70,7 +70,7 @@ func watch(hero: Player) -> void:
 
 func _process(delta: float) -> void:
 	_grenade_time = maxf(_grenade_time - delta, 0.0)
-	%Bar.visible = _hero != null and commander.mode == Commander.Mode.HERO and not %Shop.visible
+	%Bar.visible = _hero != null and commander.mode == Commander.Mode.HERO and _hero.health.is_alive() and not %Shop.visible
 	if %Bar.visible:
 		_update_bar()
 
@@ -92,7 +92,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not _hero.is_controlled() or not _hero.health.is_alive():
 		return
-	for i in HeroGear.WEAPONS.size():
+	# С Alt те же цифры нанимают бойцов, см. ArmyPanel.
+	for i in 0 if event is InputEventKey and event.alt_pressed else HeroGear.WEAPONS.size():
 		if event.is_action_pressed("slot_%d" % (i + 1)):
 			select(_owned.find(i))
 	if event.is_action_pressed("grenade"):
@@ -149,14 +150,14 @@ func show_item(item: String) -> void:
 	if weapon > 0:
 		_hero_stage.turn_to(-0.9)
 	else:
-		_hero_stage.turn_to(HERO_YAWS[item])
+		_hero_stage.turn_to(HERO_YAWS.get(item, 0.35))
 	_update_shop()
 
 
 func _throw_grenade() -> void:
 	if _grenade_time > 0.0:
 		return
-	_grenade_time = GRENADE_COOLDOWN
+	_grenade_time = HeroSkills.BASE_GRENADE_COOLDOWN - HeroSkills.get_bonus(_hero.skills, "grenade_cooldown")
 	var from: Vector3 = _hero.get_aim_point() + Vector3.UP * 0.4
 	var target: Vector3 = _hero.get_look_point()
 	if from.distance_to(target) > GRENADE_RANGE:
@@ -204,13 +205,13 @@ func _on_match_restarted() -> void:
 
 func _add_card(item: String) -> void:
 	var card := Button.new()
-	card.custom_minimum_size = Vector2(260, 62)
+	card.custom_minimum_size = Vector2(176, 52)
 	card.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	card.focus_mode = Control.FOCUS_NONE
 	card.toggle_mode = true
-	card.add_theme_constant_override("icon_max_width", 54)
-	card.add_theme_font_size_override("font_size", 14)
-	card.add_theme_constant_override("h_separation", 14)
+	card.add_theme_constant_override("icon_max_width", 38)
+	card.add_theme_font_size_override("font_size", 13)
+	card.add_theme_constant_override("h_separation", 8)
 	card.pressed.connect(show_item.bind(item))
 	%Cards.add_child(card)
 	_cards[item] = card
@@ -226,6 +227,10 @@ func _open_stages() -> void:
 	_hero_stage.show_figure(model, 1.95, 0.35)
 	_hero_stage.is_spinning = false
 	_doll = model.get_node(SKELETON)
+	var aim := HeroAim.new()
+	aim.name = "Aim"
+	aim.weight = 1.0
+	_doll.add_child(aim)
 	var player: AnimationPlayer = model.get_node("AnimationPlayer")
 	player.get_animation("Idlecombat").loop_mode = Animation.LOOP_LINEAR
 	player.play("Idlecombat")
@@ -248,10 +253,11 @@ func _on_view_input(event: InputEvent, view: SubViewportContainer) -> void:
 func _create_model(item: String) -> Node3D:
 	if item == "core":
 		return CORE_MODEL.instantiate()
+	if item in CoreGuard.PRICES:
+		return _create_guard_model(item)
 	var weapon: int = HeroGear.WEAPON_IDS.find(item)
 	if weapon > 0:
 		var gun: Node3D = HeroGear.WEAPONS[weapon].model.instantiate()
-		gun.find_child("Arm").hide()
 		return gun
 	# Для улучшения показываем детали ступени, которую можно купить.
 	var next: int = mini(levels[item] + 1, HeroGear.PRICES[item].size())
@@ -260,6 +266,33 @@ func _create_model(item: String) -> Node3D:
 		var place: Array = HeroGear.PLACES[String(part.name)]
 		part.visible = place[0] == item and place[1] == next
 	return parts
+
+
+func _create_guard_model(item: String) -> Node3D:
+	var color := Color(0.3, 0.75, 1.0)
+	if item == "guards":
+		return CoreGuard.create_orb(color)
+	var model: Node3D = CORE_MODEL.instantiate()
+	var extra := MeshInstance3D.new()
+	if item == "shield":
+		var ball := SphereMesh.new()
+		ball.radius = 6.5
+		ball.height = 6.5
+		ball.is_hemisphere = true
+		extra.mesh = ball
+	else:
+		var ring := TorusMesh.new()
+		ring.inner_radius = 6.0
+		ring.outer_radius = 6.6
+		extra.mesh = ring
+		extra.position.y = 0.8
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(color, 0.28 if item == "shield" else 0.9)
+	extra.material_override = material
+	model.add_child(extra)
+	return model
 
 
 ## Одевает куклу так, будто выбранный товар уже куплен.
@@ -273,6 +306,8 @@ func _dress_doll() -> void:
 
 
 func _get_count(item: String) -> int:
+	if item in CoreGuard.PRICES:
+		return waves.get_own_core().guard.levels[item]
 	if item in levels:
 		return levels[item]
 	return int(HeroGear.WEAPON_IDS.find(item) in _owned)
@@ -280,7 +315,7 @@ func _get_count(item: String) -> int:
 
 func _get_title(item: String) -> String:
 	var weapon: int = HeroGear.WEAPON_IDS.find(item)
-	return HeroGear.WEAPONS[weapon].title if weapon > 0 else TITLES[item]
+	return HeroGear.WEAPONS[weapon].title if weapon > 0 else TITLES.get(item, CoreGuard.TITLES.get(item, ""))
 
 
 func _update_shop() -> void:
@@ -294,7 +329,7 @@ func _update_shop() -> void:
 	_dress_doll()
 	%ItemTitle.text = _get_title(_selected)
 	var weapon: int = HeroGear.WEAPON_IDS.find(_selected)
-	%ItemHint.text = _start_big(HeroGear.WEAPONS[weapon].hint) if weapon > 0 else HINTS[_selected]
+	%ItemHint.text = _start_big(HeroGear.WEAPONS[weapon].hint) if weapon > 0 else HINTS.get(_selected, CoreGuard.HINTS.get(_selected, ""))
 	%Stats.visible = weapon > 0
 	if weapon > 0:
 		_show_stats(HeroGear.WEAPONS[weapon])
@@ -319,16 +354,16 @@ func _start_big(text: String) -> String:
 
 
 func _show_stats(weapon: WeaponData) -> void:
-	%DamageBar.value = weapon.damage * weapon.pellets / 8.0
-	%SpeedBar.value = 0.16 / weapon.fire_interval / 2.2
+	%DamageBar.value = weapon.damage * weapon.pellets * weapon.burst / 14.0
+	%SpeedBar.value = weapon.get_rate() / 14.0
 	%AccuracyBar.value = 1.0 - weapon.spread / 8.0
-	%PierceBar.value = weapon.pierce / 4.0
+	%PierceBar.value = weapon.pierce / 6.0
 
 
 func _update_bar() -> void:
 	var parts: PackedStringArray = []
 	for i in _owned:
-		var text: String = "%d %s" % [i + 1, HeroGear.WEAPONS[i].title]
+		var text: String = "%d %s" % [i + 1, HeroGear.WEAPONS[i].title] if _owned.size() < 5 or i == _owned[_index] else str(i + 1)
 		parts.append("[b][color=#ffd24d]%s[/color][/b]" % text if i == _owned[_index] else "[color=#b8c4d0]%s[/color]" % text)
 	var grenade: String = "[color=#7dff9a]G Граната[/color]" if _grenade_time <= 0.0 else "[color=#8a94a0]G Граната %d[/color]" % ceili(_grenade_time)
 	var is_ready: bool = _hero.abilities.cooldown <= 0.0

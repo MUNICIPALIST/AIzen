@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/enemies/spider.tscn" id="1"]
+
+[node name="Bomber" instance=ExtResource("1")]
+walk_speed = 6.4
+attack_range = 1.6
+attack_interval = 0.5
+damage = 4
+bounty = 12
+leap_range = 0.0
+death_blast = 4.5
+tint = Color(1, 0.42, 0.1, 1)
+glow = Color(1, 0.35, 0.05, 1)
+blast_size = 1.1
+
+[node name="Health" parent="." index="1"]
+maximum = 4

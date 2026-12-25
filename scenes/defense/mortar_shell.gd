@@ -4,14 +4,17 @@ extends Node3D
 
 const FLIGHT_TIME: float = 1.3
 const RADIUS: float = 4.0
-const BLAST: PackedScene = preload("res://scenes/defense/blast.tscn")
 
 ## У гранаты полёт короче и ниже.
 var flight_time: float = FLIGHT_TIME
 var arc_height: float = 9.0
+var radius: float = RADIUS
 
 ## Ранит ли взрыв. У остальных игроков тот же снаряд летит только для вида.
 var is_real: bool = true
+## Больше нуля — снаряд моба: ранит героев и башни в обороне.
+var hero_damage: int = 0
+var shooter_title: String = "Взрыв"
 ## Кто стрелял: своих взрыв не трогает.
 var team: int = Team.BLUE
 
@@ -19,6 +22,16 @@ var _from: Vector3
 var _to: Vector3
 var _damage: int
 var _time: float = 0.0
+
+
+static var _scene: PackedScene
+
+
+## Как и у взрыва, preload здесь замкнул бы круг.
+static func create() -> MortarShell:
+	if _scene == null:
+		_scene = load("res://scenes/defense/mortar_shell.tscn")
+	return _scene.instantiate()
 
 
 func launch(from: Vector3, to: Vector3, damage: int) -> void:
@@ -47,11 +60,11 @@ func _explode() -> void:
 		var robot := node as Robot
 		if robot == null or robot.team == team or not robot.health.is_alive() or robot.is_flying:
 			continue
-		if robot.global_position.distance_to(_to) < RADIUS:
+		if robot.global_position.distance_to(_to) < radius:
 			robot.take_damage(_damage)
-	if is_real:
-		Team.hurt_others(get_tree(), _to, RADIUS, team, _damage / 2, _damage, _damage)
-	var blast: Blast = BLAST.instantiate()
-	get_parent().add_child(blast)
-	blast.play(_to, 1.0)
+	if is_real and hero_damage > 0:
+		Team.hurt_by_mob(get_tree(), _to, radius, team, hero_damage, shooter_title)
+	elif is_real:
+		Team.hurt_others(get_tree(), _to, radius, team, _damage / 2, _damage, _damage)
+	Blast.burst(get_parent(), _to, radius / RADIUS)
 	queue_free()

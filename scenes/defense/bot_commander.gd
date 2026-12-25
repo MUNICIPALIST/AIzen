@@ -45,6 +45,8 @@ func _choose_plan() -> String:
 		return "tower"
 	if randf() < 0.2:
 		return "upgrade"
+	if game.fight_time > 60.0 and randf() < 0.12:
+		return CoreGuard.PRICES.keys().pick_random()
 	var choices: Array[String] = ["spider", "robot", "robot", "drone"]
 	if game.fight_time > 90.0:
 		choices.append_array(["strider", "strider"])
@@ -60,6 +62,8 @@ func _carry_out() -> bool:
 			return _build()
 		"upgrade":
 			return _upgrade()
+		"shield", "guards", "wave":
+			return game.buy_guard(_plan, team)
 	if game.get_army_size(team) + BasesMatch.UNITS[_plan][1] > BasesMatch.ARMY_LIMIT:
 		return true
 	if not game.buy_units(_plan, team, _lane):

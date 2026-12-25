@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://scenes/player/view_model.gd" id="13_view"]
 [ext_resource type="Script" path="res://scenes/player/hero_crouch.gd" id="14_crouch"]
 [ext_resource type="Script" path="res://scenes/player/gun_handling.gd" id="15_gun"]
+[ext_resource type="Script" path="res://scenes/player/hero_climb.gd" id="16_climb"]
 [ext_resource type="AudioStream" path="res://assets/audio/shot_punch.wav" id="snd_shot_punch"]
 [ext_resource type="AudioStream" path="res://assets/audio/reload_out.wav" id="snd_reload_out"]
 [ext_resource type="AudioStream" path="res://assets/audio/reload_in.wav" id="snd_reload_in"]
@@ -45,6 +46,19 @@ stream_0/stream = ExtResource("snd_hero_jump")
 random_pitch = 1.1
 streams_count = 1
 stream_0/stream = ExtResource("snd_hero_land")
+
+[sub_resource type="StandardMaterial3D" id="Material_pointer"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(1, 0.1, 0.06, 0.9)
+
+[sub_resource type="SphereMesh" id="Mesh_pointer"]
+material = SubResource("Material_pointer")
+radius = 0.02
+height = 0.04
+radial_segments = 10
+rings = 5
 
 [node name="Player" type="CharacterBody3D" groups=["player"]]
 collision_layer = 8
@@ -91,6 +105,16 @@ fov = 70.0
 [node name="ViewModel" type="Node3D" parent="CameraPivot/SpringArm3D/Camera3D"]
 visible = false
 script = ExtResource("13_view")
+
+[node name="Pointer" type="MeshInstance3D" parent="."]
+top_level = true
+physics_interpolation_mode = 2
+visible = false
+cast_shadow = 0
+mesh = SubResource("Mesh_pointer")
+
+[node name="Climb" type="Node" parent="."]
+script = ExtResource("16_climb")
 
 [node name="Gun" type="Node" parent="."]
 script = ExtResource("15_gun")

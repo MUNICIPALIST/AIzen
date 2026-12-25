@@ -62,6 +62,21 @@ const SWITCH_DISTANCE: float = 2.0
 const AGGRO_RANGE: float = 10.0
 ## Признак для сети: робот вот-вот выстрелит.
 const FLAG_WARNING: int = 1
+## Два бита для сети: какой это элитный моб.
+const ELITE_SHIFT: int = 1
+
+## Элитные мобы: сильнее обычных и светятся. Награда за них вдвое больше.
+enum Elite {
+	NONE,
+	FAST, ## Очень быстрый, жёлтый.
+	ARMORED, ## Толстая броня, фиолетовый.
+	BURNING, ## Взрывается после смерти, красный.
+}
+const ELITE_NAMES: Array[String] = ["", "Быстрый ", "Бронированный ", "Горящий "]
+const ELITE_COLORS: Array[Color] = [Color.WHITE, Color(1.0, 0.85, 0.15), Color(0.7, 0.35, 1.0), Color(1.0, 0.25, 0.05)]
+const ELITE_BLAST: float = 4.5
+## С какой скоростью робот в бою ходит боком, доля обычной.
+const STRAFE_SPEED: float = 0.45
 ## Как часто бойцы ищут, с кем подраться, в кадрах физики.
 const SEARCH_FRAMES: int = 15
 ## Ближе этого боец считает, что дошёл до точки пути.
@@ -75,6 +90,9 @@ var is_flying: bool = false
 var goal: Structure
 ## Чей это боец. Мобы в обороне — красные.
 var team: int = Team.RED
+var elite: Elite = Elite.NONE
+## Взрыв после смерти: радиус в метрах. Ноль — не взрывается.
+@export var death_blast: float = 0.0
 ## Точки, через которые боец идёт к цели: так выбирают один из двух путей.
 var route: Array[Vector3] = []
 
@@ -89,6 +107,13 @@ var _charge_time: float = 0.0
 var _speed_factor: float = 1.0
 var _chill_time: float = 0.0
 var _blind_time: float = 0.0
+var _pull_time: float = 0.0
+var _pull_point: Vector3
+var _knock_time: float = 0.0
+var _strafe_side: float = [-1.0, 1.0].pick_random()
+var _strafe_time: float = 0.0
+## Цвет плёнки в покое: у элитных она светится всегда.
+var _rest_color := Color(1.0, 0.75, 0.6, 0.0)
 ## Чужой боец, с которым дерёмся.
 var _rival: Robot
 var _next_search: int = 0
@@ -140,11 +165,17 @@ func _physics_process(delta: float) -> void:
 	_update_blind(delta)
 	if not Network.is_host():
 		_motion.follow(self, _visual, delta)
+		if elite != _motion.net_flags >> ELITE_SHIFT & 3:
+			make_elite((_motion.net_flags >> ELITE_SHIFT & 3) as Elite)
 		_animate(_motion.net_flags & FLAG_WARNING)
 		return
 	if not is_flying and not is_on_floor():
 		velocity += get_gravity() * delta
-	if _blind_time > 0.0:
+	if _knock_time > 0.0:
+		_knock_time -= delta
+	elif _pull_time > 0.0:
+		_get_pulled(delta)
+	elif _blind_time > 0.0:
 		# Ничего не видит: стоит на месте.
 		state = State.CHASE
 		_move(Vector3.ZERO, delta)
@@ -154,7 +185,7 @@ func _physics_process(delta: float) -> void:
 	var is_warning: bool = state == State.ATTACK and _attack_timer <= WARNING_TIME
 	_animate(is_warning)
 	if Network.is_online():
-		_motion.publish(self, _visual.rotation.y, 0.0, FLAG_WARNING if is_warning else 0)
+		_motion.publish(self, _visual.rotation.y, 0.0, int(is_warning) | elite << ELITE_SHIFT)
 
 
 ## Этот метод вызывает бластер, как и у мишени.
@@ -195,6 +226,58 @@ func chill(factor: float, time: float) -> void:
 	_flash_material.albedo_color = Color(0.45, 0.8, 1.0, 0.45)
 
 
+## Чёрная дыра тянет к себе. Зовут каждый кадр, пока тянет.
+func pull(point: Vector3) -> void:
+	_pull_point = point
+	_pull_time = 0.1
+
+
+## Великаны почти не поддаются.
+func _get_pulled(delta: float) -> void:
+	_pull_time -= delta
+	var way: Vector3 = _pull_point - global_position
+	var fall: float = velocity.y
+	velocity = way.limit_length(1.0) * (8.0 if is_head_deadly else 1.8)
+	# Идущих тянем вдоль земли: на крыше ящика моб застрял бы.
+	if not is_flying:
+		velocity.y = minf(fall, 0.0)
+	_visual.rotation.y += 5.0 * delta
+
+
+## Отбрасывает от точки. Великанов не сдвинуть.
+func knock_back(from: Vector3) -> void:
+	if not is_head_deadly:
+		return
+	var way: Vector3 = (global_position - from) * Vector3(1, 0, 1)
+	velocity = way.normalized() * 11.0 + Vector3.UP * (0.0 if is_flying else 4.0)
+	_knock_time = 0.45
+
+
+## Делает моба элитным. На сервере меняет и силу, у игроков — только вид.
+func make_elite(kind: Elite) -> void:
+	elite = kind
+	if kind == Elite.NONE:
+		return
+	bounty *= 2
+	if kind == Elite.BURNING:
+		death_blast = maxf(death_blast, ELITE_BLAST)
+	if Network.is_host():
+		match kind:
+			Elite.FAST:
+				walk_speed *= 1.5
+				attack_interval *= 0.65
+				health.maximum = roundi(health.maximum * 1.4)
+			Elite.ARMORED:
+				health.maximum *= 3
+			Elite.BURNING:
+				health.maximum = roundi(health.maximum * 1.8)
+				damage += 1
+	_rest_color = Color(ELITE_COLORS[kind], 0.14)
+	_flash_material.albedo_color = _rest_color
+	_visual.scale = Vector3.ONE * 1.18
+	Team.add_glow_ring(self, ELITE_COLORS[kind], clampf(aim_height * 0.8, 0.8, 2.4))
+
+
 ## Ослепляет на время: моб не ходит и не стреляет.
 func blind(time: float) -> void:
 	_blind_time = time
@@ -206,7 +289,7 @@ func _update_blind(delta: float) -> void:
 		return
 	_blind_time -= delta
 	if _blind_time <= 0.0:
-		_flash_material.albedo_color = Color(1.0, 0.75, 0.6, 0.0)
+		_flash_material.albedo_color = _rest_color
 
 
 ## Показывает моба красным силуэтом сквозь стены.
@@ -220,7 +303,7 @@ func _update_chill(delta: float) -> void:
 	_chill_time -= delta
 	if _chill_time <= 0.0:
 		_speed_factor = 1.0
-		_flash_material.albedo_color = Color(1.0, 0.75, 0.6, 0.0)
+		_flash_material.albedo_color = _rest_color
 
 
 ## Игрок сообщает серверу, что попал в робота.
@@ -319,7 +402,7 @@ func _think(delta: float) -> void:
 				# Даём игроку мгновение, прежде чем выстрелить.
 				_attack_timer = maxf(_attack_timer, WARNING_TIME + 0.2)
 		State.ATTACK:
-			_move(Vector3.ZERO, delta)
+			_move(_get_strafe(delta), delta)
 			_turn_to(_target.global_position - global_position, delta)
 			_attack_timer -= delta * _speed_factor
 			# Запас в 2 метра, чтобы робот не метался на границе.
@@ -328,6 +411,32 @@ func _think(delta: float) -> void:
 			elif _attack_timer <= 0.0:
 				_shoot()
 				_attack_timer = attack_interval * randf_range(0.8, 1.2)
+
+
+## В обороне робот не стоит столбом: перестреливаясь с героем, ходит боком.
+func _get_strafe(delta: float) -> Vector3:
+	if goal == null or not _target is Player or not _can_strafe():
+		return Vector3.ZERO
+	_strafe_time -= delta
+	if _strafe_time <= 0.0 or is_on_wall():
+		_strafe_time = randf_range(0.7, 1.8)
+		_strafe_side = -_strafe_side
+	var side: Vector3 = (_target.global_position - global_position).cross(Vector3.UP)
+	side.y = 0.0
+	return side.normalized() * _strafe_side * STRAFE_SPEED
+
+
+func _can_strafe() -> bool:
+	return true
+
+
+## Куда стрелять. Умные мобы целятся туда, где герой окажется.
+func _predict_aim() -> Vector3:
+	var point: Vector3 = _target.get_aim_point()
+	if goal and _target is Player and Difficulty.get_value("smart"):
+		var time: float = _muzzle.global_position.distance_to(point) / RobotBolt.SPEED
+		point += _target.velocity * Vector3(1, 0, 1) * time * randf_range(0.5, 1.0)
+	return point
 
 
 ## У базы и башен считаем до края, а не до центра.
@@ -399,16 +508,23 @@ func _shoot() -> void:
 	if _target == null:
 		return
 	var body_point := Vector3(global_position.x, _muzzle.global_position.y, global_position.z)
-	_launch_bolt.rpc(body_point, _muzzle.global_position, _target.get_aim_point())
+	_launch_bolt.rpc(body_point, _muzzle.global_position, _predict_aim(), damage)
+	# Умный робот стреляет дважды подряд.
+	if goal and Difficulty.get_value("smart"):
+		await get_tree().create_timer(0.22, false).timeout
+		if state == State.ATTACK and is_instance_valid(_target):
+			body_point = Vector3(global_position.x, _muzzle.global_position.y, global_position.z)
+			_launch_bolt.rpc(body_point, _muzzle.global_position, _predict_aim(), damage)
 
 
 ## Выпускает заряд. Сервер вызывает это сразу у всех игроков.
 @rpc("authority", "call_local", "reliable")
-func _launch_bolt(body_point: Vector3, from: Vector3, target: Vector3) -> void:
+func _launch_bolt(body_point: Vector3, from: Vector3, target: Vector3, power: int) -> void:
 	var bolt: RobotBolt = BOLT.instantiate()
 	# Заряд живёт отдельно от робота: робот может погибнуть раньше.
 	get_parent().add_child(bolt)
-	bolt.launch(body_point, from, target, damage, get_rid(), team)
+	bolt.shooter_title = get_title()
+	bolt.launch(body_point, from, target, power, get_rid(), team)
 	$ShotSound.play()
 	if _animation:
 		_animation.set("parameters/Shoot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
@@ -445,9 +561,9 @@ func _flash() -> void:
 		return
 	if _flash_tween:
 		_flash_tween.kill()
-	_flash_material.albedo_color.a = 0.3
+	_flash_material.albedo_color = Color(1.0, 0.75, 0.6, maxf(0.3, _rest_color.a + 0.2))
 	_flash_tween = create_tween()
-	_flash_tween.tween_property(_flash_material, "albedo_color:a", 0.0, 0.2)
+	_flash_tween.tween_property(_flash_material, "albedo_color", _rest_color, 0.2)
 	if _animation == null:
 		return
 	# Не начинаем заново, пока он ещё вздрагивает, иначе он застынет.
@@ -463,6 +579,8 @@ func _die() -> void:
 	_walk_sound.stop()
 	_charge_sound.stop()
 	_show_death()
+	if death_blast > 0.0:
+		_blow_up()
 
 	# В сетевой игре робота у всех убирает сервер.
 	if not Network.is_host():
@@ -470,6 +588,21 @@ func _die() -> void:
 	var tween: Tween = create_tween()
 	tween.tween_interval(1.5)
 	tween.tween_callback(queue_free)
+
+
+## Взрыв после смерти: ранит всех вокруг, и героев, и башни, и других мобов.
+func _blow_up() -> void:
+	if Network.mode != Network.Mode.SERVER:
+		Blast.burst(get_parent(), global_position, death_blast / 4.0)
+	if not Network.is_host():
+		return
+	var power: int = maxi(damage, 3)
+	Team.hurt_by_mob(get_tree(), global_position, death_blast, team, power, get_title())
+	# Соседей ранит чуть позже: взрывы идут цепочкой, а не разом.
+	await get_tree().create_timer(0.12, false).timeout
+	for other: Robot in get_tree().get_nodes_in_group("enemies"):
+		if other != self and other.health.is_alive() and other.global_position.distance_to(global_position) < death_blast:
+			other.take_damage(power * 2)
 
 
 ## Взрыв и обломки.
@@ -504,3 +637,8 @@ func _create_flash_material() -> StandardMaterial3D:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.albedo_color = Color(1.0, 0.75, 0.6, 0.0)
 	return material
+
+
+## Как враг называется на экране смерти. Имя берём из файла сцены.
+func get_title() -> String:
+	return ELITE_NAMES[elite] + DefenseWaves.NAMES.get(scene_file_path.get_file().get_basename(), "Робот").capitalize()

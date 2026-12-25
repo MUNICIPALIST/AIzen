@@ -3,14 +3,18 @@ extends RefCounted
 ## Снаряжение героя: что продаётся, сколько стоит и как выглядит.
 ## Одни и те же функции одевают героя в бою и куклу в магазине.
 
-## Порядок задаёт клавиши 1–4 и номер оружия, который идёт по сети.
+## Порядок задаёт клавиши 1–8 и номер оружия, который идёт по сети.
 const WEAPONS: Array[WeaponData] = [
 	preload("res://scenes/weapons/data/blaster.tres"),
 	preload("res://scenes/weapons/data/shotgun.tres"),
 	preload("res://scenes/weapons/data/storm.tres"),
 	preload("res://scenes/weapons/data/needle.tres"),
+	preload("res://scenes/weapons/data/pulse.tres"),
+	preload("res://scenes/weapons/data/cannon.tres"),
+	preload("res://scenes/weapons/data/thunder.tres"),
+	preload("res://scenes/weapons/data/judge.tres"),
 ]
-const WEAPON_IDS: Array[String] = ["blaster", "shotgun", "storm", "needle"]
+const WEAPON_IDS: Array[String] = ["blaster", "shotgun", "storm", "needle", "pulse", "cannon", "thunder", "judge"]
 ## Цены улучшений по ступеням.
 const PRICES: Dictionary[String, Array] = {
 	"armor": [100, 175, 250],
@@ -50,6 +54,8 @@ const PLACES: Dictionary[String, Array] = {
 static func get_price(item: String, owned: int) -> int:
 	if item == "core":
 		return CORE_PRICE
+	if item in CoreGuard.PRICES:
+		return CoreGuard.get_price(item, owned)
 	if item in PRICES:
 		return PRICES[item][owned] if owned < PRICES[item].size() else -1
 	if Attachments.get_price(item) >= 0:
@@ -60,20 +66,20 @@ static func get_price(item: String, owned: int) -> int:
 
 ## Упаковывает снаряжение в одно число, чтобы передать по сети.
 static func pack(weapon: int, levels: Dictionary[String, int], parts: int = 0) -> int:
-	return weapon | levels.armor << 2 | levels.speed << 4 | levels.regen << 6 | parts << 7
+	return weapon | levels.armor << 4 | levels.speed << 6 | levels.regen << 8 | parts << 9
 
 
 ## Обвесы оружия, которое сейчас в руках.
 static func unpack_parts(value: int) -> int:
-	return value >> 7 & 511
+	return value >> 9 & 0x3FFF
 
 
 static func unpack_weapon(value: int) -> int:
-	return value & 3
+	return mini(value & 15, WEAPONS.size() - 1)
 
 
 static func unpack_levels(value: int) -> Dictionary[String, int]:
-	return {"armor": value >> 2 & 3, "speed": value >> 4 & 3, "regen": value >> 6 & 1}
+	return {"armor": value >> 4 & 3, "speed": value >> 6 & 3, "regen": value >> 8 & 1}
 
 
 ## Надевает детали нужных ступеней и снимает лишние.
@@ -94,8 +100,11 @@ static func wear(skeleton: Skeleton3D, levels: Dictionary[String, int]) -> void:
 		parts.free()
 
 
-## Насадка оружия на правой руке.
+## Пушка в руках. Держит её HeroAim: он же ставит на неё левую ладонь.
 static func hold(skeleton: Skeleton3D, weapon: WeaponData) -> void:
+	var aim: HeroAim = skeleton.get_node("Aim")
+	aim.barrel_tip = weapon.get_tip()
+	aim.support = weapon.hand_mount
 	var mount: BoneAttachment3D = skeleton.get_node_or_null("WeaponMount")
 	if mount == null:
 		mount = BoneAttachment3D.new()
@@ -104,16 +113,10 @@ static func hold(skeleton: Skeleton3D, weapon: WeaponData) -> void:
 		skeleton.add_child(mount)
 	for child: Node in mount.get_children():
 		child.queue_free()
-	if weapon.has_module or weapon.parts:
-		var model: Node3D = weapon.model.instantiate()
-		Attachments.dress(model, weapon)
-		if not weapon.has_module:
-			# Ствол бластера уже есть в модели героя, нужны только обвесы.
-			model.find_child("Body").hide()
-		# Ствол насадки смотрит в минус Z, а кисть — вдоль своей оси Y.
-		model.rotation.x = PI / 2.0
-		model.find_child("Arm").hide()
-		mount.add_child(model)
+	var model: Node3D = weapon.model.instantiate()
+	Attachments.dress(model, weapon)
+	model.transform = aim.get_gun_in_hand()
+	mount.add_child(model)
 
 
 ## Детали сделаны вокруг героя, стоящего с разведёнными руками.
@@ -125,13 +128,13 @@ static func _attach(skeleton: Skeleton3D, part: String, bone: String, source: Me
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = source.mesh
 	# Детали сделаны в размере костей, а кожа героя — чуть мельче.
-	var pose: Transform3D = _get_bind_pose(skeleton, bone)
+	var pose: Transform3D = get_bind_pose(skeleton, bone)
 	mesh.transform = pose.scaled_local(Vector3.ONE / pose.basis.get_scale().x)
 	mount.add_child(mesh)
 	skeleton.add_child(mount)
 
 
-static func _get_bind_pose(skeleton: Skeleton3D, bone: String) -> Transform3D:
+static func get_bind_pose(skeleton: Skeleton3D, bone: String) -> Transform3D:
 	for mesh: Node in skeleton.get_children():
 		if not mesh is MeshInstance3D or mesh.skin == null:
 			continue

@@ -4,7 +4,6 @@ extends StaticBody3D
 ## Соседние бочки взрываются следом. Через время появляется новая.
 ## Взрыв решает сервер.
 
-const BLAST: PackedScene = preload("res://scenes/defense/blast.tscn")
 const RADIUS: float = 5.0
 
 @export var toughness: int = 2
@@ -56,7 +55,7 @@ func explode() -> void:
 			robot.take_damage(damage)
 	for hero: Player in get_tree().get_nodes_in_group("player"):
 		if hero.health.is_alive() and hero.get_aim_point().distance_to(center) < RADIUS:
-			hero.take_damage(hero_damage, Player.Source.SHOT)
+			hero.take_damage(hero_damage, Player.Source.SHOT, "Взрывная бочка")
 	for barrel: ExplosiveBarrel in get_tree().get_nodes_in_group("barrels"):
 		if barrel != self and barrel.global_position.distance_to(global_position) < RADIUS:
 			get_tree().create_timer(0.18).timeout.connect(barrel.explode)
@@ -67,9 +66,7 @@ func _show_blast() -> void:
 	_set_ready(false)
 	if Network.mode == Network.Mode.SERVER:
 		return
-	var blast: Blast = BLAST.instantiate()
-	get_parent().add_child(blast)
-	blast.play(global_position + Vector3.UP * 0.5, 1.4)
+	Blast.burst(get_parent(), global_position + Vector3.UP * 0.5, 1.4)
 
 
 @rpc("authority", "call_local", "reliable")

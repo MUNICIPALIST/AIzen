@@ -23,6 +23,9 @@ static var mouse_speed: float = 1.0
 ## Что выбрали в главном меню в прошлый раз.
 static var last_mode: String = "defense"
 static var last_team: int = -1
+static var difficulty: int = Difficulty.NORMAL
+## Как подписать героя для товарищей. Пусто — «Игрок 1».
+static var nickname: String = ""
 
 
 static func load_file() -> void:
@@ -39,6 +42,8 @@ static func load_file() -> void:
 	mouse_speed = clampf(float(file.get_value(SECTION, "mouse_speed", mouse_speed)), 0.2, 3.0)
 	last_mode = str(file.get_value(SECTION, "last_mode", last_mode))
 	last_team = clampi(int(file.get_value(SECTION, "last_team", last_team)), -1, 1)
+	difficulty = clampi(int(file.get_value(SECTION, "difficulty", difficulty)), 0, Difficulty.LEVELS.size() - 1)
+	nickname = Nickname.clean(str(file.get_value(SECTION, "nickname", nickname)))
 
 
 static func save_file() -> void:
@@ -53,6 +58,8 @@ static func save_file() -> void:
 	file.set_value(SECTION, "mouse_speed", mouse_speed)
 	file.set_value(SECTION, "last_mode", last_mode)
 	file.set_value(SECTION, "last_team", last_team)
+	file.set_value(SECTION, "difficulty", difficulty)
+	file.set_value(SECTION, "nickname", nickname)
 	file.save(PATH)
 
 

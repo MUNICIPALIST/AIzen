@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scenes/weapons/weapon_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/weapons/cannon.glb" id="2"]
+[ext_resource type="Material" path="res://scenes/weapons/data/beam_gold.tres" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/weapon_cannon.wav" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "Каратель"
+hint = "тяжёлая пуля, пробивает двоих"
+price = 200
+damage = 7
+fire_interval = 0.42
+pierce = 2
+spread = 1.4
+aim_spread = 0.1
+kick = 3.4
+kick_side = 1.1
+falloff_start = 35.0
+falloff_end = 70.0
+falloff_min = 0.5
+magazine = 6
+reload_time = 2.1
+bloom = 0.9
+max_bloom = 2.0
+aim_time = 0.13
+volume_db = -4.0
+beam_width = 1.7
+flash_color = Color(1, 0.7, 0.25, 1)
+barrel_tip = Vector3(0, 0.135, -0.66)
+hand_mount = Vector3(0, 0.03, -0.42)
+optic_mount = Vector3(0, 0.225, -0.05)
+grip_mount = Vector3(0, 0.062, -0.5)
+cell_mount = Vector3(0, 0.03, -0.175)
+side_mount = Vector3(0, 0.222, -0.25)
+muzzle_size = 1.6
+pattern = PackedVector2Array(0.3, 1.1, -0.5, 1, 0.8, 0.9, -0.9, 0.9, 0.6, 0.8, -0.6, 0.8)
+model = ExtResource("2")
+beam_material = ExtResource("3")
+sound = ExtResource("4")

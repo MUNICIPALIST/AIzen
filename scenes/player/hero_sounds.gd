@@ -31,6 +31,11 @@ func _ready() -> void:
 	skeleton.skeleton_updated.connect(_check_step)
 
 
+## Схватился за край.
+func grab() -> void:
+	_land.play()
+
+
 func update(velocity: Vector3, on_floor: bool) -> void:
 	_speed = Vector2(velocity.x, velocity.z).length()
 	if _on_floor and not on_floor and velocity.y > 1.0:

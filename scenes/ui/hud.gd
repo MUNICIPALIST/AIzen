@@ -36,6 +36,7 @@ func _ready() -> void:
 func watch(player: Player) -> void:
 	_hero = player
 	$Crosshair.watch(player)
+	$DeathScreen.watch(player)
 	_last_health = player.health.current
 	_health_bar.max_value = player.health.maximum
 	_health_bar.value = _last_health
@@ -44,7 +45,6 @@ func watch(player: Player) -> void:
 	player.health.changed.connect(_on_health_changed)
 	player.hit_confirmed.connect(_on_hit_confirmed)
 	if Network.is_online():
-		player.health.died.connect(show_status.bind("Тебя сбили! Скоро вернёшься" if Network.is_defense else "Тебя сбили! Вернёшься с новой волной"))
 		player.health.revived.connect(_announce.bind("Снова в бою!"))
 		_announce("Приготовься!")
 
@@ -56,6 +56,7 @@ func _process(_delta: float) -> void:
 	var ammo: int = _hero.gun.get_ammo()
 	var magazine: int = _hero.get_weapon().magazine
 	var label: Label = $Crosshair/AmmoLabel
+	label.visible = _hero.health.is_alive()
 	label.text = "Перезарядка" if _hero.gun.is_reloading() else "%d / %d" % [ammo, magazine]
 	label.modulate = Color(1.0, 0.4, 0.3) if ammo <= magazine / 4 and not _hero.gun.is_reloading() else Color.WHITE
 

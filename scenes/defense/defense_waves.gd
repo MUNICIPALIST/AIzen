@@ -21,6 +21,7 @@ const SCENES: Dictionary[String, PackedScene] = {
 	"drone": preload("res://scenes/enemies/drone.tscn"),
 	"strider": preload("res://scenes/enemies/strider.tscn"),
 	"boss": preload("res://scenes/enemies/boss.tscn"),
+	"bomber": preload("res://scenes/enemies/bomber.tscn"),
 }
 const PAD: PackedScene = preload("res://scenes/defense/tower_pad.tscn")
 const STRIKE: PackedScene = preload("res://scenes/defense/orbital_strike.tscn")
@@ -33,9 +34,8 @@ const PORTAL_GAP: float = 9.0
 const TOWER_RADIUS: float = 1.4
 ## Стены, роботы и герои мешают стройке.
 const BLOCKING_LAYERS: int = 1 | 2 | 8
-const BLAST: PackedScene = preload("res://scenes/defense/blast.tscn")
 const NAMES: Dictionary[String, String] = {
-	"robot": "Робот", "spider": "Паук", "drone": "Дрон", "strider": "Шагатель", "boss": "БОСС",
+	"robot": "Робот", "spider": "Паук", "drone": "Дрон", "strider": "Шагатель", "boss": "БОСС", "bomber": "Подрывник",
 }
 
 @export var core: Structure
@@ -47,11 +47,11 @@ const NAMES: Dictionary[String, String] = {
 @export var waves: Array[String] = [
 	"spider 4, robot 2",
 	"robot 4, spider 6",
-	"drone 5, robot 5",
-	"spider 12, robot 4, strider 1",
-	"drone 8, robot 8, strider 2",
-	"spider 16, robot 8, strider 3, drone 6",
-	"boss 1, strider 2, robot 8, spider 10, drone 6",
+	"drone 5, robot 5, bomber 2",
+	"spider 10, robot 4, strider 1, bomber 3",
+	"drone 8, robot 8, strider 2, bomber 3",
+	"spider 14, robot 8, strider 3, drone 6, bomber 4",
+	"boss 1, strider 2, robot 8, spider 8, drone 6, bomber 4",
 ]
 @export var start_credits: int = 250
 @export var credits_per_wave: int = 140
@@ -93,6 +93,8 @@ var open_portals: int = 0:
 var strike_times: Array[float] = [0.0, 0.0]
 
 var _first_waves: Array[String] = []
+## Дробная часть починки базы, по команде.
+var _repair: Array[float] = [0.0, 0.0]
 var _towers: Dictionary[int, TowerPad] = {}
 var _last_tower_id: int = 0
 var _portal_order: Array = []
@@ -104,6 +106,8 @@ func _ready() -> void:
 	credits = start_credits
 	_first_waves = waves.duplicate()
 	_count_waves()
+	for home: Structure in get_cores():
+		home.add_guard()
 	enemies.child_entered_tree.connect(_on_robot_entered)
 	core.health.died.connect(_blow_up_core.bind(core))
 	if Network.is_host():
@@ -126,7 +130,7 @@ func hero_joined(hero: Player) -> void:
 	hero.health.died.connect(_return_hero.bind(hero))
 	hero.health.changed.connect(func(_current: int, _maximum: int) -> void: hero.regen_wait = Player.REGEN_DELAY)
 	if Network.is_online():
-		_receive_state.rpc_id(hero.peer_id, _describe_cores(), _describe_towers())
+		_receive_state.rpc_id(hero.peer_id, _describe_cores(), _describe_towers(), _describe_extra())
 		if get_tree().get_nodes_in_group("player").size() > 1:
 			credits += credits_per_teammate
 
@@ -147,6 +151,7 @@ func _physics_process(delta: float) -> void:
 	next_wave_time = maxf(next_wave_time - delta, 0.0)
 	if outcome == Outcome.NONE:
 		fight_time += delta
+		_repair_cores(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -206,6 +211,20 @@ func get_core(_team: int) -> Structure:
 	return core
 
 
+func get_cores() -> Array[Structure]:
+	return [core]
+
+
+## Навык «База чинится сама».
+func _repair_cores(delta: float) -> void:
+	for home: Structure in get_cores():
+		_repair[home.team] += _get_team_bonus("repair", home.team) * 0.1 * delta
+		if _repair[home.team] >= 1.0:
+			_repair[home.team] -= 1.0
+			if home.health.is_alive():
+				home.health.current = mini(home.health.current + 1, home.health.maximum)
+
+
 ## Наша команда, наша база и наш удар с орбиты: для экрана.
 func get_team() -> int:
 	return Team.get_local(get_tree())
@@ -256,7 +275,7 @@ func continue_endless() -> void:
 ## Чем дальше, тем больше мобов. Каждая пятая волна — с боссом.
 func _add_endless_wave() -> void:
 	var extra: int = waves.size() - 6
-	var text: String = "spider %d, robot %d, drone %d, strider %d" % [mini(8 + extra * 2, 24), mini(6 + extra, 16), mini(4 + extra, 14), mini(1 + extra / 2, 6)]
+	var text: String = "spider %d, robot %d, drone %d, strider %d, bomber %d" % [mini(8 + extra * 2, 24), mini(6 + extra, 16), mini(4 + extra, 14), mini(1 + extra / 2, 6), mini(4 + extra, 12)]
 	if waves.size() % 5 == 4:
 		text = "boss 1, " + text
 	waves.append(text)
@@ -266,9 +285,7 @@ func _add_endless_wave() -> void:
 ## База взрывается несколько раз подряд.
 func _blow_up_core(core: Structure) -> void:
 	for i in 5:
-		var blast: Blast = BLAST.instantiate()
-		core.add_child(blast)
-		blast.play(core.global_position + Vector3(randf_range(-2, 2), 0.5 + i * 0.7, randf_range(-2, 2)), 1.2 + i * 0.35)
+		Blast.burst(core, core.global_position + Vector3(randf_range(-2, 2), 0.5 + i * 0.7, randf_range(-2, 2)), 1.2 + i * 0.35)
 		await get_tree().create_timer(0.22, false).timeout
 
 
@@ -277,7 +294,7 @@ func _scale_count(kind: String, count: int) -> int:
 	if kind == "boss":
 		return count
 	var teammates: int = maxi(get_tree().get_nodes_in_group("player").size() - 1, 0)
-	return ceili(count * (1.0 + mobs_per_teammate * teammates))
+	return maxi(roundi(count * Difficulty.get_value("count") * (1.0 + mobs_per_teammate * teammates)), 1)
 
 
 func _count_waves() -> void:
@@ -345,6 +362,11 @@ func _send_robot(kind: String, point: Vector3) -> void:
 	var robot: Robot = _spawn_robot(point, SCENES[kind])
 	robot.goal = core
 	robot.health.maximum = roundi(robot.health.maximum * (1.0 + health_growth * (wave - 1)))
+	Difficulty.apply(robot)
+	# Элитные появляются со второй волны, и чем дальше, тем чаще.
+	var chance: float = minf(0.025 * (wave - 1) * Difficulty.get_value("elite"), 0.4)
+	if kind not in ["boss", "bomber"] and randf() < chance:
+		robot.make_elite(randi_range(1, 3) as Robot.Elite)
 	robot.health.restore()
 	robot.health.died.connect(_pay_bounty.bind(robot))
 	if kind == "boss":
@@ -377,14 +399,24 @@ func _send_help(count: int) -> void:
 
 
 func _pay_bounty(robot: Robot) -> void:
-	credits += robot.bounty
+	var reward: int = roundi(robot.bounty * Difficulty.get_value("bounty") * (1.0 + _get_team_bonus("bounty", Team.BLUE)))
+	credits += reward
 	kills += 1
-	earned += robot.bounty
+	earned += reward
+
+
+## Навыки, которые помогают всей команде: берём лучший у товарищей.
+func _get_team_bonus(id: String, team: int) -> float:
+	var best: float = 0.0
+	for hero: Player in get_tree().get_nodes_in_group("player"):
+		if hero.team == team:
+			best = maxf(best, HeroSkills.get_bonus(hero.skills, id))
+	return best
 
 
 func _show_bounty(robot: Robot) -> void:
 	var label := Label3D.new()
-	label.text = "+%d" % robot.bounty
+	label.text = "+%d" % roundi(robot.bounty * Difficulty.get_value("bounty"))
 	label.modulate = Color(1.0, 0.85, 0.3)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.fixed_size = true
@@ -410,8 +442,13 @@ func _on_robot_died() -> void:
 	super()
 
 
+## Сколько секунд этот герой ждёт возвращения.
+func get_respawn_time(hero: Player) -> float:
+	return maxf(hero_respawn_delay - HeroSkills.get_bonus(hero.skills, "revive"), 1.0)
+
+
 func _return_hero(hero: Player) -> void:
-	await get_tree().create_timer(hero_respawn_delay, false).timeout
+	await get_tree().create_timer(get_respawn_time(hero), false).timeout
 	if outcome != Outcome.NONE or not is_instance_valid(hero) or hero.health.is_alive():
 		return
 	hero.health.restore()
@@ -440,7 +477,9 @@ func stop_match() -> void:
 	earned = 0
 	fight_time = 0.0
 	next_wave_time = 0.0
-	core.health.restore()
+	for home: Structure in get_cores():
+		home.health.restore()
+		home.guard.reset()
 	super()
 
 
@@ -594,12 +633,20 @@ func _ask_buy(item: String) -> void:
 		return
 	var owned: Dictionary = _purchases.get_or_add(peer, {})
 	var count: int = owned.get(item, 0)
-	var price: int = HeroGear.get_price(item, count)
 	var team: int = _get_team_of(peer)
 	var home: Structure = get_core(team)
+	# Защита базы общая на команду, остальное у каждого своё.
+	var is_guard: bool = CoreGuard.PRICES.has(item)
+	if is_guard:
+		count = home.guard.levels[item]
+	var price: int = HeroGear.get_price(item, count)
 	var is_useless: bool = item == "core" and home.health.current >= home.health.maximum
 	if price < 0 or is_useless or outcome != Outcome.NONE or not pay(price, team):
 		_answer_buy.rpc_id(peer, item, -1)
+		return
+	if is_guard:
+		home.guard.set_level.rpc(item, count + 1)
+		_answer_buy.rpc_id(peer, item, count + 1)
 		return
 	owned[item] = count + 1
 	var hero: Player = _find_hero(peer)
@@ -624,6 +671,10 @@ func _ask_skill(id: String) -> void:
 	if rank < HeroSkills.get_max(id):
 		_answer_skill.rpc_id(hero.peer_id, id, rank + 1)
 		hero.skills[id] = rank + 1
+		if id == "health":
+			hero.health.maximum += roundi(HeroSkills.SKILLS.health[2])
+			if hero.health.is_alive():
+				hero.health.current += roundi(HeroSkills.SKILLS.health[2])
 
 
 ## Почему здесь нельзя строить. Пустая строка — можно.
@@ -733,7 +784,11 @@ func _answer_skill(id: String, rank: int) -> void:
 
 ## Новичку рассказываем, что уже построено.
 @rpc("authority", "call_remote", "reliable")
-func _receive_state(cores: Array, list: Array) -> void:
+func _receive_state(cores: Array, list: Array, extra: Dictionary) -> void:
+	Difficulty.level = clampi(extra.difficulty, 0, Difficulty.LEVELS.size() - 1)
+	_count_waves()
+	for home: Structure in get_cores():
+		home.guard.restore(extra.guards[home.team])
 	for team in cores.size():
 		get_core(team).health.current = cores[team]
 	for tower: Array in list:
@@ -742,6 +797,18 @@ func _receive_state(cores: Array, list: Array) -> void:
 
 func _describe_cores() -> Array:
 	return [core.health.current]
+
+
+## Сложность и защита баз.
+func _describe_extra() -> Dictionary:
+	var guards: Dictionary = {}
+	for home: Structure in get_cores():
+		guards[home.team] = home.guard.describe()
+	return {"difficulty": Difficulty.level, "guards": guards}
+
+
+func get_progress_text() -> String:
+	return super() + "\nСложность: " + str(Difficulty.get_value("title"))
 
 
 func _describe_towers() -> Array:

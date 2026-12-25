@@ -3,10 +3,11 @@ extends Node3D
 ## Медленный светящийся заряд робота. От него можно увернуться.
 
 ## Скорость полёта, метров в секунду.
-@export var speed: float = 14.0
+@export var speed: float = SPEED
 ## Через сколько метров заряд исчезает.
 @export var max_distance: float = 60.0
 
+const SPEED: float = 14.0
 const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
 
 ## Стены (слой 1), корпуса роботов (слой 2) и герои (слой 4). Точный хитбокс роботов
@@ -18,6 +19,8 @@ var _damage: int
 var _shooter: RID
 var _team: int
 var _travelled: float = 0.0
+## Кто выстрелил: для экрана смерти.
+var shooter_title: String = "Робот"
 
 
 ## body_point: точка внутри робота. Проверяем путь от неё до дула,
@@ -52,8 +55,12 @@ func _check_path(from: Vector3, to: Vector3) -> bool:
 		return false
 	# В обороне ранит только героя и постройки: роботы друг другу не вредят. В сетевой игре попадание
 	# засчитывает сам игрок: увернулся на своём экране — значит, увернулся.
-	if hit.collider is Player and hit.collider.is_local:
-		hit.collider.take_damage(_damage, Player.Source.SHOT)
+	if hit.collider is EnergyDome:
+		hit.collider.show_hit(hit.position)
+		if Network.is_host():
+			hit.collider.absorb(_damage)
+	elif hit.collider is Player and hit.collider.is_local:
+		hit.collider.take_damage(_damage, Player.Source.SHOT, shooter_title)
 	elif hit.collider is Structure and Network.is_host():
 		hit.collider.take_robot_damage(_damage)
 	elif hit.collider is Robot and hit.collider.team != _team and Network.is_host():

@@ -1,5 +1,9 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/covers/cover_low.tscn" id="cov_low"]
+[ext_resource type="PackedScene" path="res://scenes/covers/cover_high.tscn" id="cov_high"]
+[ext_resource type="PackedScene" path="res://scenes/covers/crates.tscn" id="cov_crates"]
+[ext_resource type="PackedScene" path="res://scenes/covers/bunker.tscn" id="cov_bunker"]
 [ext_resource type="PackedScene" path="res://scenes/gadgets/explosive_barrel.tscn" id="g_barrel"]
 [ext_resource type="PackedScene" path="res://scenes/gadgets/jump_pad.tscn" id="g_jump"]
 [ext_resource type="PackedScene" path="res://scenes/gadgets/heal_station.tscn" id="g_heal"]
@@ -2774,6 +2778,130 @@ commander = NodePath("../Commander")
 
 [node name="GameMenu" parent="." instance=ExtResource("menu")]
 
+[node name="Covers" type="Node3D" parent="."]
+script = ExtResource("e29")
+snow = ExtResource("e2")
+
+[node name="Crates1" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_crates")]
+position = Vector3(25.00, 0, 3.50)
+rotation = Vector3(0, -2.8416, 0)
+
+[node name="Crates2" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_crates")]
+position = Vector3(-25.00, 0, -3.50)
+rotation = Vector3(0, 0.3000, 0)
+
+[node name="CoverHigh1" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
+position = Vector3(-10.50, 0, 12.50)
+rotation = Vector3(0, -3.1416, 0)
+
+[node name="CoverHigh2" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
+position = Vector3(10.50, 0, -12.50)
+rotation = Vector3(0, 0.0000, 0)
+
+[node name="CoverHigh3" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
+position = Vector3(20.50, 0, 3.20)
+rotation = Vector3(0, -3.1416, 0)
+
+[node name="CoverHigh4" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
+position = Vector3(-20.50, 0, -3.20)
+rotation = Vector3(0, 0.0000, 0)
+
+[node name="Bunker1" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_bunker")]
+position = Vector3(20.70, 0, 34.70)
+rotation = Vector3(0, 0.0000, 0)
+
+[node name="Bunker2" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_bunker")]
+position = Vector3(-20.70, 0, -34.70)
+rotation = Vector3(0, -3.1416, 0)
+
+[node name="Crates3" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_crates")]
+position = Vector3(10.00, 0, 9.40)
+rotation = Vector3(0, 0.0000, 0)
+
+[node name="Crates4" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_crates")]
+position = Vector3(-10.00, 0, -9.40)
+rotation = Vector3(0, -3.1416, 0)
+
+[node name="Crates5" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_crates")]
+position = Vector3(10.50, 0, 21.70)
+rotation = Vector3(0, -0.3000, 0)
+
+[node name="Crates6" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_crates")]
+position = Vector3(-10.50, 0, -21.70)
+rotation = Vector3(0, 2.8416, 0)
+
+[node name="Crates7" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_crates")]
+position = Vector3(-22.40, 0, 25.90)
+rotation = Vector3(0, 0.0000, 0)
+
+[node name="Crates8" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_crates")]
+position = Vector3(22.40, 0, -25.90)
+rotation = Vector3(0, -3.1416, 0)
+
+[node name="CoverHigh5" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
+position = Vector3(7.40, 0, 36.50)
+rotation = Vector3(0, 0.0000, 0)
+
+[node name="CoverHigh6" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
+position = Vector3(-7.40, 0, -36.50)
+rotation = Vector3(0, -3.1416, 0)
+
+[node name="CoverHigh7" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
+position = Vector3(-4.80, 0, 30.50)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="CoverHigh8" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
+position = Vector3(4.80, 0, -30.50)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="CoverHigh9" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
+position = Vector3(24.50, 0, 23.30)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="CoverHigh10" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
+position = Vector3(-24.50, 0, -23.30)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="CoverLow1" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
+position = Vector3(-6.40, 0, 36.90)
+rotation = Vector3(0, 0.0000, 0)
+
+[node name="CoverLow2" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
+position = Vector3(6.40, 0, -36.90)
+rotation = Vector3(0, -3.1416, 0)
+
+[node name="CoverLow3" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
+position = Vector3(-21.20, 0, 7.50)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="CoverLow4" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
+position = Vector3(21.20, 0, -7.50)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="CoverLow5" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
+position = Vector3(28.60, 0, 38.30)
+rotation = Vector3(0, -0.3000, 0)
+
+[node name="CoverLow6" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
+position = Vector3(-28.60, 0, -38.30)
+rotation = Vector3(0, 2.8416, 0)
+
+[node name="CoverLow7" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
+position = Vector3(-11.20, 0, 2.50)
+rotation = Vector3(0, 0.3000, 0)
+
+[node name="CoverLow8" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
+position = Vector3(11.20, 0, -2.50)
+rotation = Vector3(0, -2.8416, 0)
+
+[node name="CoverLow9" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
+position = Vector3(-28.90, 0, 39.00)
+rotation = Vector3(0, 0.0000, 0)
+
+[node name="CoverLow10" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
+position = Vector3(28.90, 0, -39.00)
+rotation = Vector3(0, -3.1416, 0)
+
 [node name="Gadgets" type="Node3D" parent="."]
 
 [node name="Barrel1" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
@@ -2844,7 +2972,7 @@ position = Vector3(0, 0, -21.87)
 spawn_path = NodePath("../Heroes")
 
 [node name="RobotSpawner" type="MultiplayerSpawner" parent="."]
-_spawnable_scenes = PackedStringArray("res://scenes/enemies/robot.tscn", "res://scenes/enemies/spider.tscn", "res://scenes/enemies/drone.tscn", "res://scenes/enemies/strider.tscn", "res://scenes/enemies/boss.tscn")
+_spawnable_scenes = PackedStringArray("res://scenes/enemies/robot.tscn", "res://scenes/enemies/spider.tscn", "res://scenes/enemies/drone.tscn", "res://scenes/enemies/strider.tscn", "res://scenes/enemies/boss.tscn", "res://scenes/enemies/bomber.tscn")
 spawn_path = NodePath("../Enemies")
 
 [node name="Session" type="Node" parent="." node_paths=PackedStringArray("waves", "spawner")]

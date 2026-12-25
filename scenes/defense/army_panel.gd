@@ -1,7 +1,7 @@
 class_name ArmyPanel
 extends CanvasLayer
-## Покупка армии в режиме «Две базы». Клавиши 5–9 работают и у героя, и у командира,
-## C меняет путь. Вверху — здоровье чужой базы и часы.
+## Покупка армии в режиме «Две базы». У командира — клавиши 5–9, у героя
+## с Alt: без него те же цифры меняют оружие. C меняет путь. Вверху — здоровье чужой базы и часы.
 
 @export var waves: BasesMatch
 @export var commander: Commander
@@ -15,18 +15,14 @@ var _foe_core: Structure
 
 func _ready() -> void:
 	add_to_group("player_ui")
-	var number: int = 5
 	for kind: String in BasesMatch.UNITS:
-		var unit: Array = BasesMatch.UNITS[kind]
 		var button := Button.new()
-		button.text = "%d  %s%s: %d" % [number, unit[0], " ×%d" % unit[1] if unit[1] > 1 else "", unit[2]]
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.focus_mode = Control.FOCUS_NONE
 		button.add_theme_font_size_override("font_size", 14)
 		button.pressed.connect(_buy.bind(kind))
 		%Units.add_child(button)
 		_buttons[kind] = button
-		number += 1
 	%LaneButton.pressed.connect(_change_lane)
 	waves.buy_refused.connect(%DenySound.play)
 	if _hero:
@@ -53,8 +49,12 @@ func _process(_delta: float) -> void:
 	%Army.text = "Армия: %d из %d" % [size, BasesMatch.ARMY_LIMIT]
 	%Free.text = "Свой отряд через %d с" % waves.get_seconds_to_wave()
 	%LaneButton.text = "C  Путь: %s" % BasesMatch.LANE_NAMES[_lane]
+	var prefix: String = "" if commander.mode == Commander.Mode.COMMAND else "Alt+"
+	var number: int = 5
 	for kind: String in _buttons:
 		var unit: Array = BasesMatch.UNITS[kind]
+		_buttons[kind].text = "%s%d  %s%s: %d" % [prefix, number, unit[0], " ×%d" % unit[1] if unit[1] > 1 else "", unit[2]]
+		number += 1
 		_buttons[kind].disabled = waves.credits < unit[2] or size + unit[1] > BasesMatch.ARMY_LIMIT
 
 
@@ -63,6 +63,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("lane"):
 		_change_lane()
+	if commander.mode != Commander.Mode.COMMAND and not (event is InputEventKey and event.alt_pressed):
+		return
 	for i in _buttons.size():
 		if event.is_action_pressed("unit_%d" % (i + 1)):
 			_buy(_buttons.keys()[i])

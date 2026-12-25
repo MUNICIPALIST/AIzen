@@ -97,8 +97,10 @@ func _take_side() -> void:
 func _watch_core(core: Structure) -> void:
 	if _core:
 		_core.health.changed.disconnect(_on_core_changed)
+		_core.guard.changed.disconnect(_update_core)
 	_core = core
 	_core.health.changed.connect(_on_core_changed)
+	_core.guard.changed.connect(_update_core)
 	_on_core_changed(_core.health.current, _core.health.maximum)
 
 
@@ -120,7 +122,7 @@ func _process(delta: float) -> void:
 		$StrikeRing.global_position = _get_ground_point(get_viewport().get_mouse_position())
 	if _placing >= 0:
 		_update_ghost()
-	_return_time = maxf(_return_time - delta, 0.0) if not _hero.health.is_alive() else waves.hero_respawn_delay
+	_return_time = maxf(_return_time - delta, 0.0) if not _hero.health.is_alive() else waves.get_respawn_time(_hero)
 	_update_labels()
 
 
@@ -415,7 +417,7 @@ func _update_labels() -> void:
 	var text: String = ""
 	match mode:
 		Mode.HERO:
-			text = "Tab — командир     V — вид от первого лица     Ctrl — присесть"
+			text = "Tab — командир    V — вид    Ctrl — сесть    Z — лечь"
 			if _find_near_turret():
 				text = "E — сесть за башню     " + text
 			if not _hero.health.is_alive():
@@ -463,7 +465,11 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
 
+func _update_core() -> void:
+	_on_core_changed(_core.health.current, _core.health.maximum)
+
+
 func _on_core_changed(current: int, maximum: int) -> void:
 	%CoreBar.max_value = maximum
 	%CoreBar.value = current
-	%CoreLabel.text = "База: %d" % current
+	%CoreLabel.text = "База: %d%s" % [current, _core.guard.get_shield_text() if _core.guard else ""]
