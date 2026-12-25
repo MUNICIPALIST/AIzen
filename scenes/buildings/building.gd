@@ -79,7 +79,9 @@ func _ready() -> void:
 		lamp.distance_fade_begin = 34.0
 		lamp.distance_fade_length = 14.0
 		lamp.light_specular = 0.6
-	_add_probe()
+	# Отражениям отведено мало места: сторожкам на краю карты они не нужны.
+	if not String(name).begins_with("Far"):
+		_add_probe()
 
 
 ## Мебель и станки: столкновение точно по модели. Его замечает только герой,

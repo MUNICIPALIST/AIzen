@@ -23,6 +23,9 @@ const LOST_TIME: float = 4.0
 const HOP_TIME: float = 0.7
 const HURRY: float = 1.7
 const HURRY_FROM: float = 50.0
+## От дальнего края карты бегут ещё быстрее.
+const RUSH: float = 3.0
+const RUSH_FROM: float = 98.0
 
 @export_group("Движение")
 @export var walk_speed: float = 3.2
@@ -951,7 +954,8 @@ func _get_hurry() -> float:
 	if goal == null or Network.is_bases or _target != goal:
 		return 1.0
 	var away: Vector3 = (goal.global_position - global_position) * Vector3(1, 0, 1)
-	return lerpf(1.0, HURRY, smoothstep(HURRY_FROM, HURRY_FROM + 8.0, away.length()))
+	var distance: float = away.length()
+	return lerpf(1.0, HURRY, smoothstep(HURRY_FROM, HURRY_FROM + 8.0, distance)) + (RUSH - HURRY) * smoothstep(RUSH_FROM, RUSH_FROM + 12.0, distance)
 
 
 ## Когда двое идут навстречу в узком месте, они запирают друг друга, и волна

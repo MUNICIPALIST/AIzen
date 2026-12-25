@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/gadgets/explosive_barrel.gd" id="script"]
+[ext_resource type="PackedScene" path="res://assets/models/field/fuel_tank.glb" id="model"]
+
+[sub_resource type="CylinderShape3D" id="s0"]
+height = 5.8
+radius = 3.25
+
+[node name="FuelTank" type="StaticBody3D"]
+collision_mask = 0
+script = ExtResource("script")
+toughness = 14
+damage = 60
+hero_damage = 6
+respawn_time = 90.0
+radius = 11.0
+blast_size = 4.2
+title = "Топливный бак"
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 2.900, 0.000)
+rotation = Vector3(0.0000, 0.0000, 0.0000)
+shape = SubResource("s0")

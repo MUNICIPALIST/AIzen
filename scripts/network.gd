@@ -82,6 +82,11 @@ static func is_round() -> bool:
 	return not is_bases or is_four
 
 
+## От середины карты до края, в метрах.
+static func get_map_radius() -> float:
+	return 58.0 if not is_round() else 115.0 if is_four else 180.0
+
+
 ## Сколько команд воюет.
 static func get_team_count() -> int:
 	return 4 if is_bases and is_four else 2

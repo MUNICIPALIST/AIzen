@@ -51,7 +51,7 @@ vec2 style_cracks(sampler2D image, vec2 p) {
 // Светящаяся кромка круга.
 vec3 style_rim(vec2 p) {
 	float edge = style_edge(p);
-	return style_glow_b.rgb * (smoothstep(1.6, 0.0, abs(edge)) * 1.5 + smoothstep(0.3, 0.0, abs(edge)) * 5.0) * step(0.5, style_front) * smoothstep(150.0, 115.0, style_front);
+	return style_glow_b.rgb * (smoothstep(1.6, 0.0, abs(edge)) * 1.5 + smoothstep(0.3, 0.0, abs(edge)) * 5.0) * step(0.5, style_front) * smoothstep(200.0, 178.0, style_front);
 }
 
 vec3 rain_hash(vec2 p) {

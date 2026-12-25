@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/field/turbine.gd" id="script"]
+[ext_resource type="PackedScene" path="res://assets/models/field/turbine.glb" id="model"]
+
+[sub_resource type="CylinderShape3D" id="s0"]
+height = 14
+radius = 1.0
+
+[sub_resource type="CylinderShape3D" id="s1"]
+height = 0.6
+radius = 2.0
+
+[node name="Turbine" type="StaticBody3D"]
+collision_mask = 0
+script = ExtResource("script")
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 7.000, 0.000)
+rotation = Vector3(0.0000, 0.0000, 0.0000)
+shape = SubResource("s0")
+
+[node name="Shape1" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.300, 0.000)
+rotation = Vector3(0.0000, 0.0000, 0.0000)
+shape = SubResource("s1")

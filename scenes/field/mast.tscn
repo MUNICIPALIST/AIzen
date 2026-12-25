@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/field/mast.glb" id="model"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(4.4, 0.4, 4.4)
+
+[sub_resource type="CylinderShape3D" id="s1"]
+height = 9
+radius = 1.35
+
+[sub_resource type="BoxShape3D" id="s2"]
+size = Vector3(0.9, 1.7, 0.7)
+
+[node name="Mast" type="StaticBody3D"]
+collision_mask = 0
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.200, 0.000)
+rotation = Vector3(0.0000, 0.0000, 0.0000)
+shape = SubResource("s0")
+
+[node name="Shape1" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 4.800, 0.000)
+rotation = Vector3(0.0000, 0.0000, 0.0000)
+shape = SubResource("s1")
+
+[node name="Shape2" type="CollisionShape3D" parent="."]
+position = Vector3(-1.600, 1.200, 1.400)
+rotation = Vector3(0.0000, 0.0000, 0.0000)
+shape = SubResource("s2")

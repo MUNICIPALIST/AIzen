@@ -18,8 +18,8 @@ const WAVES_PER_STYLE: int = 2
 ## В «Двух базах» волн нет, там стиль меняется по времени.
 const SECONDS_PER_STYLE: float = 150.0
 ## С какой скоростью расходится круг, метров в секунду.
-const FRONT_SPEED: float = 20.0
-const FRONT_END: float = 155.0
+const FRONT_SPEED: float = 26.0
+const FRONT_END: float = 205.0
 const GROW_TIME: float = 1.1
 const KITS: Array[PackedScene] = [preload("res://assets/models/style/style_kit.glb"), preload("res://assets/models/style/style_kit2.glb")]
 const FOLIAGE: Shader = preload("res://scenes/defense/foliage.gdshader")
@@ -376,7 +376,7 @@ func _place_landmarks() -> void:
 		var taken: Array[Vector3] = []
 		for row: Array in LANDMARKS[id]:
 			# Круглая карта вчетверо больше длинной: и вещей на ней больше.
-			for i in int(row[1] * (2.0 if Network.is_round() else 1.0)):
+			for i in int(row[1] * (1.0 if not Network.is_round() else 2.0 if Network.is_four else 3.6)):
 				var spot: Vector3 = _find_spot(row[2], taken)
 				if spot == Vector3.INF:
 					continue
@@ -405,7 +405,7 @@ func _place_backdrop() -> void:
 				if not Network.is_round():
 					spot = Vector3((_random.randi_range(0, 1) * 2 - 1) * _random.randf_range(44.0, 78.0), -1.0, _random.randf_range(-70.0, 70.0))
 				else:
-					spot = Vector3(0, -1.0, _random.randf_range(134.0, 178.0)).rotated(Vector3.UP, _random.randf() * TAU)
+					spot = Vector3(0, -1.0, (Network.get_map_radius() + _random.randf_range(19.0, 63.0))).rotated(Vector3.UP, _random.randf() * TAU)
 				places.append(Transform3D(Basis(Vector3.UP, _random.randf() * TAU) * Basis.from_scale(Vector3.ONE * row[2] * _random.randf_range(0.75, 1.3)), spot))
 			_add_batch(row[0], places, Vector3.ZERO, 0.0, id)
 
@@ -436,7 +436,7 @@ func _find_spot(room: float, taken: Array[Vector3]) -> Vector3:
 			# Дороги идут через каждые 60 градусов, их не занимаем.
 			if not Network.is_four and absf(angle_difference(angle * 6.0, 0.0)) < 1.1:
 				continue
-			spot = Vector3(sin(angle), 0, cos(angle)) * _random.randf_range(60.0, 110.0)
+			spot = Vector3(sin(angle), 0, cos(angle)) * sqrt(_random.randf_range(3600.0, pow(Network.get_map_radius() - 6.0, 2.0)))
 			# У баз и ворот четырёх команд должно быть просторно.
 			if Network.is_four and absf(angle_difference(angle * 4.0, 0.0)) < 1.9 and spot.length() < 92.0:
 				continue
@@ -518,7 +518,7 @@ func _place_litter() -> void:
 	for id: int in LITTER:
 		for row: Array in LITTER[id]:
 			var batches: Dictionary = {}
-			for i in int(row[1] * (3.0 if Network.is_round() else 1.0)):
+			for i in int(row[1] * (1.0 if not Network.is_round() else 3.0 if Network.is_four else 6.0)):
 				var spot := Vector3(_random.randf_range(-1, 1) * _dressing.half_size.x, 0, _random.randf_range(-1, 1) * _dressing.half_size.y)
 				if spot.length() < 14.0 or not _dressing.is_free(spot, 0.35):
 					continue

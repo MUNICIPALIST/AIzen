@@ -131,7 +131,8 @@ func _wear(mesh: MeshInstance3D) -> void:
 		elif LOOKS.has(kind):
 			var own := material as StandardMaterial3D
 			var tint: Color = own.albedo_color if own and kind in ["t_accent", "t_orange"] else Color.BLACK
-			mesh.set_surface_override_material(i, get_worn(kind, paint, tint))
+			# Разметка посадочной площадки должна быть видна.
+			mesh.set_surface_override_material(i, get_worn(kind, paint, tint, 0.0 if mesh.name == "Pad" else 1.0))
 			is_changed = true
 	# Снег уже есть в самом материале: второй слой не нужен.
 	if is_changed:

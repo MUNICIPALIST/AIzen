@@ -40,7 +40,7 @@ var _sent := Vector2(-1.0, -1.0)
 
 
 func _ready() -> void:
-	_roofs.size = Vector3(236, 40, 236) if Network.is_round() else Vector3(90, 40, 120)
+	_roofs.size = Vector3(Network.get_map_radius() * 2.05, 40, Network.get_map_radius() * 2.05) if Network.is_round() else Vector3(90, 40, 120)
 	_show()
 
 
