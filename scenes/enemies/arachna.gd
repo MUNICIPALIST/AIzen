@@ -40,6 +40,19 @@ func _init() -> void:
 
 func _prepare_model() -> void:
 	super()
+	_find_legs()
+
+
+## В энциклопедии ноги просто стоят: шагать там некому.
+func pose_model(shown: Node3D) -> void:
+	_model = shown
+	_find_legs()
+	var body: Vector3 = _model.get_node(_path_to_hips()).position - Vector3(0, 0.28, 0)
+	for leg: Dictionary in _legs:
+		_bend(leg, leg.home, body)
+
+
+func _find_legs() -> void:
 	for i in 6:
 		var side: float = -1.0 if i < 3 else 1.0
 		var row: int = i % 3

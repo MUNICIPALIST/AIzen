@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/ui/bestiary_panel.tscn" id="bestiary"]
 [ext_resource type="Script" path="res://scenes/ui/game_menu.gd" id="1_menu"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="2_settings"]
 [ext_resource type="Theme" path="res://scenes/ui/menu_theme.tres" id="theme"]
@@ -103,6 +104,13 @@ layout_mode = 2
 focus_mode = 0
 text = "Управление"
 
+[node name="BestiaryButton" type="Button" parent="Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+focus_mode = 0
+text = "Энциклопедия врагов"
+
 [node name="MainMenuButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
@@ -118,6 +126,10 @@ focus_mode = 0
 text = "Выйти из игры"
 
 [node name="SettingsPanel" parent="." instance=ExtResource("2_settings")]
+unique_name_in_owner = true
+visible = false
+
+[node name="BestiaryPanel" parent="." instance=ExtResource("bestiary")]
 unique_name_in_owner = true
 visible = false
 

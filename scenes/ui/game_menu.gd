@@ -35,6 +35,7 @@ func _ready() -> void:
 	_main_menu_button.pressed.connect(_go_to_main_menu)
 	%SettingsButton.pressed.connect(%SettingsPanel.open)
 	%ControlsButton.pressed.connect(%ControlsPanel.show)
+	%BestiaryButton.pressed.connect(%BestiaryPanel.open)
 	_quit_button.pressed.connect(get_tree().quit)
 	%StyleButton.pressed.connect(_next_style)
 	_show_style()

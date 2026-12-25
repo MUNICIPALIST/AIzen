@@ -15,7 +15,7 @@ const XP_MISSION: int = 40
 const XP_WIN: int = 150
 const XP_LOSS: int = 30
 ## Во сколько раз больше опыта на каждой сложности.
-const LEVEL_FACTORS: Array[float] = [0.8, 1.0, 1.4, 2.0]
+const LEVEL_FACTORS: Array[float] = [0.8, 1.0, 1.4, 2.0, 2.8]
 
 ## Сколько опыта получено в этом бою и на каком уровне бой начался.
 var gained: int = 0
@@ -132,7 +132,7 @@ func _on_finished(is_won: bool) -> void:
 		if not Network.is_bases:
 			_pass_wave(waves.wave)
 		count("wins")
-		if Difficulty.level == 3:
+		if Difficulty.level >= 3:
 			count("nightmare_wins")
 		if not Network.is_bases:
 			var part: float = float(waves.core.health.current) / waves.core.health.maximum

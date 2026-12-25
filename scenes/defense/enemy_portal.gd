@@ -6,6 +6,8 @@ extends Marker3D
 
 ## Как назвать это направление на экране, например «север».
 @export var title: String = "север"
+## Дальний портал за зданием: такие открываются последними.
+@export var is_rear: bool = false
 
 var is_open: bool = false
 var _power: float = 0.0

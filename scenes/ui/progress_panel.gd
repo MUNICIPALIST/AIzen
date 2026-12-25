@@ -156,7 +156,7 @@ func _fill_records() -> void:
 	lines.clear()
 	for i in Difficulty.LEVELS.size():
 		lines.append("%s %s" % [Difficulty.LEVELS[i].title, "★".repeat(Progress.stars[i]) + "☆".repeat(3 - Progress.stars[i])])
-	%Stars.text = "%s     %s\n%s     %s" % Array(lines)
+	%Stars.text = "%s     %s\n%s     %s\n%s" % Array(lines)
 
 
 func _show_paint(index: int) -> void:

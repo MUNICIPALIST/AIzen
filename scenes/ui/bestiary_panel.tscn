@@ -1,0 +1,298 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/bestiary_panel.gd" id="1"]
+[ext_resource type="Theme" path="res://scenes/ui/menu_theme.tres" id="2"]
+
+[sub_resource type="Gradient" id="glow"]
+colors = PackedColorArray(0.13, 0.2, 0.28, 1, 0.03, 0.045, 0.07, 1)
+
+[sub_resource type="GradientTexture2D" id="back"]
+gradient = SubResource("glow")
+fill = 1
+fill_from = Vector2(0.5, 0.55)
+fill_to = Vector2(1.05, 0.55)
+
+[node name="BestiaryPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.05, 0.86)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+layout_mode = 2
+
+[node name="Box" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Top" type="HBoxContainer" parent="Center/Panel/Box"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Center/Panel/Box/Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"Head"
+theme_override_font_sizes/font_size = 26
+text = "Энциклопедия врагов"
+
+[node name="Hint" type="Label" parent="Center/Panel/Box/Top"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"Caption"
+text = "Мышь — крутить, колесо — приблизить"
+
+[node name="Row" type="HBoxContainer" parent="Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Scroll" type="ScrollContainer" parent="Center/Panel/Box/Row"]
+layout_mode = 2
+custom_minimum_size = Vector2(244, 470)
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="Center/Panel/Box/Row/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Middle" type="VBoxContainer" parent="Center/Panel/Box/Row"]
+layout_mode = 2
+custom_minimum_size = Vector2(410, 0)
+theme_override_constants/separation = 8
+
+[node name="Well" type="PanelContainer" parent="Center/Panel/Box/Row/Middle"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"Well"
+
+[node name="Back" type="TextureRect" parent="Center/Panel/Box/Row/Middle/Well"]
+layout_mode = 2
+texture = SubResource("back")
+expand_mode = 1
+
+[node name="View" type="SubViewportContainer" parent="Center/Panel/Box/Row/Middle/Well"]
+unique_name_in_owner = true
+layout_mode = 2
+stretch = true
+mouse_default_cursor_shape = 6
+
+[node name="Clips" type="HFlowContainer" parent="Center/Panel/Box/Row/Middle"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+alignment = 1
+
+[node name="Info" type="VBoxContainer" parent="Center/Panel/Box/Row"]
+layout_mode = 2
+custom_minimum_size = Vector2(330, 0)
+theme_override_constants/separation = 5
+
+[node name="Name" type="HBoxContainer" parent="Center/Panel/Box/Row/Info"]
+layout_mode = 2
+
+[node name="EnemyTitle" type="Label" parent="Center/Panel/Box/Row/Info/Name"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"Head"
+theme_override_font_sizes/font_size = 24
+
+[node name="Danger" type="Label" parent="Center/Panel/Box/Row/Info/Name"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.42, 0.25, 1)
+theme_override_font_sizes/font_size = 15
+
+[node name="About" type="Label" parent="Center/Panel/Box/Row/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(330, 0)
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 13
+
+[node name="Numbers" type="GridContainer" parent="Center/Panel/Box/Row/Info"]
+layout_mode = 2
+columns = 3
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 3
+
+[node name="HealthTitle" type="Label" parent="Center/Panel/Box/Row/Info/Numbers"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Здоровье"
+custom_minimum_size = Vector2(76, 0)
+
+[node name="HealthBar" type="ProgressBar" parent="Center/Panel/Box/Row/Info/Numbers"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 7)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+show_percentage = false
+
+[node name="HealthNumber" type="Label" parent="Center/Panel/Box/Row/Info/Numbers"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(62, 0)
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 12
+
+[node name="DamageTitle" type="Label" parent="Center/Panel/Box/Row/Info/Numbers"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Урон"
+custom_minimum_size = Vector2(76, 0)
+
+[node name="DamageBar" type="ProgressBar" parent="Center/Panel/Box/Row/Info/Numbers"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 7)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+show_percentage = false
+
+[node name="DamageNumber" type="Label" parent="Center/Panel/Box/Row/Info/Numbers"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(62, 0)
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 12
+
+[node name="SpeedTitle" type="Label" parent="Center/Panel/Box/Row/Info/Numbers"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Скорость"
+custom_minimum_size = Vector2(76, 0)
+
+[node name="SpeedBar" type="ProgressBar" parent="Center/Panel/Box/Row/Info/Numbers"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 7)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+show_percentage = false
+
+[node name="SpeedNumber" type="Label" parent="Center/Panel/Box/Row/Info/Numbers"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(62, 0)
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 12
+
+[node name="RangeTitle" type="Label" parent="Center/Panel/Box/Row/Info/Numbers"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Дальность"
+custom_minimum_size = Vector2(76, 0)
+
+[node name="RangeBar" type="ProgressBar" parent="Center/Panel/Box/Row/Info/Numbers"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 7)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+show_percentage = false
+
+[node name="RangeNumber" type="Label" parent="Center/Panel/Box/Row/Info/Numbers"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(62, 0)
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 12
+
+[node name="AttackTitle" type="Label" parent="Center/Panel/Box/Row/Info"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.95, 0.72, 0.35, 1)
+text = "Что умеет"
+
+[node name="Attack" type="Label" parent="Center/Panel/Box/Row/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(330, 0)
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 13
+
+[node name="WeakTitle" type="Label" parent="Center/Panel/Box/Row/Info"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(1, 0.42, 0.3, 1)
+text = "Слабое место"
+
+[node name="Weak" type="Label" parent="Center/Panel/Box/Row/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(330, 0)
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 13
+
+[node name="TipTitle" type="Label" parent="Center/Panel/Box/Row/Info"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.45, 0.9, 0.6, 1)
+text = "Как победить"
+
+[node name="Tip" type="Label" parent="Center/Panel/Box/Row/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(330, 0)
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 13
+
+[node name="Bounty" type="Label" parent="Center/Panel/Box/Row/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Caption"
+
+[node name="Note" type="Label" parent="Center/Panel/Box/Row/Info"]
+layout_mode = 2
+custom_minimum_size = Vector2(330, 0)
+autowrap_mode = 2
+theme_type_variation = &"Caption"
+text = "Числа для сложности «Обычная», первая волна"
+
+[node name="Space" type="Control" parent="Center/Panel/Box/Row/Info"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Panel/Box/Row/Info"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="WeakButton" type="Button" parent="Center/Panel/Box/Row/Info/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 38)
+size_flags_horizontal = 3
+theme_type_variation = &"Segment"
+toggle_mode = true
+text = "Показать слабое место"
+
+[node name="BackButton" type="Button" parent="Center/Panel/Box/Row/Info/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(100, 38)
+text = "Назад"

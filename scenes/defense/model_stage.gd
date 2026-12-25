@@ -57,9 +57,17 @@ func turn_to(yaw: float) -> void:
 	create_tween().tween_property($Turntable, "rotation:y", $Turntable.rotation.y + angle_difference($Turntable.rotation.y, yaw), 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
-func drag(pixels: float) -> void:
+## Второе число наклоняет модель: можно заглянуть сверху и снизу.
+func drag(pixels: float, tilt: float = 0.0) -> void:
 	_rest = 2.5
 	$Turntable.rotation.y += pixels * 0.012
+	$Turntable.rotation.x = clampf($Turntable.rotation.x + tilt * 0.008, -0.6, 0.9)
+
+
+## Меньше единицы — ближе.
+func zoom(factor: float) -> void:
+	_rest = 2.5
+	$Camera.fov = clampf($Camera.fov * factor, 9.0, 40.0)
 
 
 ## Один снимок для кнопки. Потом сцена со светом и камерой удаляется сама:

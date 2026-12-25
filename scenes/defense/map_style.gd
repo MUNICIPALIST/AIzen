@@ -412,6 +412,10 @@ func _place_backdrop() -> void:
 
 ## Сюда приземляются с прыжковых платформ: ставить ничего нельзя.
 func _is_landing(spot: Vector3, room: float) -> bool:
+	for portal: Node3D in get_tree().get_nodes_in_group("enemy_portals"):
+		# Из портала выходит целая толпа.
+		if Vector2(spot.x - portal.global_position.x, spot.z - portal.global_position.z).length() < room + 9.0:
+			return true
 	for pad: Node in get_tree().get_nodes_in_group("jump_pad"):
 		# Свободны должны быть и место приземления, и вся дорога полёта к нему.
 		var from: Vector3 = pad.global_position

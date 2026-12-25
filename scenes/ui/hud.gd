@@ -245,7 +245,7 @@ func _on_wave_started(number: int, total: int) -> void:
 		return
 	var twist: Dictionary = WaveTwist.KINDS[waves.twist] if waves is DefenseWaves else {}
 	if twist.get("title"):
-		_wave_label.text += "  ·  %s" % twist.title
+		_wave_label.text = "%s  ·  %s" % [tr(_wave_label.text), tr(twist.title)]
 		show_news(twist.hint, twist.color)
 	_announce("Волна %d" % number + (": %s" % twist.title if twist.get("title") else ""))
 	$WaveSound.play()

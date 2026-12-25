@@ -172,6 +172,8 @@ var _hook_point: Vector3
 var _hook_time: float = 0.0
 ## Летит с прыжковой платформы: дугу сбивать нельзя, только чуть поправить.
 var _is_launched: bool = false
+## Куда героя тащит чужая сила в этом кадре: захват жнеца.
+var tug := Vector3.ZERO
 
 ## Оружие и ступени улучшений одним числом.
 var _gear: int = 0
@@ -356,6 +358,9 @@ func _physics_process(delta: float) -> void:
 		jet.advance(delta)
 	# Двигает тело по velocity и само обрабатывает стены, пол и склоны.
 	move_and_slide()
+	if not tug.is_zero_approx():
+		move_and_collide(tug * delta)
+		tug = Vector3.ZERO
 	_update_weapon(delta)
 	_update_animation(delta)
 

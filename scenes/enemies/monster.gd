@@ -213,14 +213,30 @@ func _prepare_model() -> void:
 	# На сервере моделей нет, красить нечего. Без этой строки он закрывался с ошибкой.
 	if Network.mode == Network.Mode.SERVER:
 		return
+	paint_model($Visual/Model)
+
+
+## Свой оттенок и свечение. Зовёт и энциклопедия врагов.
+func paint_model(model: Node3D) -> void:
+	_dress(model)
 	# Одна копия материала на все куски модели.
 	var looks: Dictionary[BaseMaterial3D, BaseMaterial3D] = {}
-	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D", true, false):
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if tint != Color.WHITE or glow != Color.WHITE:
 			var source: BaseMaterial3D = mesh.mesh.surface_get_material(0)
 			if source not in looks:
 				looks[source] = _paint(source)
 			mesh.set_surface_override_material(0, looks[source])
+
+
+## Ставит модель в позу для показа, если её движения считает скрипт.
+func pose_model(_shown: Node3D) -> void:
+	pass
+
+
+## Лишние детали общей модели прячут солдаты.
+func _dress(_model_to_dress: Node3D) -> void:
+	pass
 
 
 func _paint(source: BaseMaterial3D) -> BaseMaterial3D:

@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/credits_panel.tscn" id="3_credits"]
 [ext_resource type="PackedScene" path="res://scenes/ui/controls_panel.tscn" id="4_controls"]
 [ext_resource type="PackedScene" path="res://scenes/ui/progress_panel.tscn" id="7_progress"]
+[ext_resource type="PackedScene" path="res://scenes/ui/bestiary_panel.tscn" id="bestiary"]
 [ext_resource type="PackedScene" path="res://scenes/ui/mode_card.tscn" id="5_card"]
 [ext_resource type="PackedScene" path="res://scenes/ui/server_browser.tscn" id="8_servers"]
 [ext_resource type="Theme" path="res://scenes/ui/menu_theme.tres" id="6_theme"]
@@ -404,6 +405,11 @@ offset_right = 300.0
 offset_bottom = -8.0
 theme_type_variation = &"Caption"
 theme_override_font_sizes/font_size = 12
+
+[node name="BestiaryPanel" parent="." instance=ExtResource("bestiary")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
 
 [node name="ProgressPanel" parent="." instance=ExtResource("7_progress")]
 unique_name_in_owner = true

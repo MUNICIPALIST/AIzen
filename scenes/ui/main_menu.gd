@@ -74,6 +74,7 @@ func _ready() -> void:
 	%CreditsButton.pressed.connect(%CreditsPanel.show)
 	%ProgressButton.pressed.connect(%ProgressPanel.open)
 	%ProgressPanel.closed.connect(_show_progress)
+	%BestiaryButton.pressed.connect(%BestiaryPanel.open)
 	_show_progress()
 	_skip_button.pressed.connect(_skip_update)
 	_add_levels()

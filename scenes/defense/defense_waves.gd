@@ -36,6 +36,9 @@ const SCENES: Dictionary[String, PackedScene] = {
 	"jammer": preload("res://scenes/enemies/jammer.tscn"),
 	"arachna": preload("res://scenes/enemies/arachna.tscn"),
 	"dread": preload("res://scenes/enemies/dread.tscn"),
+	"ravager": preload("res://scenes/enemies/ravager.tscn"),
+	"mender": preload("res://scenes/enemies/mender.tscn"),
+	"reaper": preload("res://scenes/enemies/reaper.tscn"),
 }
 const PAD: PackedScene = preload("res://scenes/defense/tower_pad.tscn")
 const STRIKE: PackedScene = preload("res://scenes/defense/orbital_strike.tscn")
@@ -62,6 +65,7 @@ const NAMES: Dictionary[String, String] = {
 	"sniper": "Снайпер", "charger": "Таран", "phantom": "Фантом", "oracle": "Оракул",
 	"squad": "Отряд", "trooper": "Солдат", "grenadier": "Гранатомётчик", "shielder": "Щитоносец", "heavy": "Пулемётчик",
 	"siege": "Осадная пушка", "jammer": "Глушилка", "arachna": "БОСС АРАХНА", "dread": "БОСС ДРЕДНОУТ",
+	"ravager": "Берсерк", "mender": "Ремонтник", "reaper": "Жнец",
 }
 ## Боссы всегда поодиночке и выходят первыми.
 const BOSSES: Array[String] = ["boss", "arachna", "dread"]
@@ -78,6 +82,9 @@ const TIPS: Dictionary[String, String] = {
 	"grenadier": "ГРАНАТОМЁТЧИК: не сиди на одном месте",
 	"siege": "ОСАДНАЯ ПУШКА: бьёт дальше башен, уничтожь её сам",
 	"jammer": "ГЛУШИЛКА: сбей её, пока она не отключила башни",
+	"ravager": "БЕРСЕРК: отбеги от круга и перепрыгни волну",
+	"mender": "РЕМОНТНИК: лечит и собирает погибших. Стреляй в баллоны на спине",
+	"reaper": "ЖНЕЦ: схватил лучом — перекат или за стену",
 }
 
 @export var core: Structure
@@ -91,12 +98,12 @@ const TIPS: Dictionary[String, String] = {
 	"robot 4, spider 6, squad 1",
 	"drone 5, robot 5, bomber 2, sniper 1, squad 1",
 	"arachna 1, spider 8, robot 4, bomber 2, charger 1",
-	"drone 8, robot 8, strider 2, bomber 3, sniper 2, oracle 1, squad 1, siege 1",
-	"spider 14, robot 8, strider 3, drone 6, bomber 4, charger 2, phantom 2, jammer 1, squad 1",
-	"dread 1, robot 8, drone 6, bomber 4, sniper 2, phantom 2, squad 1",
-	"spider 12, robot 10, strider 3, charger 3, oracle 2, jammer 2, siege 2, squad 2",
-	"drone 12, robot 10, strider 4, phantom 3, sniper 3, bomber 6, jammer 2, siege 3, squad 2",
-	"boss 1, strider 3, robot 10, spider 10, drone 8, bomber 5, sniper 2, charger 3, phantom 3, oracle 2, jammer 1, siege 2, squad 2",
+	"drone 8, robot 8, strider 2, bomber 3, sniper 2, oracle 1, mender 1, squad 1, siege 1",
+	"spider 14, robot 8, strider 3, drone 6, bomber 4, charger 2, phantom 2, jammer 1, ravager 1, squad 1",
+	"dread 1, robot 8, drone 6, bomber 4, sniper 2, phantom 2, reaper 1, squad 1",
+	"spider 12, robot 10, strider 3, charger 3, oracle 2, jammer 2, siege 2, ravager 1, mender 1, reaper 1, squad 2",
+	"drone 12, robot 10, strider 4, phantom 3, sniper 3, bomber 6, jammer 2, siege 3, ravager 2, mender 1, reaper 2, squad 2",
+	"boss 1, strider 3, robot 10, spider 10, drone 8, bomber 5, sniper 2, charger 3, phantom 3, oracle 2, jammer 1, siege 2, ravager 1, mender 2, reaper 1, squad 2",
 ]
 @export var start_credits: int = 250
 @export var credits_per_wave: int = 140
@@ -104,8 +111,8 @@ const TIPS: Dictionary[String, String] = {
 @export var spawn_interval: float = 0.8
 ## На какую долю мобы крепче с каждой новой волной.
 @export var health_growth: float = 0.15
-## Сколько порталов открыто в каждой волне. Последнее число — для всех дальше.
-@export var portals_per_wave: Array[int] = [1, 2, 2, 3, 3, 4, 4, 5, 6]
+## Сколько порталов открыто в каждой волне. Сначала шесть на дорогах, потом шесть за зданиями. Последнее число — для всех дальше.
+@export var portals_per_wave: Array[int] = [1, 2, 3, 4, 5, 6, 8, 10, 12]
 ## На какую долю больше мобов за каждого товарища и сколько кредитов он приносит.
 @export var mobs_per_teammate: float = 0.5
 @export var credits_per_teammate: int = 150
@@ -135,6 +142,7 @@ var twist: int = WaveTwist.Kind.NONE:
 ## Какие порталы открыты: по одному биту на портал.
 var open_portals: int = 0:
 	set(value):
+		_announce_portals(value & ~open_portals)
 		open_portals = value
 		var portals: Array[Marker3D] = get_portals()
 		for i in portals.size():
@@ -273,6 +281,19 @@ func get_portals() -> Array[Marker3D]:
 	return portals
 
 
+## Крупно пишет, откуда теперь тоже пойдут враги. На первой волне и так всё ясно.
+func _announce_portals(bits: int) -> void:
+	if bits == 0 or wave == 0 or not is_inside_tree() or Network.mode == Network.Mode.SERVER:
+		return
+	var names: PackedStringArray = []
+	var portals: Array[Marker3D] = get_portals()
+	for i in portals.size():
+		if bits >> i & 1 and portals[i] is EnemyPortal:
+			names.append(tr(portals[i].title))
+	if names:
+		get_tree().call_group("player_ui", "show_big", tr("ОТКРЫЛСЯ ПОРТАЛ: %s") % ", ".join(names))
+
+
 func get_open_portals() -> Array[Marker3D]:
 	var portals: Array[Marker3D] = get_portals()
 	var result: Array[Marker3D] = []
@@ -375,6 +396,7 @@ func _add_endless_wave() -> void:
 	var text: String = "spider %d, robot %d, drone %d, strider %d, bomber %d" % [mini(8 + extra * 2, 24), mini(6 + extra, 16), mini(4 + extra, 14), mini(1 + extra / 2, 6), mini(4 + extra, 12)]
 	text += ", sniper %d, charger %d, phantom %d, oracle %d" % [mini(1 + extra / 2, 5), mini(1 + extra / 2, 5), mini(1 + extra / 2, 6), mini(1 + extra / 3, 3)]
 	text += ", squad %d, siege %d, jammer %d" % [mini(2 + extra / 3, 4), mini(1 + extra / 2, 5), mini(1 + extra / 3, 3)]
+	text += ", ravager %d, mender %d, reaper %d" % [mini(1 + extra / 2, 5), mini(1 + extra / 3, 3), mini(1 + extra / 2, 5)]
 	if waves.size() % 3 == 0:
 		var first: int = waves.size() / 3
 		text = "%s 1, " % BOSSES[first % 3] + text
@@ -460,6 +482,9 @@ func _open_next_portals() -> void:
 	if _portal_order.is_empty():
 		_portal_order = range(portals.size())
 		_portal_order.shuffle()
+		# Порталы за зданиями просыпаются последними.
+		var rear: Array = _portal_order.filter(func(i: int) -> bool: return portals[i] is EnemyPortal and portals[i].is_rear)
+		_portal_order = _portal_order.filter(func(i: int) -> bool: return i not in rear) + rear
 	var count: int = mini(portals_per_wave[mini(wave, portals_per_wave.size() - 1)], portals.size())
 	var bits: int = 0
 	for i in count:

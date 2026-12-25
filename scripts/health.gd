@@ -45,6 +45,12 @@ func take_damage(amount: int) -> void:
 		current = maxi(current - amount, 0)
 
 
+## Лечит часть здоровья. Погибшему уже не поможет.
+func restore_part(amount: int) -> void:
+	if is_alive():
+		current = mini(current + amount, maximum)
+
+
 ## Лечит полностью. Погибшего возвращает в бой.
 func restore() -> void:
 	current = maximum

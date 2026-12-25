@@ -39,7 +39,7 @@ const RECORDS: Dictionary[String, String] = {
 static var xp: int = 0
 static var stats: Dictionary = {}
 ## Лучшие звёзды на каждой сложности.
-static var stars: Array = [0, 0, 0, 0]
+static var stars: Array = [0, 0, 0, 0, 0]
 static var paint: int = 0
 ## День, на который выданы задания, и сколько в каждом сделано.
 static var quest_day: String = ""

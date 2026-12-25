@@ -53,10 +53,9 @@ func _ready() -> void:
 	_shield_left = 1.0
 
 
-func _prepare_model() -> void:
-	super()
+func _dress(model: Node3D) -> void:
 	for part: String in PARTS:
-		var node: Node3D = $Visual/Model.find_child(part, true, false)
+		var node: Node3D = model.find_child(part, true, false)
 		if node:
 			node.visible = role in PARTS[part]
 

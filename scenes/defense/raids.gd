@@ -123,7 +123,7 @@ func _get_side(point: Vector3) -> String:
 	var title: String = ""
 	for portal: Marker3D in _waves.get_portals():
 		var match_part: float = (portal.global_position * Vector3(1, 0, 1)).normalized().dot((point * Vector3(1, 0, 1)).normalized())
-		if portal is EnemyPortal and match_part > best:
+		if portal is EnemyPortal and not portal.is_rear and match_part > best:
 			best = match_part
 			title = portal.title
 	return title

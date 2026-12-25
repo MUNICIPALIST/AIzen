@@ -107,6 +107,10 @@ const STAGGER_SHARE: float = 0.4
 const COVER_RANGE: float = 11.0
 const COVER_TIME: float = 1.8
 const THREAT_RANGE: float = 30.0
+const DODGE_SPEED: float = 9.0
+const DODGE_TIME: float = 0.3
+const DODGE_CHECK: float = 0.1
+const DODGE_RANGE: float = 42.0
 
 ## Элитные мобы: сильнее обычных и светятся. Награда за них вдвое больше.
 enum Elite {
@@ -189,6 +193,14 @@ var _jam_point := Vector3.INF
 var _jam_time: float = 0.0
 var _lost_point := Vector3.INF
 var _lost_time: float = 0.0
+## Отскок вбок: куда, сколько ещё, когда можно снова и давно ли в него целятся.
+var _dodge_way: Vector3
+var _dodge_time: float = 0.0
+var _dodge_wait: float = randf_range(0.5, 2.0)
+var _aimed_time: float = 0.0
+var _feel := BodyFeel.new()
+## Собран ремонтником из обломков: второй раз его уже не соберут.
+var is_rebuilt: bool = false
 ## Прыжок на дорогу: откуда, куда и сколько ещё лететь.
 var _hop_from: Vector3
 var _hop_to: Vector3
@@ -250,6 +262,40 @@ func _ready() -> void:
 	for i in WAKE_UP_FRAMES:
 		await get_tree().physics_frame
 	set_physics_process(true)
+
+
+## Когда герой держит врага на прицеле, тот отскакивает вбок. Насколько часто,
+## зависит от сложности. Решает сервер.
+func _watch_aim(delta: float) -> void:
+	_dodge_wait -= delta
+	var skill: float = Difficulty.get_value("dodge")
+	if skill <= 0.0 or _dodge_wait > 0.0 or state not in [State.CHASE, State.ATTACK] or not is_on_floor() or is_crippled or not _can_strafe():
+		return
+	_dodge_wait = DODGE_CHECK
+	for hero: Player in get_tree().get_nodes_in_group("player"):
+		if hero.team == team or not hero.health.is_alive() or hero.is_inside:
+			continue
+		var offset: Vector3 = get_aim_point() - hero.get_aim_point()
+		var distance: float = offset.length()
+		if distance < 5.0 or distance > DODGE_RANGE or (-hero.get_view_basis().z).angle_to(offset) > atan(0.9 / distance):
+			continue
+		_aimed_time += DODGE_CHECK
+		if _aimed_time < 0.4:
+			return
+		_aimed_time = 0.0
+		_dodge_wait = randf_range(1.6, 3.2) / skill
+		if randf() > 0.35 + skill * 0.5:
+			return
+		var side: Vector3 = offset.cross(Vector3.UP).normalized() * [-1.0, 1.0].pick_random()
+		for way: Vector3 in [side, -side]:
+			var wish: Vector3 = global_position + way * DODGE_SPEED * DODGE_TIME
+			var ground: Vector3 = NavigationServer3D.map_get_closest_point(_agent.get_navigation_map(), wish)
+			if ground.distance_to(wish) < 0.8:
+				_dodge_way = way
+				_dodge_time = DODGE_TIME
+				return
+		return
+	_aimed_time = 0.0
 
 
 func _process(delta: float) -> void:
@@ -318,7 +364,12 @@ func _physics_process(delta: float) -> void:
 		_move(Vector3.ZERO, delta)
 	elif is_piloted():
 		_obey(delta)
+	elif _dodge_time > 0.0:
+		_dodge_time -= delta
+		velocity.x = _dodge_way.x * DODGE_SPEED * _speed_factor
+		velocity.z = _dodge_way.z * DODGE_SPEED * _speed_factor
 	else:
+		_watch_aim(delta)
 		_think(delta)
 	move_and_slide()
 	var is_warning: bool = state == State.ATTACK and _attack_timer <= WARNING_TIME
@@ -433,12 +484,17 @@ func _drop_shield(index: int) -> void:
 
 ## Ковыляет: припадает на одну ногу. Летающим незачем.
 func _show_limp(delta: float) -> void:
+	if is_flying or Network.mode == Network.Mode.SERVER:
+		return
+	var sway: Transform3D = _feel.advance(self, _visual, delta)
 	if not is_crippled:
+		if _feel.is_moving:
+			_model.transform = sway * _model_rest
 		return
 	var speed: float = Vector2(velocity.x, velocity.z).length()
 	_limp += delta * (4.0 + speed * 2.0)
 	var dip: float = maxf(sin(_limp), 0.0) * clampf(speed, 0.0, 1.0)
-	_model.transform = Transform3D(Basis(Vector3.FORWARD, 0.05 + dip * 0.16), Vector3.DOWN * dip * 0.1 * aim_height) * _model_rest
+	_model.transform = Transform3D(Basis(Vector3.FORWARD, 0.05 + dip * 0.16), Vector3.DOWN * dip * 0.1 * aim_height) * sway * _model_rest
 
 
 ## В какую часть тела пришёл луч. Голову проверяем шаром: луч прошёл
@@ -597,6 +653,7 @@ func _request_damage(amount: int) -> void:
 func _on_health_changed(current: int, _maximum: int) -> void:
 	if current < _last_health:
 		_flash()
+		_feel.feel_hit(self, _visual, float(_last_health - current) / _maximum)
 		# Обшивка отлетает на двух третях и на одной трети здоровья.
 		while _plates_left > 0 and current > 0 and current <= _maximum * _plates_left / 3.0:
 			_plates_left -= 1
@@ -1028,6 +1085,7 @@ func _launch_bolt(body_point: Vector3, from: Vector3, target: Vector3, power: in
 	# Заряд живёт отдельно от робота: робот может погибнуть раньше.
 	get_parent().add_child(bolt)
 	bolt.shooter_title = get_title()
+	_feel.kick(0.1)
 	bolt.launch(body_point, from, target, power, get_rid(), team)
 	$ShotSound.play()
 	if _animation:
@@ -1077,6 +1135,7 @@ func _flash() -> void:
 
 func _die() -> void:
 	state = State.DEAD
+	get_tree().call_group("menders", "remember", self)
 	# Сквозь погибшего робота можно ходить и стрелять.
 	$CollisionShape3D.set_deferred("disabled", true)
 	$Visual/Hitbox.queue_free()
