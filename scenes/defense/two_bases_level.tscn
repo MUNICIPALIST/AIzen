@@ -498,9 +498,15 @@ material = ExtResource("e4")
 
 [node name="SouthTrainBody" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(0, 3.6, 13.4)
+position = Vector3(0, 3.6, 14.635)
 use_collision = true
-size = Vector3(3.6, 4.0, 18.8)
+size = Vector3(3.97, 4, 16.602)
+
+[node name="Outline" type="CSGPolygon3D" parent="Geometry/SouthTrainBody"]
+transform = Transform3D(1, 0, 0, 0, -0.00000004371139, -1, 0, 1, -0.00000004371139, 0, -2.1, 0)
+operation = 1
+polygon = PackedVector2Array(-1.665, -7.863, -0.859, -8.301, 0.859, -8.301, 1.665, -7.863, 1.985, -3.042, 1.247, 6.855, 1.028, 7.646, 0.136, 8.301, -0.136, 8.301, -1.028, 7.646, -1.247, 6.855, -1.985, -3.042)
+depth = 4.2
 
 [node name="SouthPlatformRampEnd" type="CSGPolygon3D" parent="Geometry"]
 transform = Transform3D(0.0, 0, 1.0, 0, 1, 0, -1.0, 0, 0.0, 4.5, 0, 28.4)
@@ -680,27 +686,51 @@ material = ExtResource("e3")
 
 [node name="SouthRidgeBody1" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(17.6, 1.36, 9.8)
+position = Vector3(17.397, 1.36, 9.888)
 use_collision = true
-size = Vector3(3.9099999999999997, 3.06, 3.4)
+size = Vector3(5.262, 3.06, 3.541)
+
+[node name="Outline" type="CSGPolygon3D" parent="Geometry/SouthRidgeBody1"]
+transform = Transform3D(1, 0, 0, 0, -0.00000004371139, -1, 0, 1, -0.00000004371139, 0, -1.63, 0)
+operation = 1
+polygon = PackedVector2Array(-2.631, 0.475, -2.495, -0.317, -2.3, -0.63, -1.951, -0.902, 1.839, -1.77, 2.62, -1.742, 2.631, 0.463, 2.578, 0.533, -0.847, 1.712, -1.082, 1.77, -1.9, 1.307, -2.389, 0.925)
+depth = 3.26
 
 [node name="SouthRidgeBody2" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(18.4, 1.6800000000000002, 13.4)
+position = Vector3(18.468, 1.68, 13.497)
 use_collision = true
-size = Vector3(4.83, 3.7800000000000002, 4.2)
+size = Vector3(8.519, 3.78, 6.723)
+
+[node name="Outline" type="CSGPolygon3D" parent="Geometry/SouthRidgeBody2"]
+transform = Transform3D(1, 0, 0, 0, -0.00000004371139, -1, 0, 1, -0.00000004371139, 0, -1.99, 0)
+operation = 1
+polygon = PackedVector2Array(-4.26, -0.489, -3.539, -1.447, -0.744, -3.12, 0.903, -3.362, 1.97, -2.488, 3.237, -1.124, 4.26, 0.649, 3.445, 1.515, 1.773, 2.716, 0.354, 3.362, -0.342, 3.144, -3.306, 1.08)
+depth = 3.98
 
 [node name="SouthRidgeBody3" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(17.7, 1.4400000000000002, 17.2)
+position = Vector3(17.506, 1.44, 17.231)
 use_collision = true
-size = Vector3(4.14, 3.24, 3.6)
+size = Vector3(5.651, 3.24, 4.681)
+
+[node name="Outline" type="CSGPolygon3D" parent="Geometry/SouthRidgeBody3"]
+transform = Transform3D(1, 0, 0, 0, -0.00000004371139, -1, 0, 1, -0.00000004371139, 0, -1.72, 0)
+operation = 1
+polygon = PackedVector2Array(-2.826, -0.771, -1.084, -2.336, -0.981, -2.34, 2.356, -0.472, 2.568, -0.327, 2.786, 0.669, 2.826, 1.309, 2.639, 1.809, 1.898, 2.285, 1.552, 2.34, 1.072, 2.244, -2.288, -0.135)
+depth = 3.44
 
 [node name="SouthRidgeBody4" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(18.6, 1.04, 20.2)
+position = Vector3(18.55, 1.04, 20.295)
 use_collision = true
-size = Vector3(2.9899999999999998, 2.3400000000000003, 2.6)
+size = Vector3(4.301, 2.34, 3.96)
+
+[node name="Outline" type="CSGPolygon3D" parent="Geometry/SouthRidgeBody4"]
+transform = Transform3D(1, 0, 0, 0, -0.00000004371139, -1, 0, 1, -0.00000004371139, 0, -1.27, 0)
+operation = 1
+polygon = PackedVector2Array(-2.151, -1.686, -1.275, -1.95, 0.603, -1.98, 1.073, -1.919, 1.547, -1.58, 2.151, 0.328, 2.112, 1.587, 1.43, 1.826, 0.215, 1.98, -0.861, 1.876, -1.059, 1.599, -2.058, -0.416)
+depth = 2.54
 
 [node name="SouthCoverHome1" type="CSGBox3D" parent="Geometry"]
 position = Vector3(-12.5, 0.6, 37)
@@ -725,10 +755,16 @@ material = ExtResource("e3")
 
 [node name="SouthTruckBody" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(-21, 2, 35)
+position = Vector3(-20.079, 2, 34.293)
 rotation = Vector3(0, 0.5, 0)
 use_collision = true
-size = Vector3(4, 4, 6.6)
+size = Vector3(4.529, 4, 7.255)
+
+[node name="Outline" type="CSGPolygon3D" parent="Geometry/SouthTruckBody"]
+transform = Transform3D(1, 0, 0, 0, -0.00000004371139, -1, 0, 1, -0.00000004371139, 0, -2.1, 0)
+operation = 1
+polygon = PackedVector2Array(-2.264, -2.891, -1.785, -3.195, -0.938, -3.395, -0.107, -3.506, 1.597, -3.627, 1.837, -3.346, 2.221, -2.359, 2.264, -2.067, 2.105, 3.228, 1.876, 3.627, -1.841, 3.627, -2.004, 3.543)
+depth = 4.2
 
 [node name="SouthContainerBody4" type="CSGBox3D" parent="Geometry"]
 visible = false
@@ -812,9 +848,15 @@ material = ExtResource("e10")
 
 [node name="NorthTrainBody" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(0, 3.6, -13.4)
+position = Vector3(0, 3.6, -14.635)
 use_collision = true
-size = Vector3(3.6, 4.0, 18.8)
+size = Vector3(3.97, 4, 16.602)
+
+[node name="Outline" type="CSGPolygon3D" parent="Geometry/NorthTrainBody"]
+transform = Transform3D(1, 0, 0, 0, -0.00000004371139, -1, 0, 1, -0.00000004371139, 0, -2.1, 0)
+operation = 1
+polygon = PackedVector2Array(-1.985, 3.042, -1.247, -6.855, -1.028, -7.646, -0.136, -8.301, 0.136, -8.301, 1.028, -7.646, 1.247, -6.855, 1.985, 3.042, 1.665, 7.863, 0.859, 8.301, -0.859, 8.301, -1.665, 7.863)
+depth = 4.2
 
 [node name="NorthPlatformRampEnd" type="CSGPolygon3D" parent="Geometry"]
 transform = Transform3D(-0.0, 0, -1.0, 0, 1, 0, 1.0, 0, -0.0, -4.5, 0, -28.4)
@@ -994,27 +1036,51 @@ material = ExtResource("e3")
 
 [node name="NorthRidgeBody1" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(-17.6, 1.36, -9.8)
+position = Vector3(-17.397, 1.36, -9.888)
 use_collision = true
-size = Vector3(3.9099999999999997, 3.06, 3.4)
+size = Vector3(5.262, 3.06, 3.541)
+
+[node name="Outline" type="CSGPolygon3D" parent="Geometry/NorthRidgeBody1"]
+transform = Transform3D(1, 0, 0, 0, -0.00000004371139, -1, 0, 1, -0.00000004371139, 0, -1.63, 0)
+operation = 1
+polygon = PackedVector2Array(-2.631, -0.463, -2.578, -0.533, 0.847, -1.712, 1.082, -1.77, 1.9, -1.307, 2.389, -0.925, 2.631, -0.475, 2.495, 0.317, 2.3, 0.63, 1.951, 0.902, -1.839, 1.77, -2.62, 1.742)
+depth = 3.26
 
 [node name="NorthRidgeBody2" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(-18.4, 1.6800000000000002, -13.4)
+position = Vector3(-18.468, 1.68, -13.497)
 use_collision = true
-size = Vector3(4.83, 3.7800000000000002, 4.2)
+size = Vector3(8.519, 3.78, 6.723)
+
+[node name="Outline" type="CSGPolygon3D" parent="Geometry/NorthRidgeBody2"]
+transform = Transform3D(1, 0, 0, 0, -0.00000004371139, -1, 0, 1, -0.00000004371139, 0, -1.99, 0)
+operation = 1
+polygon = PackedVector2Array(-4.26, -0.649, -3.445, -1.515, -1.773, -2.716, -0.354, -3.362, 0.342, -3.144, 3.306, -1.08, 4.26, 0.489, 3.539, 1.447, 0.744, 3.12, -0.903, 3.362, -1.97, 2.488, -3.237, 1.124)
+depth = 3.98
 
 [node name="NorthRidgeBody3" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(-17.7, 1.4400000000000002, -17.2)
+position = Vector3(-17.506, 1.44, -17.231)
 use_collision = true
-size = Vector3(4.14, 3.24, 3.6)
+size = Vector3(5.651, 3.24, 4.681)
+
+[node name="Outline" type="CSGPolygon3D" parent="Geometry/NorthRidgeBody3"]
+transform = Transform3D(1, 0, 0, 0, -0.00000004371139, -1, 0, 1, -0.00000004371139, 0, -1.72, 0)
+operation = 1
+polygon = PackedVector2Array(-2.826, -1.309, -2.639, -1.809, -1.898, -2.285, -1.552, -2.34, -1.072, -2.244, 2.288, 0.135, 2.826, 0.771, 1.084, 2.336, 0.981, 2.34, -2.356, 0.472, -2.568, 0.327, -2.786, -0.669)
+depth = 3.44
 
 [node name="NorthRidgeBody4" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(-18.6, 1.04, -20.2)
+position = Vector3(-18.55, 1.04, -20.295)
 use_collision = true
-size = Vector3(2.9899999999999998, 2.3400000000000003, 2.6)
+size = Vector3(4.301, 2.34, 3.96)
+
+[node name="Outline" type="CSGPolygon3D" parent="Geometry/NorthRidgeBody4"]
+transform = Transform3D(1, 0, 0, 0, -0.00000004371139, -1, 0, 1, -0.00000004371139, 0, -1.27, 0)
+operation = 1
+polygon = PackedVector2Array(-2.151, -0.328, -2.112, -1.587, -1.43, -1.826, -0.215, -1.98, 0.861, -1.876, 1.059, -1.599, 2.058, 0.416, 2.151, 1.686, 1.275, 1.95, -0.603, 1.98, -1.073, 1.919, -1.547, 1.58)
+depth = 2.54
 
 [node name="NorthCoverHome1" type="CSGBox3D" parent="Geometry"]
 position = Vector3(12.5, 0.6, -37)
@@ -1039,10 +1105,16 @@ material = ExtResource("e3")
 
 [node name="NorthTruckBody" type="CSGBox3D" parent="Geometry"]
 visible = false
-position = Vector3(21, 2, -35)
+position = Vector3(20.079, 2, -34.293)
 rotation = Vector3(0, 0.5, 0)
 use_collision = true
-size = Vector3(4, 4, 6.6)
+size = Vector3(4.529, 4, 7.255)
+
+[node name="Outline" type="CSGPolygon3D" parent="Geometry/NorthTruckBody"]
+transform = Transform3D(1, 0, 0, 0, -0.00000004371139, -1, 0, 1, -0.00000004371139, 0, -2.1, 0)
+operation = 1
+polygon = PackedVector2Array(-2.264, 2.067, -2.105, -3.228, -1.876, -3.627, 1.841, -3.627, 2.004, -3.543, 2.264, 2.891, 1.785, 3.195, 0.938, 3.395, 0.107, 3.506, -1.597, 3.627, -1.837, 3.346, -2.221, 2.359)
+depth = 4.2
 
 [node name="NorthContainerBody4" type="CSGBox3D" parent="Geometry"]
 visible = false

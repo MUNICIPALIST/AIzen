@@ -3,6 +3,14 @@
 [ext_resource type="Script" path="res://scenes/defense/weather.gd" id="1"]
 
 [ext_resource type="AudioStream" path="res://assets/audio/rain_loop.wav" id="2"]
+[ext_resource type="AudioStream" path="res://assets/audio/rain_roof.wav" id="roof"]
+[ext_resource type="AudioStream" path="res://assets/audio/thunder_near.wav" id="t_near"]
+[ext_resource type="AudioStream" path="res://assets/audio/thunder_far.wav" id="t_far"]
+[ext_resource type="Script" path="res://scenes/defense/rain.gd" id="rain"]
+[ext_resource type="Shader" path="res://scenes/defense/rain_drop.gdshader" id="drop"]
+[ext_resource type="Shader" path="res://scenes/defense/rain_splash.gdshader" id="splash"]
+[ext_resource type="Shader" path="res://scenes/defense/rain_curtain.gdshader" id="curtain"]
+[ext_resource type="Shader" path="res://scenes/defense/rain_lens.gdshader" id="lens"]
 
 [sub_resource type="ParticleProcessMaterial" id="p"]
 emission_shape = 3
@@ -45,29 +53,69 @@ size = Vector2(0.05, 0.55)
 
 [sub_resource type="ParticleProcessMaterial" id="rain_p"]
 emission_shape = 3
-emission_box_extents = Vector3(15, 2, 15)
-direction = Vector3(0.12, -1, 0.05)
-spread = 1.5
-initial_velocity_min = 19.0
-initial_velocity_max = 25.0
-gravity = Vector3(0, -4, 0)
-particle_flag_align_y = true
-scale_min = 0.7
-scale_max = 1.3
+emission_box_extents = Vector3(15, 1.5, 15)
+direction = Vector3(0.11, -1, 0.05)
+spread = 1.2
+initial_velocity_min = 16.0
+initial_velocity_max = 21.0
+gravity = Vector3(0, -3, 0)
+scale_min = 0.65
+scale_max = 1.35
+collision_mode = 2
+sub_emitter_mode = 3
+sub_emitter_amount_at_collision = 1
 
-[sub_resource type="StandardMaterial3D" id="rain_m"]
-transparency = 1
-shading_mode = 0
-cull_mode = 2
-albedo_color = Color(0.6, 0.75, 1, 0.28)
-albedo_texture = SubResource("t")
-distance_fade_mode = 1
-distance_fade_min_distance = 0.8
-distance_fade_max_distance = 3.0
+[sub_resource type="ShaderMaterial" id="rain_m"]
+shader = ExtResource("drop")
 
 [sub_resource type="QuadMesh" id="rain_q"]
 material = SubResource("rain_m")
-size = Vector2(0.022, 0.8)
+size = Vector2(0.013, 0.75)
+
+[sub_resource type="ParticleProcessMaterial" id="splash_p"]
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.0
+initial_velocity_max = 0.0
+
+[sub_resource type="ShaderMaterial" id="splash_m"]
+shader = ExtResource("splash")
+
+[sub_resource type="QuadMesh" id="splash_q"]
+material = SubResource("splash_m")
+size = Vector2(0.2, 0.14)
+
+[sub_resource type="CylinderMesh" id="tube_n"]
+top_radius = 20.0
+bottom_radius = 20.0
+height = 26.0
+radial_segments = 32
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="ShaderMaterial" id="tube_nm"]
+shader = ExtResource("curtain")
+shader_parameter/columns = 520.0
+shader_parameter/rows = 7.0
+shader_parameter/speed = 5.0
+
+[sub_resource type="CylinderMesh" id="tube_f"]
+top_radius = 42.0
+bottom_radius = 42.0
+height = 46.0
+radial_segments = 32
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="ShaderMaterial" id="tube_fm"]
+shader = ExtResource("curtain")
+shader_parameter/columns = 700.0
+shader_parameter/rows = 8.0
+shader_parameter/speed = 3.4
+
+[sub_resource type="ShaderMaterial" id="lens_m"]
+shader = ExtResource("lens")
 
 [node name="Weather" type="Node3D"]
 script = ExtResource("1")
@@ -82,17 +130,77 @@ cast_shadow = 0
 process_material = SubResource("p")
 draw_pass_1 = SubResource("q")
 
-[node name="Rain" type="GPUParticles3D" parent="."]
+[node name="Rain" type="Node3D" parent="." groups=["rain"]]
+script = ExtResource("rain")
+
+[node name="Drops" type="GPUParticles3D" parent="Rain"]
 emitting = false
-amount = 1700
-lifetime = 0.6
-visibility_aabb = AABB(-20, -20, -20, 40, 30, 40)
+amount = 11000
+sub_emitter = NodePath("../Splashes")
+lifetime = 1.0
+fixed_fps = 60
+visibility_aabb = AABB(-22, -30, -22, 44, 34, 44)
 local_coords = false
+transform_align = 3
 cast_shadow = 0
 process_material = SubResource("rain_p")
 draw_pass_1 = SubResource("rain_q")
 
-[node name="RainSound" type="AudioStreamPlayer" parent="."]
+[node name="Splashes" type="GPUParticles3D" parent="Rain"]
+emitting = false
+amount = 4500
+lifetime = 0.26
+fixed_fps = 60
+visibility_aabb = AABB(-24, -30, -24, 48, 40, 48)
+local_coords = false
+cast_shadow = 0
+process_material = SubResource("splash_p")
+draw_pass_1 = SubResource("splash_q")
+
+[node name="Roofs" type="GPUParticlesCollisionHeightField3D" parent="Rain"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 14, 0)
+size = Vector3(236, 40, 236)
+resolution = 2
+
+[node name="Near" type="MeshInstance3D" parent="Rain"]
+material_override = SubResource("tube_nm")
+cast_shadow = 0
+mesh = SubResource("tube_n")
+
+[node name="Far" type="MeshInstance3D" parent="Rain"]
+material_override = SubResource("tube_fm")
+cast_shadow = 0
+mesh = SubResource("tube_f")
+
+[node name="Glass" type="CanvasLayer" parent="Rain"]
+layer = -1
+
+[node name="Lens" type="ColorRect" parent="Rain/Glass"]
+visible = false
+material = SubResource("lens_m")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Sound" type="AudioStreamPlayer" parent="Rain"]
 stream = ExtResource("2")
 volume_db = -80.0
+bus = &"SFX"
+
+[node name="RoofSound" type="AudioStreamPlayer" parent="Rain"]
+stream = ExtResource("roof")
+volume_db = -80.0
+bus = &"SFX"
+
+[node name="ThunderNear" type="AudioStreamPlayer" parent="Rain"]
+stream = ExtResource("t_near")
+volume_db = -5.0
+bus = &"SFX"
+
+[node name="ThunderFar" type="AudioStreamPlayer" parent="Rain"]
+stream = ExtResource("t_far")
+volume_db = -9.0
 bus = &"SFX"

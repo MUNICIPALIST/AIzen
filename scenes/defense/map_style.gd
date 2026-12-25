@@ -54,9 +54,9 @@ const LOOKS: Dictionary[int, Dictionary] = {
 			"zenith": Color(0.13, 0.17, 0.22), "middle": Color(0.33, 0.38, 0.42), "glow": Color(0.56, 0.58, 0.58), "snow": 0.35, "gale": 0.0,
 		}, {
 			"sun": Color(1.0, 0.68, 0.46), "power": 1.8, "ambient": 0.42, "fog": Color(0.3, 0.31, 0.32), "mist": 0.01,
-			"zenith": Color(0.08, 0.1, 0.14), "middle": Color(0.22, 0.24, 0.27), "glow": Color(0.95, 0.42, 0.18), "snow": 0.5, "gale": 0.0,
+			"zenith": Color(0.08, 0.1, 0.14), "middle": Color(0.22, 0.24, 0.27), "glow": Color(0.95, 0.42, 0.18), "snow": 0.5, "gale": 0.0, "rain": 0.55,
 		}],
-		"storm": {"fog": Color(0.42, 0.42, 0.41), "zenith": Color(0.2, 0.21, 0.22), "middle": Color(0.36, 0.37, 0.37), "glow": Color(0.45, 0.42, 0.38)},
+		"storm": {"fog": Color(0.42, 0.42, 0.41), "zenith": Color(0.2, 0.21, 0.22), "middle": Color(0.36, 0.37, 0.37), "glow": Color(0.45, 0.42, 0.38), "rain": 1.0},
 	},
 	DESERT: {
 		"calm": [{
@@ -109,6 +109,7 @@ var _crystal_from: Color
 var _crystal_power: Array[float] = []
 var _random := RandomNumberGenerator.new()
 var _dressing: MapDressing
+var _solids: Dictionary[Mesh, Shape3D] = {}
 
 
 ## Вещь, которая есть не в каждом стиле. Вырастает и уходит под землю.
@@ -119,6 +120,9 @@ class Thing:
 	var away: float
 	var size: float = -1.0
 	var body: CollisionShape3D
+	## Взорвали: до следующей волны на этом месте пусто.
+	var is_broken: bool = false
+	var is_fragile: bool = false
 
 
 func _ready() -> void:
@@ -127,6 +131,7 @@ func _ready() -> void:
 		queue_free()
 		return
 	add_to_group("map_style")
+	waves.wave_started.connect(_repair_things.unbind(2))
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_dressing = get_parent().get_node("Dressing")
 	_random.seed = 11
@@ -179,8 +184,26 @@ func _process(delta: float) -> void:
 		_tint_crystals(_front / FRONT_END)
 		if _front >= FRONT_END:
 			_send("a", style)
+			get_tree().call_group("rain", "update_roofs")
 		RenderingServer.global_shader_parameter_set("style_front", _front if _front < FRONT_END else 0.0)
 	_grow(delta)
+
+
+## Взрыв рядом: ежи, вывески, шпили и панели разлетаются. Это только вид,
+## у каждого игрока стиль карты свой, поэтому сервер тут ни при чём.
+func shake_at(point: Vector3, size: float) -> void:
+	for thing in _things:
+		if not thing.is_fragile or thing.is_broken or thing.size < 1.0:
+			continue
+		if Vector2(thing.place.origin.x - point.x, thing.place.origin.z - point.z).length() < size * 3.0 + 0.8:
+			thing.is_broken = true
+			thing.size = 0.01
+			Debris.throw_plates(self, thing.place.origin + Vector3.UP, 7, 1.8, Color(0.4, 0.37, 0.33), Vector3.UP * 3.0)
+
+
+func _repair_things() -> void:
+	for thing in _things:
+		thing.is_broken = false
 
 
 func _choose() -> int:
@@ -207,7 +230,7 @@ static func get_look(of_style: int, id: String) -> Dictionary:
 	look["mesas"] = float(of_style == DESERT)
 	look["city"] = float(of_style == CITY)
 	look["smoke"] = float(of_style == WAR)
-	look["rain"] = look.snow if of_style == CITY else 0.0
+	look["rain"] = maxf(look.snow, 0.45) if of_style == CITY else look.get("rain", 0.0)
 	look["flakes"] = 0.0 if of_style == CITY else look.snow
 	look["dust"] = [Color(1, 1, 1), Color(0.42, 0.41, 0.4), Color(0.85, 0.52, 0.3), Color(0.6, 0.75, 1.0)][of_style]
 	return look
@@ -231,7 +254,7 @@ func _tint_crystals(part: float) -> void:
 func _grow(delta: float, is_instant: bool = false) -> void:
 	for thing in _things:
 		var now: int = style if thing.away < _front else _from
-		var wanted: float = float(now in thing.styles)
+		var wanted: float = float(now in thing.styles and not thing.is_broken)
 		if thing.size != wanted:
 			thing.size = wanted if is_instant else move_toward(thing.size, wanted, delta / GROW_TIME)
 			thing.node.set_meta("is_gone", thing.size <= 0.0)
@@ -260,6 +283,7 @@ func _register(node: Node3D, styles: Array) -> Thing:
 func _add(kind: String, place: Transform3D, in_style: int) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = _meshes[kind]
+	node.set_meta("kind", kind)
 	node.transform = place
 	add_child(node)
 	_register(node, [in_style])
@@ -306,6 +330,8 @@ func _swap_decor() -> void:
 		var size: Vector3 = body.size / (Vector3(6.5, 5.9, 27.0) if is_long else Vector3(4.2, 2.6, 4.2))
 		place.origin.y = 0.0
 		var house: MeshInstance3D = _add("Block" if is_long else "Hut", place * Transform3D(Basis.from_scale(size), Vector3.ZERO), CITY)
+		# Скала уже дома: углы дома держат только своего героя.
+		_block_hero(_things.back(), house)
 		if is_long:
 			for i in 2:
 				_add_lamp(house, Vector3((i * 2 - 1) * 4.2, 3.2, 5.0 - i * 10.0), NEON[i], 11.0)
@@ -343,8 +369,8 @@ func _place_landmarks() -> void:
 				taken.append(Vector3(spot.x, row[2], spot.z))
 				var turn: float = _random.randf() * TAU
 				var node: MeshInstance3D = _add(row[0], Transform3D(Basis(Vector3.UP, turn), spot), id)
-				if row[0] in ["Wreck", "Ribs", "Spire"]:
-					_block_hero(_things.back(), node)
+				_block_hero(_things.back(), node)
+				_things.back().is_fragile = true
 				if row[0] == "Wreck":
 					_add_smoke(node, Vector3(0.3, 2.2, 0.4), Color(0.06, 0.055, 0.05, 0.75), 2.6)
 					_add_lamp(node, Vector3(0.3, 2.9, 0.4), Color(1.0, 0.42, 0.12), 7.0)
@@ -382,19 +408,23 @@ func _find_spot(room: float, taken: Array[Vector3]) -> Vector3:
 
 
 func _block_hero(thing: Thing, node: MeshInstance3D) -> void:
-	var box: AABB = node.mesh.get_aabb().grow(-0.3)
 	var body := StaticBody3D.new()
 	body.collision_layer = HERO_ONLY_LAYER
 	body.collision_mask = 0
 	body.transform = node.transform
 	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = box.size
-	shape.position = box.get_center()
+	shape.shape = _get_solid(node.mesh)
 	shape.disabled = true
 	body.add_child(shape)
 	add_child(body)
 	thing.body = shape
+
+
+## Точная форма вещи. Одинаковым вещам хватает одной.
+func _get_solid(mesh: Mesh) -> Shape3D:
+	if not _solids.has(mesh):
+		_solids[mesh] = mesh.create_trimesh_shape()
+	return _solids[mesh]
 
 
 func _add_smoke(parent: Node3D, spot: Vector3, color: Color, size: float) -> void:

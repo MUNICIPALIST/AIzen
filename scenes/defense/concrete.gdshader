@@ -41,6 +41,7 @@ void fragment() {
 	vec3 color = texture(albedo_texture, uv).rgb;
 	// Своего цвета у бетона почти нет: оттенок задаём сами.
 	color = mix(vec3(dot(color, vec3(0.3, 0.6, 0.1))), color, 0.35) * tint;
+	color *= grit(surface_uv, length(VERTEX));
 	vec3 broad = texture(mask_texture, surface_uv * 0.071 + 0.2).rgb;
 	color *= 0.72 + 0.56 * broad.b;
 	// Потёки: пятна, вытянутые по высоте.
@@ -51,11 +52,13 @@ void fragment() {
 	color *= mix(vec3(1.0), vec3(0.45, 0.46, 0.5), damp * 0.8);
 	vec4 repaint = mix(style_paint_a, style_paint_b, style_part(world_point.xz));
 	color *= mix(vec3(1.0), repaint.rgb * 1.9, repaint.a * 0.8);
+	float rough = arh.g - damp * 0.3;
+	rain_wet(world_point, 1.0 - is_wall, 1.0, color, rough);
 	ALBEDO = color;
 	NORMAL_MAP = texture(normal_texture, uv).rgb;
 	NORMAL_MAP_DEPTH = 1.2;
 	AO = arh.r;
 	AO_LIGHT_AFFECT = 0.35;
-	ROUGHNESS = clamp(arh.g - damp * 0.3, 0.2, 1.0);
+	ROUGHNESS = clamp(rough, 0.08, 1.0);
 	SPECULAR = 0.4;
 }

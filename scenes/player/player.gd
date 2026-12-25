@@ -83,6 +83,14 @@ const BASE_HEALTH: int = 10
 const REGEN_DELAY: float = 5.0
 const REGEN_INTERVAL: float = 1.0
 const GRENADE_DAMAGE: int = 10
+## Урон гранаты стенам и вещам.
+const GRENADE_RUIN: int = 60
+## Какую долю урона снимает бруствер площадки на башне.
+const DECK_COVER: float = 0.4
+## Ядерный заряд из магазина.
+const NUKE_DAMAGE: int = 130
+const NUKE_RUIN: int = 280
+const NUKE_RADIUS: float = 14.0
 ## Сколько секунд после выстрела герой ещё смотрит туда, куда целился.
 const COMBAT_STANCE_TIME: float = 0.6
 ## Дальность, на которой ищем точку под прицелом.
@@ -137,7 +145,11 @@ var has_regen: bool = false
 ## Прокачка: навык и сколько в нём ступеней. Знают сервер и сам игрок.
 var skills: Dictionary[String, int] = {}
 ## Невидим для мобов.
-var is_hidden: bool = false
+var is_hidden: bool = false:
+	get:
+		return is_hidden or is_inside
+## Герой на командном мостике: снаружи его нет, ранить его нельзя.
+var is_inside: bool = false
 ## Присел: ниже, медленнее, помещается за низким укрытием.
 var is_crouching: bool = false
 ## Лежит: самый низкий, самый точный и почти не двигается.
@@ -568,6 +580,8 @@ func get_title() -> String:
 
 ## Уменьшает урон на защиту. Здоровье целое, поэтому дробную часть копим.
 func _hurt(amount: int, source: int, by: String = "") -> void:
+	if is_inside:
+		return
 	if vehicle:
 		# Пока машина цела, весь урон достаётся ей.
 		vehicle.hurt(amount)
@@ -577,7 +591,7 @@ func _hurt(amount: int, source: int, by: String = "") -> void:
 		defense = HeroSkills.get_bonus(skills, "shot_defense")
 	elif source == Source.MELEE:
 		defense = HeroSkills.get_bonus(skills, "melee_defense")
-	_damage_rest += amount * (1.0 - defense)
+	_damage_rest += amount * (1.0 - defense) * (1.0 - DECK_COVER if is_on_deck() else 1.0)
 	# Крошечная прибавка прячет ошибки округления.
 	var whole: int = floori(_damage_rest + 0.001)
 	_damage_rest = maxf(_damage_rest - whole, 0.0)
@@ -707,6 +721,36 @@ func set_hidden(value: bool) -> void:
 	for root: Node in [$Visual, _view_model]:
 		for mesh: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
 			mesh.transparency = 0.8 if value else 0.0
+
+
+## Уходит на командный мостик или выходит оттуда. Сам герой ждёт у стены базы.
+func set_inside(value: bool) -> void:
+	if value == is_inside:
+		return
+	is_inside = value
+	set_collision_layer_value(4, not value)
+	_visual.visible = not value and not (is_hidden and _is_foe())
+	if not is_local:
+		_name_label.visible = _visual.visible
+	if value:
+		climb.stop()
+		moves.stop()
+		jet.stop()
+		_is_aiming = false
+		_view_model.hide()
+		_pointer.hide()
+	elif is_local:
+		_apply_view()
+
+
+## Стоит на площадке прокачанной башни: бруствер прикрывает.
+func is_on_deck() -> bool:
+	if not is_inside_tree():
+		return false
+	for turret: Node in get_tree().get_nodes_in_group("turrets"):
+		if turret.is_on_deck(global_position):
+			return true
+	return false
 
 
 ## Есть ли в игре герой с таким номером. Тем, кто не вошёл в бой, сервер не верит.
@@ -974,19 +1018,19 @@ func _regenerate(delta: float) -> void:
 
 
 ## Бросает гранату. Урон считает тот, кто бросил, остальные видят полёт.
-func throw_grenade(from: Vector3, to: Vector3) -> void:
-	_launch_grenade(from, to, true)
+func throw_grenade(from: Vector3, to: Vector3, is_nuke: bool = false) -> void:
+	_launch_grenade(from, to, true, is_nuke)
 	if Network.is_online():
-		_show_grenade.rpc(from, to)
+		_show_grenade.rpc(from, to, is_nuke)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _show_grenade(from: Vector3, to: Vector3) -> void:
+func _show_grenade(from: Vector3, to: Vector3, is_nuke: bool) -> void:
 	if multiplayer.get_remote_sender_id() == peer_id and Network.mode != Network.Mode.SERVER:
-		_launch_grenade(from, to, false)
+		_launch_grenade(from, to, false, is_nuke)
 
 
-func _launch_grenade(from: Vector3, to: Vector3, is_real: bool) -> void:
+func _launch_grenade(from: Vector3, to: Vector3, is_real: bool, is_nuke: bool) -> void:
 	var grenade: MortarShell = MortarShell.create()
 	grenade.is_real = is_real
 	# Радиус у всех одинаковый на вид, а ранит тот, кто бросил.
@@ -997,8 +1041,17 @@ func _launch_grenade(from: Vector3, to: Vector3, is_real: bool) -> void:
 	grenade.flight_time = 0.75
 	grenade.arc_height = 2.2
 	grenade.scale = Vector3.ONE * 0.7
+	grenade.ruin_damage = roundi(GRENADE_RUIN * bonus)
+	if is_nuke:
+		grenade.is_nuke = true
+		grenade.radius = NUKE_RADIUS
+		grenade.ruin_damage = NUKE_RUIN
+		grenade.flight_time = 1.7
+		grenade.arc_height = 5.0
+		grenade.scale = Vector3.ONE * 1.7
+		DangerZone.show_at(get_parent(), to, NUKE_RADIUS, 1.7)
 	get_parent().add_child(grenade)
-	grenade.launch(from, to, roundi(GRENADE_DAMAGE * bonus))
+	grenade.launch(from, to, NUKE_DAMAGE if is_nuke else roundi(GRENADE_DAMAGE * bonus))
 
 
 func get_weapon() -> WeaponData:

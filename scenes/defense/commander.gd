@@ -11,6 +11,7 @@ enum Mode {
 	COMMAND, ## Смотрим сверху и строим.
 	TURRET, ## Управляем башней.
 	FIGHTER, ## Вселились в бойца. Только в «Двух базах».
+	BRIDGE, ## Командуем базой с мостика.
 }
 
 @export var waves: DefenseWaves
@@ -41,6 +42,9 @@ var _core: Structure
 var _turret: Turret
 var _fighter := FighterView.new()
 var _big_map := BigMap.new()
+var _bridge: BaseBridge
+var _bridge_view := BridgeView.new()
+var _is_leaving: bool = false
 var _is_controlled: bool = true
 ## Командир выбирает, куда ударить с орбиты.
 var _is_striking: bool = false
@@ -68,6 +72,7 @@ func _ready() -> void:
 	var instruments := RoverView.new()
 	instruments.add_to_group("rover_view")
 	$UI.add_child(instruments)
+	$UI.add_child(_bridge_view)
 	var map_layer := CanvasLayer.new()
 	map_layer.layer = 2
 	add_child(map_layer)
@@ -131,6 +136,7 @@ func _process(delta: float) -> void:
 		_set_mode(Mode.HERO)
 	if mode == Mode.FIGHTER and _fighter.is_lost(_hero.peer_id):
 		_set_mode(Mode.HERO)
+	_watch_bridge()
 	if $Selection.visible and (not is_instance_valid(_pad) or _pad.turret == null):
 		# Выбранную башню сломали или продали.
 		_select(null)
@@ -152,7 +158,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _hero == null or not _is_controlled:
 		return
 	if event.is_action_pressed("commander"):
-		_set_mode(Mode.HERO if mode == Mode.COMMAND else Mode.COMMAND)
+		_set_mode((Mode.BRIDGE if _bridge else Mode.HERO) if mode == Mode.COMMAND else Mode.COMMAND)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("interact"):
 		_interact()
@@ -260,7 +266,14 @@ func _update_ghost() -> void:
 	var query := PhysicsRayQueryParameters3D.create(from, from + _camera.project_ray_normal(mouse) * 300.0, 1)
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	_ghost_point = hit.position if hit else NOWHERE
-	_place_problem = waves.get_place_problem(_ghost_point, _hero.team) if hit else "За краем карты"
+	# Гнёзда на стенах базы ловим по экрану: башня сама встаёт в ближнее.
+	var nearest: float = CLICK_DISTANCE
+	for place: Vector3 in _core.town.get_mounts():
+		var distance: float = _camera.unproject_position(place).distance_to(mouse)
+		if distance < nearest and not _camera.is_position_behind(place):
+			nearest = distance
+			_ghost_point = place
+	_place_problem = waves.get_place_problem(_ghost_point, _hero.team) if _ghost_point != NOWHERE else "За краем карты"
 	if _place_problem.is_empty() and waves.credits < Turret.COSTS[_placing]:
 		_place_problem = "Не хватает кредитов"
 	_ghost.global_position = _ghost_point
@@ -342,6 +355,8 @@ func _update_range() -> void:
 func set_controlled(value: bool) -> void:
 	_is_controlled = value
 	_fighter.is_controlled = value
+	if _bridge:
+		_bridge.is_controlled = value
 	if _hero == null:
 		return
 	if value:
@@ -357,6 +372,12 @@ func _set_mode(value: Mode) -> void:
 			waves.request_drive(0)
 	if mode == Mode.FIGHTER and value != Mode.FIGHTER:
 		_fighter.stop()
+	# С мостика можно взглянуть на карту сверху и вернуться, а остальное — уже выход.
+	if _bridge and value not in [Mode.BRIDGE, Mode.COMMAND]:
+		_bridge.stop()
+		_bridge.request_board(false)
+		_bridge = null
+		_is_leaving = true
 	mode = value
 	_hero.set_controlled(mode == Mode.HERO)
 	match mode:
@@ -371,13 +392,16 @@ func _set_mode(value: Mode) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		Mode.FIGHTER:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		Mode.BRIDGE:
+			_bridge.start(_bridge_view)
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_set_striking(false)
 	_stop_placing()
 	_select(null)
 	%CommandButtons.visible = mode == Mode.COMMAND
 	%StrikeButton.visible = mode == Mode.COMMAND
 	%BaseButton.visible = mode == Mode.COMMAND
-	get_tree().call_group("crosshair", "set_visible", mode != Mode.COMMAND)
+	get_tree().call_group("crosshair", "set_visible", mode not in [Mode.COMMAND, Mode.BRIDGE])
 
 
 func _interact() -> void:
@@ -390,12 +414,46 @@ func _interact() -> void:
 			_use_fighter(_find_fighter(get_viewport().get_mouse_position()))
 	elif _hero.vehicle:
 		_hero.vehicle.request_exit()
-	elif Rover.find_near(_hero):
-		Rover.find_near(_hero).request_enter()
+	elif _find_rover():
+		_find_rover().request_enter()
 	elif _find_near_turret():
-		_use_turret(_find_near_turret())
+		var turret: Turret = _find_near_turret()
+		if turret.lift > 0.0 and not turret.is_on_deck(_hero.global_position):
+			_hero.teleport(turret.get_deck_point(_hero.global_position))
+		else:
+			_use_turret(turret)
+	elif _is_near_bridge():
+		_core.town.bridge.request_board(true)
 	else:
 		_use_fighter(_find_near_fighter())
+
+
+## Машина рядом. С площадки башни до неё не дотянуться.
+func _find_rover() -> Rover:
+	return null if _hero.is_on_deck() else Rover.find_near(_hero)
+
+
+## Кто на мостике, решает сервер: ждём его ответа и только потом меняем вид.
+func _watch_bridge() -> void:
+	var is_mine: bool = _core.town != null and _core.town.bridge.driver == _hero.peer_id
+	if not is_mine:
+		_is_leaving = false
+		if _bridge:
+			_bridge.stop()
+			_bridge = null
+			_set_mode(Mode.HERO)
+	elif _bridge == null and not _is_leaving:
+		_bridge = _core.town.bridge
+		_bridge.is_controlled = _is_controlled
+		_set_mode(Mode.BRIDGE)
+
+
+## Герой у стены базы, а мостик построен и свободен.
+func _is_near_bridge() -> bool:
+	if not _hero.health.is_alive() or _hero.vehicle or not _core.town or not _core.town.bridge.is_open() or _core.town.bridge.driver != 0:
+		return false
+	var offset: Vector3 = _hero.global_position - _core.global_position
+	return Vector2(offset.x, offset.z).length() < _core.radius + 2.5
 
 
 func _use_turret(turret: Turret) -> void:
@@ -460,7 +518,9 @@ func _find_near_turret() -> Turret:
 	if not _hero.health.is_alive() or _hero.vehicle:
 		return null
 	for turret: Turret in get_tree().get_nodes_in_group("turrets"):
-		if turret.team == _hero.team and turret.global_position.distance_to(_hero.global_position) < USE_DISTANCE:
+		if turret.team != _hero.team or turret.is_mounted:
+			continue
+		if turret.is_on_deck(_hero.global_position) or turret.get_foot().distance_to(_hero.global_position) < USE_DISTANCE:
 			return turret
 	return null
 
@@ -546,10 +606,13 @@ func _update_labels() -> void:
 			text = "Tab — командир    V — вид    Ctrl — сесть    Z — лечь" if is_full else ""
 			if _hero.vehicle:
 				text = tr("E — выйти     Shift — форсаж     Пробел — занос")
-			elif Rover.find_near(_hero):
+			elif _find_rover():
 				text = "E — сесть в машину     " + text
 			elif _find_near_turret():
-				text = "E — сесть за башню     " + text
+				var near: Turret = _find_near_turret()
+				text = ("E — на площадку башни     " if near.lift > 0.0 and not near.is_on_deck(_hero.global_position) else "E — сесть за башню     ") + text
+			elif _is_near_bridge():
+				text = "E — на командный мостик     " + text
 			elif _find_near_fighter():
 				text = tr("E — вселиться: %s" % _find_near_fighter().get_title()) + "     " + text
 			if not _hero.health.is_alive():
@@ -567,6 +630,8 @@ func _update_labels() -> void:
 			%StrikeButton.disabled = wait > 0.0 or waves.credits < DefenseWaves.STRIKE_COST
 		Mode.TURRET:
 			text = "ЛКМ — огонь     E — выйти     Tab — командир" if is_full else "E — выйти"
+		Mode.BRIDGE:
+			text = tr("E — выйти     V — вид     Shift — ближе     Пробел — автонаведение     Tab — карта")
 		Mode.FIGHTER:
 			if not _fighter.is_lost(_hero.peer_id):
 				var robot: Robot = _fighter.robot

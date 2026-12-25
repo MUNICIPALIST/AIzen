@@ -8,7 +8,7 @@ const PATH: String = "user://progress.cfg"
 const MAX_LEVEL: int = 50
 const QUESTS_PER_DAY: int = 3
 ## С какого уровня оружие появляется в магазине. Чего здесь нет — открыто сразу.
-const WEAPON_LEVELS: Dictionary[String, int] = {"needle": 2, "pulse": 3, "cannon": 4, "thunder": 6, "judge": 8}
+const WEAPON_LEVELS: Dictionary[String, int] = {"needle": 2, "pulse": 3, "cannon": 4, "thunder": 6, "judge": 8, "hail": 5, "rocket": 7}
 ## Звания: с какого уровня и как называется.
 const TITLES: Dictionary[int, String] = {
 	1: "Новобранец", 3: "Боец", 6: "Стрелок", 10: "Штурмовик", 15: "Ветеран", 20: "Командир", 30: "Легенда",

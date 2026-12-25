@@ -27,7 +27,7 @@ const LEVELS: Array[Dictionary] = [
 ## Чёткость трёхмерной картинки для каждого уровня.
 const SCALES: Array[float] = [0.6, 0.8, 0.85, 1.0]
 ## Какой FPS держать. Ноль — не следить.
-const TARGETS: Array[int] = [0, 60, 90, 120, 144]
+const TARGETS: Array[int] = [0, 60, 90, 120, 144, 165, 180]
 ## Мельче этого картинку не делаем: станет мыльной.
 const MIN_SCALE: float = 0.6
 ## Во сколько раз дальше видно камни, хлам и кабели.
@@ -90,7 +90,9 @@ static func apply_scale(window: Window) -> void:
 	window.scaling_3d_scale = clampf(GameSettings.render_scale * auto_part, MIN_SCALE, 1.0)
 	# Картинку, посчитанную мельче экрана, FSR увеличивает чётче обычного.
 	window.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if window.scaling_3d_scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
-	window.fsr_sharpness = 0.2
+	window.fsr_sharpness = 0.0
+	# Текстуры берём чуть подробнее, чем просит уменьшенная картинка.
+	window.texture_mipmap_bias = [-0.2, -0.4, -0.5, -0.5][values.detail]
 
 
 static func apply(window: Window) -> void:

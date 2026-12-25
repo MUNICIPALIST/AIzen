@@ -117,6 +117,12 @@ func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude
 
 	# Если дуло просунулось сквозь стену, выстрел должен попасть в эту стену.
 	var wall: Dictionary = _cast_ray(body_point, from, exclude)
+	if weapon.shell > 0:
+		var start: Vector3 = body_point if wall else barrel_tip
+		var way: Vector3 = _scatter(start.direction_to(aim_point) if start.distance_to(aim_point) > 2.0 else -_muzzle.global_basis.z, spread)
+		show_shot(start, start + way * 100.0, false, Vector3.UP, true, exclude)
+		fired.emit(start + way * 100.0, false, Vector3.UP)
+		return
 	if wall:
 		show_shot(wall.position, wall.position, true, wall.normal)
 		fired.emit(wall.position, true, wall.normal)
@@ -179,13 +185,27 @@ func _blast(center: Vector3) -> void:
 		hit.push = center.direction_to(robot.get_aim_point())
 		_hits[robot] = hit
 	for cover: Node in get_tree().get_nodes_in_group("covers"):
-		if cover is Cover and cover not in _hits and cover.global_position.distance_to(center) < weapon.blast_radius + 1.0:
-			cover.take_damage(roundi(weapon.damage * 2.0))
+		if cover is Cover and cover.global_position.distance_to(center) < weapon.blast_radius + 1.0:
+			cover.take_damage(roundi(weapon.damage * weapon.ruin))
 	for barrel: ExplosiveBarrel in get_tree().get_nodes_in_group("barrels"):
 		if barrel not in _hits and barrel.global_position.distance_to(center) < weapon.blast_radius:
 			barrel.take_damage(barrel.toughness)
 	Team.hurt_others(get_tree(), center, weapon.blast_radius, team, 3, 0, 0)
-	get_tree().call_group("map_ruin", "chip_at", center, weapon.blast_radius * 0.8, roundi(weapon.damage * 3.0))
+	get_tree().call_group("map_ruin", "chip_at", center, weapon.blast_radius * 0.8, roundi(weapon.damage * weapon.ruin))
+
+
+## Снаряд долетел. Пушку за это время могли сменить, поэтому считаем по старой.
+func burst_at(center: Vector3, data: WeaponData, target: Object, from: Vector3) -> void:
+	var now: WeaponData = weapon
+	weapon = data
+	_has_hit_robot = false
+	if is_instance_valid(target):
+		_add_hit(target, from, center)
+	_blast(center)
+	_deal_damage()
+	weapon = now
+	if _has_hit_robot:
+		attack_landed.emit()
 
 
 ## Отклоняет луч в случайную сторону внутри конуса разброса.
@@ -324,13 +344,20 @@ func _show_number(hit: Hit, damage: int, is_critical: bool, is_kill: bool) -> vo
 
 ## Показывает выстрел: луч, вспышку у ствола, искры и звук. Урона не наносит.
 ## with_flash: у дробовика много лучей, а вспышка и звук одни.
-func show_shot(from: Vector3, to: Vector3, has_hit: bool, normal: Vector3, with_flash: bool = true) -> void:
-	_spawn_beam(from, to)
+## Снаряд запускаем и у стрелка, и у товарищей. Настоящий — только с exclude.
+func show_shot(from: Vector3, to: Vector3, has_hit: bool, normal: Vector3, with_flash: bool = true, exclude: Array[RID] = []) -> void:
+	if weapon.shell > 0:
+		# Конец «луча» здесь — просто направление.
+		HeroShell.launch(self, from, from.direction_to(to), not exclude.is_empty(), exclude)
+	else:
+		_spawn_beam(from, to)
 	if with_flash:
 		_flash.global_position = from
 		_shot_sound.play()
 		if not weapon.is_silent:
 			_show_flash()
+	if weapon.shell > 0:
+		return
 	if weapon.blast_radius > 0.0 and with_flash and Impact.is_visible_here():
 		Blast.burst(get_tree().current_scene, to, 0.7)
 	elif has_hit:

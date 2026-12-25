@@ -73,6 +73,8 @@ func _learn() -> void:
 		var value: String = EnglishTexts.TEXTS[key]
 		if _marks.search(key):
 			_add_template(key, value)
+			# Код иногда переводит сам шаблон, а числа ставит потом.
+			_phrases[key] = value
 			continue
 		_phrases[key] = value
 		_phrases.get_or_add(key.strip_edges(), value.strip_edges())
@@ -80,7 +82,7 @@ func _learn() -> void:
 		_phrases.get_or_add(key.left(1).to_upper() + key.substr(1), value.left(1).to_upper() + value.substr(1))
 	_templates.sort_custom(func(a: Array, b: Array) -> bool: return a[3] > b[3])
 	for key: String in _phrases:
-		if key.length() > 1 and not key.contains("\n"):
+		if key.length() > 1 and not key.contains("\n") and _marks.search(key) == null:
 			_parts.append(key)
 	_parts.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
 

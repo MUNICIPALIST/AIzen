@@ -56,10 +56,11 @@ var _from: Dictionary = {}
 var _part: float = 1.0
 var _wind_volume: float = 0.0
 var _boss_seen: bool = false
+## Насколько сейчас светло от молнии.
+var _flash: float = 0.0
 
 @onready var _gale: GPUParticles3D = $Gale
-@onready var _rain: GPUParticles3D = $Rain
-@onready var _rain_sound: AudioStreamPlayer = $RainSound
+@onready var _rain: Rain = $Rain
 ## Кадров до пробного взрыва, см. Blast.warm_up.
 var _warm: int = 8
 ## Командир смотрит сверху, через всю дымку: для него она реже.
@@ -132,8 +133,9 @@ func _process(delta: float) -> void:
 				Blast.warm_up(get_tree(), camera.global_position - camera.global_basis.z * 3.0)
 	if camera and _gale.emitting:
 		_gale.global_position = camera.global_position
-	if camera and _rain.emitting:
-		_rain.global_position = camera.global_position + Vector3.UP * 7.0
+	if _rain.flash != _flash:
+		_flash = _rain.flash
+		_light_up()
 
 
 ## Снег идёт только вокруг камеры, а под крышей его нет.
@@ -161,11 +163,18 @@ func _choose() -> String:
 	return HOURS[int(waves.fight_time / 150.0) % HOURS.size()]
 
 
+## Молния освещает и карту, и небо.
+func _light_up() -> void:
+	sun.light_energy = _now.power * 1.2 + _flash * 1.6
+	environment.environment.ambient_light_energy = _now.ambient * 0.85 + _flash * 0.9
+	_sky.set_shader_parameter("lightning", _flash)
+	_sky.set_shader_parameter("bolt", _rain.bolt)
+
+
 func _apply() -> void:
 	var world: Environment = environment.environment
 	sun.light_color = _now.sun
-	sun.light_energy = _now.power * 1.2
-	world.ambient_light_energy = _now.ambient * 0.85
+	_light_up()
 	world.fog_light_color = _now.fog
 	world.fog_sun_scatter = 0.05
 	# С лучами света часть дымки становится объёмной: обычной нужно меньше.
@@ -190,12 +199,7 @@ func _apply() -> void:
 	# Одни и те же хлопья — снег, пепел или пыль: меняется только цвет.
 	_flake.albedo_color = Color(_now.dust, 0.8)
 	_streak.albedo_color = Color((_now.dust as Color).lerp(Color(0.92, 0.96, 1.0), 0.15), 0.55)
-	_rain.emitting = _now.rain > 0.05
-	_rain.visible = _indoors < 0.5
-	_rain.amount_ratio = clampf(_now.rain * [0.4, 0.7, 1.0, 1.0][Graphics.values.detail], 0.05, 1.0)
-	_rain_sound.volume_db = linear_to_db(clampf(_now.rain, 0.0, 1.0) * lerpf(0.35, 0.1, _indoors))
-	if _rain.emitting != _rain_sound.playing:
-		_rain_sound.playing = _rain.emitting
+	_rain.pour(_now.rain, _now.gale, _indoors, (_now.fog as Color).lightened(0.45))
 	snowfall.visible = _now.flakes > 0.02 and _indoors < 0.5
 	snowfall.amount_ratio = minf(_now.flakes * Graphics.SNOW_AMOUNT[Graphics.values.detail], 1.0)
 	snowfall.speed_scale = 1.0 + _now.gale * 2.2

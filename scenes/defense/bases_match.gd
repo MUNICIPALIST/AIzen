@@ -12,9 +12,12 @@ const UNITS: Dictionary[String, Array] = {
 	"spider": ["Пауки", 3, 45],
 	"robot": ["Роботы", 2, 70],
 	"drone": ["Дроны", 2, 70],
-	"strider": ["Шагатель", 1, 130],
+	"strider": ["Шагатель", 1, 150],
 	"boss": ["Титан", 1, 450],
 }
+## С какой секунды боя можно нанять тяжёлых бойцов. Без этого ранний натиск
+## сносил базу за полторы минуты, пока у соперника две башни.
+const UNLOCK_TIMES: Dictionary[String, float] = {"strider": 150.0, "boss": 240.0}
 const LANE_NAMES: Array[String] = ["слева", "справа"]
 ## Середина каждого из двух путей: на сколько метров в сторону от центра карты.
 const LANE_OFFSET: float = 20.0
@@ -259,7 +262,8 @@ func _drain_cores() -> void:
 	cores.sort_custom(func(a: Structure, b: Structure) -> bool: return a.health.current < b.health.current)
 	for item: Structure in cores:
 		if outcome == Outcome.NONE:
-			item.health.take_damage(core_drain)
+			# Чем дольше тянется бой, тем быстрее рушатся базы.
+			item.health.take_damage(core_drain + int((fight_time - time_limit) / 10.0))
 
 
 func stop_match() -> void:
@@ -298,9 +302,14 @@ func _ask_units(kind: String, lane: int) -> void:
 		_answer_buy.rpc_id(peer, kind, -1)
 
 
+## Сколько секунд ещё ждать, пока бойца можно будет нанять.
+func get_unlock_left(kind: String) -> int:
+	return maxi(ceili(UNLOCK_TIMES.get(kind, 0.0) - fight_time), 0)
+
+
 func buy_units(kind: String, team: int, lane: int) -> bool:
 	var count: int = UNITS[kind][1]
-	if outcome != Outcome.NONE or get_army_size(team) + count > ARMY_LIMIT or not pay(UNITS[kind][2], team):
+	if outcome != Outcome.NONE or get_unlock_left(kind) > 0 or get_army_size(team) + count > ARMY_LIMIT or not pay(UNITS[kind][2], team):
 		return false
 	for i in count:
 		_queue_unit(kind, team, lane)

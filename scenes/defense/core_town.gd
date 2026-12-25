@@ -16,14 +16,26 @@ const HEALTH: Array[int] = [0, 120, 280, 480, 750]
 ## Кредитов в секунду.
 const INCOME: Array[float] = [1.5, 3.0, 5.0, 7.5, 10.0]
 const RADIUS: Array[float] = [3.4, 4.4, 5.7, 5.7, 6.9]
+## Из чего сложено столкновение башни на каждом уровне: радиус, низ, верх.
+## Повторяет модель: широкие стены внизу, тонкая башня, корона и шпиль.
+const SOLIDS: Array[Array] = [
+	[[3.2, 0.0, 3.0], [2.65, 3.0, 7.7]],
+	[[4.5, 0.0, 2.4], [2.65, 2.4, 8.4], [4.2, 8.7, 11.8]],
+	[[5.0, 0.0, 2.4], [2.65, 2.4, 8.4], [4.2, 8.7, 11.8]],
+	[[5.0, 0.0, 2.4], [2.65, 2.4, 10.0], [4.7, 10.0, 12.0], [1.9, 12.0, 13.5], [4.2, 13.5, 16.6]],
+	[[6.8, 0.0, 2.6], [2.65, 2.6, 10.0], [4.7, 10.0, 12.0], [4.2, 13.5, 16.6], [1.9, 16.6, 20.3], [1.9, 12.0, 13.5]],
+]
+## Четыре пилона с пулемётами: место, ширина и высота.
+const PYLON := Vector3(3.05, 6.5, 3.05)
+const PYLON_SIZE: float = 1.75
 const HEIGHT: Array[float] = [5.0, 8.0, 8.0, 13.0, 13.0]
 ## Что открывает уровень.
 const NEWS: Array[String] = [
 	"",
-	"Стены вокруг базы. Новые башни: тесла и ракетница.",
-	"Четыре своих пулемёта на пилонах. Новая башня: лазер.",
-	"Корона с лазерами и ракетами. Башни — до 4 уровня.",
-	"Главное орудие бьёт по толпе до 70 м. Башни — до 5 уровня.",
+	"Командный мостик: войди по E и веди бой всей базой. 4 гнезда для твоих башен на стенах. Новые башни: тесла и ракетница.",
+	"Четыре своих пулемёта на пилонах. На мостике: ударная волна, форсаж башен и ремонт. Новая башня: лазер.",
+	"Корона с лазерами и ракетами, купол на мостике. Башни — до 4 уровня.",
+	"Главное орудие бьёт до 70 м, с мостика целишься им сам. Ещё 4 гнезда. Башни — до 5 уровня.",
 ]
 ## Исследование: название, подсказка, цена первой ступени, прибавка за ступень.
 const RESEARCH: Dictionary[String, Array] = {
@@ -40,6 +52,11 @@ const SMALL: float = 0.72
 const BASES_INCOME: float = 0.5
 const GUN_POINTS: Array[Vector3] = [Vector3(3.43, 6.52, 3.43), Vector3(-3.43, 6.52, 3.43), Vector3(-3.43, 6.52, -3.43), Vector3(3.43, 6.52, -3.43)]
 const CROWN_POINTS: Array[Vector3] = [Vector3(0, 11.5, 3.4), Vector3(0, 11.5, -3.4), Vector3(3.4, 11.5, 0), Vector3(-3.4, 11.5, 0)]
+## Гнёзда на стенах для башен игрока: место и с какого уровня базы.
+const MOUNTS: Array[Array] = [
+	[Vector3(0, 2.45, 4.6), 2], [Vector3(4.6, 2.45, 0), 2], [Vector3(0, 2.45, -4.6), 2], [Vector3(-4.6, 2.45, 0), 2],
+	[Vector3(4.7, 2.2, 4.7), 5], [Vector3(4.7, 2.2, -4.7), 5], [Vector3(-4.7, 2.2, -4.7), 5], [Vector3(-4.7, 2.2, 4.7), 5],
+]
 const CANNON_INTERVAL: float = 14.0
 const CANNON_RANGE: float = 70.0
 const CANNON_RADIUS: float = 7.0
@@ -53,8 +70,14 @@ var ranks: Dictionary[String, int] = {"damage": 0, "fire": 0, "reach": 0, "armor
 ## Тот, кто считает кредиты: DefenseWaves. Без типа, иначе скрипты ссылаются по кругу.
 var waves: Node
 
+## Рубка на вершине, откуда герой командует базой.
+var bridge: BaseBridge
+
+var _nests: Array[Node3D] = []
 var _core: Structure
 var _base_health: int
+var _solid_level: int = 0
+var _solids: Array[CollisionShape3D] = []
 var _money: float = 0.0
 var _repair: float = 0.0
 var _cannon_time: float = 0.0
@@ -70,6 +93,8 @@ func _ready() -> void:
 	_sound.unit_size = 30.0
 	_sound.position.y = 6.0
 	add_child(_sound)
+	bridge = BaseBridge.new()
+	add_child(bridge)
 	_apply()
 
 
@@ -119,7 +144,7 @@ func set_rank(item: String, value: int) -> void:
 
 
 func describe() -> Array:
-	return [level, ranks]
+	return [level, ranks, bridge.driver]
 
 
 func restore(data: Array) -> void:
@@ -127,12 +152,14 @@ func restore(data: Array) -> void:
 	for item: String in data[1]:
 		ranks[item] = data[1][item]
 	_apply()
+	bridge.set_driver(data[2])
 
 
 func reset() -> void:
 	set_rank.rpc("level", 1)
 	for item: String in ranks:
 		set_rank.rpc(item, 0)
+	bridge.reset()
 	_money = 0.0
 	_cannon_time = CANNON_INTERVAL
 
@@ -147,19 +174,16 @@ func _apply() -> void:
 		health.current = clampi(roundi(health.maximum * share), 1, health.maximum)
 	var factor: float = get_scale_factor()
 	_core.radius = RADIUS[level - 1] * factor
-	var shape: CylinderShape3D = _core.get_node("Shape").shape
-	if not is_equal_approx(shape.radius, _core.radius - 0.2) or not is_equal_approx(shape.height, HEIGHT[level - 1] * factor):
-		shape.radius = _core.radius - 0.2
-		shape.height = HEIGHT[level - 1] * factor
-		_core.get_node("Shape").position.y = shape.height * 0.5
+	if _solid_level != level:
+		_solid_level = level
+		_build_solids(factor)
 		_push_heroes()
 		if is_inside_tree() and _core.is_inside_tree():
 			get_tree().call_group("navigation_area", "rebuild")
 	_core.guard.fit(_core.radius)
-	var boosts: Dictionary = {"base_level": float(level)}
-	for id: String in ["damage", "fire", "reach", "armor"]:
-		boosts[id] = 1.0 + RESEARCH[id][3] * ranks[id]
-	Turret.boosts[_core.team] = boosts
+	bridge.fit()
+	_show_nests()
+	refresh_boosts()
 	for turret: Turret in get_tree().get_nodes_in_group("turrets"):
 		if turret.team == _core.team:
 			turret.refresh_health()
@@ -169,6 +193,80 @@ func _apply() -> void:
 		fort.call("show_level", level)
 	health.changed.emit(health.current, health.maximum)
 	changed.emit()
+
+
+## Что дают башням исследования и командир на мостике.
+func refresh_boosts() -> void:
+	var boosts: Dictionary = {"base_level": float(level)}
+	for id: String in ["damage", "fire", "reach", "armor"]:
+		boosts[id] = 1.0 + RESEARCH[id][3] * ranks[id]
+	if bridge.driver != 0:
+		boosts.fire *= BaseBridge.COMMAND_FIRE
+	Turret.boosts[_core.team] = boosts
+
+
+## Гнёзда, открытые на этом уровне, в мировых координатах.
+func get_mounts() -> Array[Vector3]:
+	var places: Array[Vector3] = []
+	for mount: Array in MOUNTS:
+		if level >= int(mount[1]):
+			places.append(to_global(mount[0] * get_scale_factor()))
+	return places
+
+
+## Гнездо рядом с точкой. INF — рядом его нет.
+func find_mount(point: Vector3) -> Vector3:
+	for place: Vector3 in get_mounts():
+		if place.distance_to(point) < 0.6:
+			return place
+	return Vector3.INF
+
+
+func _show_nests() -> void:
+	if Network.mode == Network.Mode.SERVER:
+		return
+	for i in range(_nests.size(), get_mounts().size()):
+		var model: Node3D = BaseBridge.MODEL.instantiate()
+		var nest := MeshInstance3D.new()
+		nest.mesh = (model.find_child("Nest") as MeshInstance3D).mesh
+		model.free()
+		nest.position = MOUNTS[i][0] * get_scale_factor()
+		nest.scale = Vector3.ONE * get_scale_factor()
+		nest.rotation.y = atan2(-nest.position.x, -nest.position.z)
+		add_child(nest)
+		_nests.append(nest)
+	while _nests.size() > get_mounts().size():
+		_nests.pop_back().queue_free()
+
+
+## Складывает столкновение из цилиндров и пилонов.
+func _build_solids(factor: float) -> void:
+	for old: Node in _solids:
+		old.queue_free()
+	_solids.clear()
+	var first: CollisionShape3D = _core.get_node("Shape")
+	var parts: Array = SOLIDS[level - 1]
+	for i in parts.size():
+		var form := CylinderShape3D.new()
+		form.radius = parts[i][0] * factor
+		form.height = (parts[i][2] - parts[i][1]) * factor
+		var solid: CollisionShape3D = first if i == 0 else _add_solid()
+		solid.shape = form
+		solid.position = Vector3.UP * (parts[i][1] + parts[i][2]) * 0.5 * factor
+	for i in 4 if level >= 3 else 0:
+		var solid: CollisionShape3D = _add_solid()
+		var form := BoxShape3D.new()
+		form.size = Vector3(PYLON_SIZE, PYLON.y, PYLON_SIZE) * factor
+		solid.shape = form
+		solid.rotation.y = PI / 4.0
+		solid.position = Vector3(PYLON.x * (1 if i % 2 else -1), PYLON.y * 0.5, PYLON.z * (1 if i > 1 else -1)) * factor
+
+
+func _add_solid() -> CollisionShape3D:
+	var solid := CollisionShape3D.new()
+	_core.add_child(solid)
+	_solids.append(solid)
+	return solid
 
 
 ## Базе стало тесно: своего героя мягко выставляем за новую стену.
@@ -224,7 +322,8 @@ func _physics_process(delta: float) -> void:
 		for turret: Turret in get_tree().get_nodes_in_group("turrets"):
 			if turret.team == _core.team and turret.health.is_alive() and turret.health.current < turret.health.maximum:
 				turret.health.current = mini(turret.health.current + ceili(turret.health.maximum * 0.02 * ranks.armor), turret.health.maximum)
-	if level < MAX_LEVEL or not _core.health.is_alive():
+	# Когда командир на мостике, главным орудием целится он.
+	if level < MAX_LEVEL or not _core.health.is_alive() or bridge.driver != 0:
 		return
 	_cannon_time -= delta
 	if _cannon_time <= 0.0:
@@ -251,6 +350,12 @@ func _find_crowd() -> Vector3:
 			most = weight
 			best = robot.global_position + robot.velocity * CANNON_CHARGE
 	return best
+
+
+## Выстрел по приказу с мостика. Зовут сразу у всех.
+func shoot_cannon(point: Vector3) -> void:
+	_cannon_time = CANNON_INTERVAL
+	_fire_cannon(point)
 
 
 ## Главное орудие: шар на вершине копит заряд, потом луч и взрыв.
@@ -287,6 +392,10 @@ func _celebrate() -> void:
 	CameraShake.add(get_viewport().get_camera_3d(), global_position, 0.7)
 	if Team.get_local(get_tree()) == _core.team:
 		get_tree().call_group("player_ui", "show_big", "База: уровень %d" % level)
+
+
+func play_sound(stream: AudioStream, volume: float) -> void:
+	_play(stream, volume)
 
 
 func _play(stream: AudioStream, volume: float) -> void:

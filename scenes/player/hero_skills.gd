@@ -21,6 +21,8 @@ const SKILLS: Dictionary[String, Array] = {
 	"rate_cannon": ["Темп: каратель", 5, 0.08],
 	"rate_thunder": ["Темп: громобой", 5, 0.08],
 	"rate_judge": ["Темп: судья", 5, 0.08],
+	"rate_rocket": ["Темп: молот", 5, 0.08],
+	"rate_hail": ["Темп: град", 5, 0.08],
 	"health": ["Здоровье", 5, 2.0],
 	"shot_defense": ["Защита от выстрелов", 5, 0.1],
 	"melee_defense": ["Защита от мобов вблизи", 5, 0.1],
@@ -38,7 +40,7 @@ const SKILLS: Dictionary[String, Array] = {
 ## Вкладки окна прокачки.
 const GROUPS: Dictionary[String, Array] = {
 	"Урон": ["damage", "giant", "crit_chance", "crit_power", "vampirism"],
-	"Оружие": ["recoil", "reload", "magazine", "rate_blaster", "rate_shotgun", "rate_storm", "rate_needle", "rate_pulse", "rate_cannon", "rate_thunder", "rate_judge"],
+	"Оружие": ["recoil", "reload", "magazine", "rate_blaster", "rate_shotgun", "rate_storm", "rate_needle", "rate_pulse", "rate_cannon", "rate_thunder", "rate_judge", "rate_rocket", "rate_hail"],
 	"Защита": ["health", "shot_defense", "melee_defense", "revive"],
 	"Движение": ["run", "jump", "climb"],
 	"Умения": ["cooldown", "ability_power", "grenade_power", "grenade_cooldown", "bounty", "repair"],
@@ -80,6 +82,17 @@ static func get_spent(skills: Dictionary[String, int]) -> int:
 
 ## На что потратить все очки сразу: сначала самые отстающие навыки, а темп
 ## отдельных пушек в последнюю очередь. Возвращает новые ступени.
+## То же для выбранных навыков, по кругу: сначала всем первую ступень, потом вторую.
+static func fill_skills(skills: Dictionary[String, int], ids: Array, points: int) -> Dictionary[String, int]:
+	var result: Dictionary[String, int] = {}
+	for rank in 5:
+		for id: String in SKILLS:
+			if points > 0 and id in ids and result.get(id, skills.get(id, 0)) == rank and rank < get_max(id):
+				result[id] = rank + 1
+				points -= 1
+	return result
+
+
 static func spread_points(skills: Dictionary[String, int], points: int) -> Dictionary[String, int]:
 	var result: Dictionary[String, int] = {}
 	for is_rate: bool in [false, true]:

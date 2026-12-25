@@ -11,8 +11,9 @@ const PUFF: Shader = preload("res://scenes/defense/fx_puff.gdshader")
 const PUFFS: Texture2D = preload("res://assets/textures/fx/puffs.png")
 ## Прочность вещей: по слову в названии.
 const TOUGHNESS: Dictionary[String, float] = {
-	"Ridge": 240.0, "Ice": 130.0, "Crystal": 130.0, "Container": 95.0, "Barricade": 60.0, "Habitat": 150.0, "Drill": 190.0,
-	"Watch": 110.0, "Dish": 130.0, "Train": 240.0, "Truck": 120.0, "Boxes": 60.0, "Barrel": 30.0, "House": 200.0,
+	"Ridge": 130.0, "Ice": 70.0, "Crystal": 70.0, "Container": 55.0, "Barricade": 35.0, "Habitat": 80.0, "Drill": 100.0,
+	"Watch": 60.0, "Dish": 70.0, "Train": 130.0, "Truck": 65.0, "Boxes": 30.0, "Barrel": 20.0, "House": 110.0,
+	"TerraceWall": 40.0, "Crates": 30.0, "Cover": 45.0,
 }
 ## Камень крошится, остальное превращается в железный лом.
 const STONES: Array[String] = ["Ridge", "Ice", "Crystal"]
@@ -80,10 +81,10 @@ func chip_at(point: Vector3, radius: float, damage: int) -> void:
 		_ask_chip.rpc_id(1, point, radius, damage)
 
 
-@rpc("any_peer", "call_remote", "unreliable")
+@rpc("any_peer", "call_remote", "reliable")
 func _ask_chip(point: Vector3, radius: float, damage: int) -> void:
 	if Network.is_host() and point.is_finite():
-		_hurt(point, clampf(radius, 0.1, 6.0), clampi(damage, 0, 90))
+		_hurt(point, clampf(radius, 0.1, 12.0), clampi(damage, 0, 300))
 
 
 static func heal(tree: SceneTree) -> void:
@@ -127,7 +128,7 @@ func _ready() -> void:
 	_buildings = get_tree().get_nodes_in_group("buildings")
 	var geometry: Node = get_parent().get_node("Geometry")
 	for body: Node in geometry.get_children():
-		if not body is CSGBox3D or "Terrace" in body.name or "Portal" in body.name:
+		if not body is CSGBox3D or ("Terrace" in body.name and not "TerraceWall" in body.name) or "Portal" in body.name:
 			continue
 		for word: String in TOUGHNESS:
 			if word in body.name:

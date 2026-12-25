@@ -3,7 +3,7 @@ extends RefCounted
 ## Снаряжение героя: что продаётся, сколько стоит и как выглядит.
 ## Одни и те же функции одевают героя в бою и куклу в магазине.
 
-## Порядок задаёт клавиши 1–8 и номер оружия, который идёт по сети.
+## Порядок задаёт клавиши 1–9, 0 и номер оружия, который идёт по сети.
 const WEAPONS: Array[WeaponData] = [
 	preload("res://scenes/weapons/data/blaster.tres"),
 	preload("res://scenes/weapons/data/shotgun.tres"),
@@ -13,8 +13,10 @@ const WEAPONS: Array[WeaponData] = [
 	preload("res://scenes/weapons/data/cannon.tres"),
 	preload("res://scenes/weapons/data/thunder.tres"),
 	preload("res://scenes/weapons/data/judge.tres"),
+	preload("res://scenes/weapons/data/rocket.tres"),
+	preload("res://scenes/weapons/data/hail.tres"),
 ]
-const WEAPON_IDS: Array[String] = ["blaster", "shotgun", "storm", "needle", "pulse", "cannon", "thunder", "judge"]
+const WEAPON_IDS: Array[String] = ["blaster", "shotgun", "storm", "needle", "pulse", "cannon", "thunder", "judge", "rocket", "hail"]
 ## Цены улучшений по ступеням.
 const PRICES: Dictionary[String, Array] = {
 	"armor": [100, 175, 250],
@@ -23,6 +25,8 @@ const PRICES: Dictionary[String, Array] = {
 	"jetpack": [280, 360],
 }
 const CORE_PRICE: int = 100
+## Ядерный заряд: один бросок. Покупать можно сколько угодно раз.
+const NUKE_PRICE: int = 400
 const CORE_REPAIR: int = 30
 ## Каждая ступень прибавляет столько.
 const ARMOR_STEP: int = 5
@@ -58,6 +62,8 @@ const PLACES: Dictionary[String, Array] = {
 static func get_price(item: String, owned: int) -> int:
 	if item == "core":
 		return CORE_PRICE
+	if item == "nuke":
+		return NUKE_PRICE
 	if item in CoreGuard.PRICES:
 		return CoreGuard.get_price(item, owned)
 	if item in PRICES:

@@ -7,9 +7,11 @@ extends CanvasLayer
 @export var waves: DefenseWaves
 @export var commander: Commander
 
-## Навык -> его строка: точки ступеней, значение и кнопка.
+## Навык -> его строка: точки ступеней, значение, кнопки «Улучшить» и «Макс.».
 var _rows: Dictionary[String, Array] = {}
 var _cards: Dictionary[HeroAbilities.Kind, Button] = {}
+## Вкладка -> кнопка «до максимума» под её списком.
+var _fill_buttons: Dictionary[String, Button] = {}
 ## Вкладка -> её кнопка и содержимое.
 var _tabs: Dictionary[String, Array] = {}
 
@@ -98,8 +100,17 @@ func _on_match_restarted() -> void:
 func _add_group(group: String) -> void:
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 6)
-	%Pages.add_child(list)
-	_add_tab(group, list)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Длинный список прокручивается, а кнопка «до максимума» всегда на виду под ним.
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 358)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(list)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 8)
+	page.add_child(scroll)
+	%Pages.add_child(page)
+	_add_tab(group, page)
 	for id: String in HeroSkills.GROUPS[group]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
@@ -118,8 +129,29 @@ func _add_group(group: String) -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(waves.request_skill.bind(id))
 		row.add_child(button)
+		var most := Button.new()
+		most.text = "Макс."
+		most.custom_minimum_size = Vector2(80, 32)
+		most.focus_mode = Control.FOCUS_NONE
+		most.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+		most.pressed.connect(waves.request_skills_max.bind([id]))
+		row.add_child(most)
 		list.add_child(row)
-		_rows[id] = [texts[1], texts[2], button]
+		_rows[id] = [texts[1], texts[2], button, most]
+	var fill := Button.new()
+	fill.custom_minimum_size = Vector2(0, 40)
+	fill.focus_mode = Control.FOCUS_NONE
+	fill.add_theme_font_size_override("font_size", 17)
+	fill.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	fill.pressed.connect(waves.request_skills_max.bind(HeroSkills.GROUPS[group]))
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color(0.3, 0.21, 0.05, 0.9)
+	frame.border_color = Color(1.0, 0.8, 0.3, 0.9)
+	frame.set_border_width_all(2)
+	frame.set_corner_radius_all(6)
+	fill.add_theme_stylebox_override("normal", frame)
+	page.add_child(fill)
+	_fill_buttons[group] = fill
 
 
 func _add_tab(title: String, page: Control) -> void:
@@ -155,7 +187,7 @@ func _add_card(kind: HeroAbilities.Kind) -> void:
 
 
 func _update(points: int) -> void:
-	%Points.text = "Очки: %d" % points
+	%Points.text = "Очки прокачки: %d" % points
 	%NextPoint.text = "Следующее очко через %d кредитов заработка команды" % (HeroSkills.POINT_PRICE - waves.earned % HeroSkills.POINT_PRICE)
 	%LearnAllButton.disabled = points <= 0 or _rows.keys().all(func(id: String) -> bool: return _hero.skills.get(id, 0) >= HeroSkills.get_max(id))
 	for id: String in _rows:
@@ -166,6 +198,11 @@ func _update(points: int) -> void:
 		_rows[id][1].text = now if rank == maximum else "%s → %s" % [now, HeroSkills.describe(id, rank + 1)]
 		_rows[id][2].disabled = rank == maximum or points <= 0
 		_rows[id][2].text = "Готово" if rank == maximum else "Улучшить"
+		_rows[id][3].disabled = _rows[id][2].disabled
+	for group: String in _fill_buttons:
+		var is_full: bool = HeroSkills.GROUPS[group].all(func(id: String) -> bool: return _hero.skills.get(id, 0) >= HeroSkills.get_max(id))
+		_fill_buttons[group].disabled = is_full or points <= 0
+		_fill_buttons[group].text = "Вкладка вкачана полностью" if is_full else "Вкачать вкладку до максимума"
 	for kind: HeroAbilities.Kind in _cards:
 		_cards[kind].set_pressed_no_signal(kind == _hero.abilities.selected)
 	%AbilityTitle.text = "Одна на выбор, менять можно в любой момент. Перезарядка %d с" % HeroSkills.get_cooldown(_hero.skills)

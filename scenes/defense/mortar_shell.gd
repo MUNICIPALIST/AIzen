@@ -19,6 +19,10 @@ var shooter_title: String = "Взрыв"
 var team: int = Team.BLUE
 ## Граната отбрасывает мобов, а башня — нет: иначе они бы не дошли.
 var has_push: bool = false
+## Ядерный заряд: ломает всё вокруг, достаёт и летающих.
+var is_nuke: bool = false
+## Урон стенам, когда он больше обычного.
+var ruin_damage: int = 0
 
 var _from: Vector3
 var _to: Vector3
@@ -60,7 +64,7 @@ func _physics_process(delta: float) -> void:
 func _explode() -> void:
 	for node: Node in get_tree().get_nodes_in_group("enemies") if is_real else []:
 		var robot := node as Robot
-		if robot == null or robot.team == team or not robot.health.is_alive() or robot.is_flying:
+		if robot == null or robot.team == team or not robot.health.is_alive() or (robot.is_flying and not is_nuke):
 			continue
 		if robot.global_position.distance_to(_to) < radius:
 			if has_push:
@@ -69,8 +73,11 @@ func _explode() -> void:
 	if is_real and hero_damage > 0:
 		Team.hurt_by_mob(get_tree(), _to, radius, team, hero_damage, shooter_title)
 	elif is_real:
-		Team.hurt_others(get_tree(), _to, radius, team, _damage / 2, _damage, _damage)
+		Team.hurt_others(get_tree(), _to, radius, team, _damage / 2, mini(_damage, 45), mini(_damage, 45))
 	if is_real:
-		Cover.hurt_all(get_tree(), _to, radius * 0.7, maxi(_damage, hero_damage * 6))
-	Blast.burst(get_parent(), _to, radius / RADIUS)
+		Cover.hurt_all(get_tree(), _to, radius * 0.8, maxi(maxi(_damage, ruin_damage), hero_damage * 6))
+	if is_nuke:
+		NukeBlast.show_at(get_parent(), _to)
+	else:
+		Blast.burst(get_parent(), _to, radius / RADIUS)
 	queue_free()

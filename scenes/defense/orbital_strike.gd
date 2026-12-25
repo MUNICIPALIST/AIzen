@@ -5,6 +5,8 @@ extends Node3D
 const DELAY: float = 1.0
 const RADIUS: float = 7.0
 const DAMAGE: int = 30
+## Урон стенам и вещам на карте.
+const RUIN: int = 220
 
 ## Кто ударил: своих луч не трогает. Базу он не пробивает.
 var team: int = Team.BLUE
@@ -34,4 +36,5 @@ func _strike() -> void:
 			robot.take_damage(DAMAGE)
 	if Network.is_host():
 		Team.hurt_others(get_tree(), global_position, RADIUS, team, Team.MAX_HERO_HIT, DAMAGE, 0)
+		Cover.hurt_all(get_tree(), global_position + Vector3.UP, RADIUS * 0.85, RUIN)
 	Blast.burst(get_parent(), global_position, 2.4, Blast.Look.PLASMA)

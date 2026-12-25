@@ -185,6 +185,11 @@ func _think(delta: float) -> void:
 	_fire(is_near, delta)
 
 
+## Держит героя под огнём с занятого места.
+func _is_waiting() -> bool:
+	return squad != null and squad.is_hunting() and not _is_moving
+
+
 func _fire(is_near: bool, delta: float) -> void:
 	_burst_wait -= delta * _speed_factor
 	_attack_timer = _burst_wait

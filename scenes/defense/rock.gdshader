@@ -40,6 +40,7 @@ void fragment() {
 	float layer = world_point.y * 1.7 + texture(snow_normal, world_point.xz * 0.02).x * 3.0;
 	color *= mix(vec3(1.0), mix(vec3(0.62, 0.5, 0.45), vec3(1.25, 1.15, 1.0), smoothstep(0.25, 0.75, sin(layer * 2.1) * 0.3 + sin(layer * 5.3) * 0.2 + 0.5)), stone.a * 0.8);
 	color *= clamp(0.35 + light * 4.2, 0.35, 1.6);
+	color *= crisp(detail_albedo, uv * 3.9, length(VERTEX));
 	color *= 0.8 + 0.4 * texture(snow_normal, world_point.xz * 0.03 + world_point.y * 0.05).x;
 	vec3 arm = texture(arm_texture, UV).rgb;
 
@@ -53,12 +54,14 @@ void fragment() {
 	float cover = smoothstep(0.42, 0.56, height + lumps.x * 0.35 - light * 0.25 - (1.0 - style.a) * 0.75) * snow;
 	vec3 white = texture(snow_albedo, world_point.xz / 5.0).rgb * vec3(0.96, 1.02, 1.12) * style.rgb;
 
+	float rough = clamp(arm.g * 0.95, 0.3, 1.0);
+	rain_wet(world_point, world_normal.y, 1.0, color, rough);
 	ALBEDO = mix(color, white, cover);
 	own.xy = mix(own.xy, texture(snow_normal, world_point.xz / 3.0).xy, cover * 0.8);
 	NORMAL_MAP = own;
 	NORMAL_MAP_DEPTH = 1.35;
 	AO = mix(arm.r, 1.0, cover * 0.6);
 	AO_LIGHT_AFFECT = 0.5;
-	ROUGHNESS = mix(clamp(arm.g * 0.95, 0.3, 1.0), 0.8, cover);
+	ROUGHNESS = mix(rough, 0.8, cover);
 	SPECULAR = 0.35;
 }

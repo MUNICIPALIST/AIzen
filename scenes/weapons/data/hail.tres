@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scenes/weapons/weapon_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/weapons/hail.glb" id="2"]
+[ext_resource type="Material" path="res://scenes/weapons/data/beam_orange.tres" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/weapon_hail.wav" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "Град"
+hint = "шесть гранат по дуге, одна за другой"
+ruin = 6.0
+shell = 2
+price = 380
+damage = 9
+head_factor = 1.0
+fire_interval = 0.42
+blast_radius = 3.2
+max_range = 120.0
+spread = 1.6
+aim_spread = 0.5
+kick = 2.6
+kick_side = 0.7
+magazine = 6
+reload_time = 3.2
+bloom = 0.8
+max_bloom = 1.6
+aim_time = 0.26
+volume_db = -3.0
+beam_width = 3.2
+flash_color = Color(1, 0.6, 0.25, 1)
+barrel_tip = Vector3(0, 0.142, -0.6)
+hand_mount = Vector3(0, 0.044, -0.41)
+optic_mount = Vector3(0, 0.242, -0.03)
+grip_mount = Vector3(0, 0.046, -0.41)
+cell_mount = Vector3(0, -0.02, -0.18)
+side_mount = Vector3(0, 0.2, -0.45)
+muzzle_size = 2.0
+pattern = PackedVector2Array(0.2, 1, -0.6, 1, 0.8, 0.95, -0.4, 0.9)
+model = ExtResource("2")
+beam_material = ExtResource("3")
+sound = ExtResource("4")

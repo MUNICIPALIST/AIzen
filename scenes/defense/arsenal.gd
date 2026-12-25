@@ -1,6 +1,6 @@
 class_name Arsenal
 extends CanvasLayer
-## Снаряжение героя в обороне: оружие (клавиши 1–8 или колёсико),
+## Снаряжение героя в обороне: оружие (клавиши 1–9, 0 или колёсико),
 ## граната (G) и магазин (B). Покупки действуют до конца боя.
 ## В магазине два 3D-показа: сам товар и герой, на котором он надет.
 ## Покупает не он, а DefenseWaves: по сети решает сервер.
@@ -9,20 +9,22 @@ extends CanvasLayer
 @export var commander: Commander
 
 const GRENADE_RANGE: float = 24.0
+const NUKE_RANGE: float = 34.0
 const STAGE: PackedScene = preload("res://scenes/defense/model_stage.tscn")
 const HERO_MODEL: PackedScene = preload("res://assets/models/hero/hero.glb")
 const CORE_MODEL: PackedScene = preload("res://assets/models/center_base/fort.glb")
 const SKELETON: NodePath = ^"Robot_Skeleton/Skeleton3D"
 ## Порядок карточек в магазине.
-const ITEMS: Array[String] = ["shotgun", "storm", "needle", "pulse", "cannon", "thunder", "judge", "jetpack", "armor", "speed", "regen", "shield", "guards", "wave", "core"]
+const ITEMS: Array[String] = ["shotgun", "storm", "needle", "pulse", "cannon", "thunder", "judge", "rocket", "hail", "nuke", "jetpack", "armor", "speed", "regen", "shield", "guards", "wave", "core"]
 const TITLES: Dictionary[String, String] = {
-	"armor": "Броня", "speed": "Ускоритель", "regen": "Саморемонт", "jetpack": "Джетпак", "core": "Ремонт базы",
+	"armor": "Броня", "speed": "Ускоритель", "regen": "Саморемонт", "jetpack": "Джетпак", "nuke": "Ядерный заряд", "core": "Ремонт базы",
 }
 const HINTS: Dictionary[String, String] = {
 	"armor": "Каждая ступень: +5 здоровья. Герой носит её на себе.",
 	"speed": "Каждая ступень: любое оружие стреляет на 20% быстрее.",
 	"regen": "Ранец лечит, если герой 5 секунд не получал урона.",
 	"jetpack": "Держи пробел в воздухе — летишь. На земле топливо копится само. Вторая ступень: бак и тяга больше.",
+	"nuke": "Один бросок, клавиша N. Сносит дома, скалы и всех врагов в круге 14 метров. Сам отойди подальше!",
 	"core": "Возвращает базе 30 здоровья.",
 }
 ## Как лучше повернуть героя, чтобы покупку было видно.
@@ -34,6 +36,7 @@ var levels: Dictionary[String, int] = {"speed": 0, "armor": 0, "regen": 0, "jetp
 var _owned: Array[int] = [0]
 var _index: int = 0
 var _grenade_time: float = 0.0
+var _nukes: int = 0
 var _selected: String = "shotgun"
 var _cards: Dictionary[String, Button] = {}
 var _item_stage: ModelStage
@@ -107,6 +110,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			select(_owned.find(i))
 	if event.is_action_pressed("grenade"):
 		_throw_grenade()
+	elif event.is_action_pressed("nuke") and _nukes > 0:
+		_nukes -= 1
+		_throw(NUKE_RANGE, true)
 	elif event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
@@ -167,16 +173,20 @@ func _throw_grenade() -> void:
 	if _grenade_time > 0.0:
 		return
 	_grenade_time = HeroSkills.BASE_GRENADE_COOLDOWN - HeroSkills.get_bonus(_hero.skills, "grenade_cooldown")
+	_throw(GRENADE_RANGE)
+
+
+func _throw(reach: float, is_nuke: bool = false) -> void:
 	var from: Vector3 = _hero.get_aim_point() + Vector3.UP * 0.4
 	var target: Vector3 = _hero.get_look_point()
-	if from.distance_to(target) > GRENADE_RANGE:
-		target = from + from.direction_to(target) * GRENADE_RANGE
+	if from.distance_to(target) > reach:
+		target = from + from.direction_to(target) * reach
 	# Граната падает на землю под точкой прицела.
 	var query := PhysicsRayQueryParameters3D.create(target + Vector3.UP * 0.5, target + Vector3.DOWN * 30.0, 1)
 	var ground: Dictionary = _hero.get_world_3d().direct_space_state.intersect_ray(query)
 	if ground:
 		target = ground.position
-	_hero.throw_grenade(from, target)
+	_hero.throw_grenade(from, target, is_nuke)
 	$ThrowSound.play()
 
 
@@ -190,6 +200,8 @@ func _on_bought(item: String, count: int) -> void:
 		_owned.sort()
 		_index = _owned.find(weapon)
 		_hero.set_weapon(HeroGear.WEAPONS[weapon])
+	elif item == "nuke":
+		_nukes += 1
 	elif item in levels:
 		levels[item] = count
 		_hero.set_gear_levels(levels)
@@ -203,6 +215,7 @@ func _on_match_restarted() -> void:
 		return
 	_owned = [0]
 	_index = 0
+	_nukes = 0
 	for item: String in levels:
 		levels[item] = 0
 	_hero.clear_fittings()
@@ -264,6 +277,8 @@ func _create_model(item: String) -> Node3D:
 		return _create_core_model()
 	if item in CoreGuard.PRICES:
 		return _create_guard_model(item)
+	if item == "nuke":
+		return _create_nuke_model()
 	if item == "jetpack":
 		return HeroGear.JETPACK.instantiate()
 	var weapon: int = HeroGear.WEAPON_IDS.find(item)
@@ -286,6 +301,16 @@ func _create_core_model() -> Node3D:
 	for part: String in ["L2", "L3", "L4", "L5", "Halo"]:
 		model.find_child(part).hide()
 	return model
+
+
+func _create_nuke_model() -> Node3D:
+	var shell: Node3D = MortarShell.create()
+	shell.set_physics_process(false)
+	shell.set_script(null)
+	shell.scale = Vector3.ONE * 1.6
+	var holder := Node3D.new()
+	holder.add_child(shell)
+	return holder
 
 
 func _create_guard_model(item: String) -> Node3D:
@@ -332,6 +357,8 @@ func _get_count(item: String) -> int:
 		return waves.get_own_core().guard.levels[item]
 	if item in levels:
 		return levels[item]
+	if item == "nuke":
+		return _nukes
 	return int(HeroGear.WEAPON_IDS.find(item) in _owned)
 
 
@@ -370,7 +397,7 @@ func _get_state(item: String) -> String:
 	if HeroGear.get_price(item, _get_count(item)) >= 0:
 		return ""
 	var weapon: int = HeroGear.WEAPON_IDS.find(item)
-	return "куплено, клавиша %d" % (weapon + 1) if weapon > 0 else "куплено всё"
+	return "куплено, клавиша %d" % ((weapon + 1) % 10) if weapon > 0 else "куплено всё"
 
 
 func _start_big(text: String) -> String:
@@ -392,9 +419,11 @@ func _update_bar() -> void:
 		return
 	var parts: PackedStringArray = []
 	for i in _owned:
-		var text: String = "%d %s" % [i + 1, HeroGear.WEAPONS[i].title] if _owned.size() < 5 or i == _owned[_index] else str(i + 1)
+		var text: String = "%d %s" % [(i + 1) % 10, HeroGear.WEAPONS[i].title] if _owned.size() < 5 or i == _owned[_index] else str((i + 1) % 10)
 		parts.append("[b][color=#ffd24d]%s[/color][/b]" % text if i == _owned[_index] else "[color=#b8c4d0]%s[/color]" % text)
 	var grenade: String = "[color=#7dff9a]G Граната[/color]" if _grenade_time <= 0.0 else "[color=#8a94a0]G Граната %d[/color]" % ceili(_grenade_time)
+	if _nukes > 0:
+		grenade += "     [color=#ff8a4d]N Ядерный заряд: %d[/color]" % _nukes
 	var is_ready: bool = _hero.abilities.cooldown <= 0.0
 	var ability: String = "[color=%s]Q %s[/color]" % ["#d9a6ff" if is_ready else "#8a94a0", _hero.abilities.get_status()]
 	var points: int = waves.get_free_points(_hero)
@@ -410,6 +439,8 @@ func _show_short_bar() -> void:
 	var points: int = waves.get_free_points(_hero)
 	var lines: PackedStringArray = ["[color=%s]%s[/color]" % [READY if _hero.abilities.cooldown <= 0.0 else WAITS, ability]]
 	lines.append("[color=%s]Граната%s[/color]" % ([READY, ""] if _grenade_time <= 0.0 else [WAITS, " %d" % ceili(_grenade_time)]))
+	if _nukes > 0:
+		lines.append("[color=#ff8a4d]N Ядерный заряд: %d[/color]" % _nukes)
 	if points > 0:
 		lines.append("[color=#ffd24d]Очки: %d[/color]" % points)
 	%Weapons.text = "[right][b][color=#ffd24d]%s[/color][/b]\n[font_size=15]%s[/font_size][/right]" % [HeroGear.WEAPONS[_owned[_index]].title, "  ·  ".join(lines)]

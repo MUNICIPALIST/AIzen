@@ -82,6 +82,7 @@ func play(point: Vector3, size: float, look: Look = Look.FIRE) -> void:
 	CameraShake.add(get_viewport().get_camera_3d(), point, 0.55 * size)
 	if size >= 0.6:
 		GroundMarks.add_crater(self, point, size)
+		get_tree().call_group("map_style", "shake_at", point, size)
 	_show(point, size, look)
 	_sound.stream = BIG_SOUND if size > 1.8 else _small_sound
 	_sound.pitch_scale = randf_range(0.9, 1.1) / sqrt(size)

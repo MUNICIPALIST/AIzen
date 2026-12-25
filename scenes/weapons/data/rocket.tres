@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scenes/weapons/weapon_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/weapons/rocket.glb" id="2"]
+[ext_resource type="Material" path="res://scenes/weapons/data/beam_orange.tres" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/weapon_rocket.wav" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "Молот"
+hint = "ракета сносит стены, скалы и толпу"
+ruin = 8.0
+shell = 1
+price = 480
+damage = 26
+head_factor = 1.0
+fire_interval = 1.0
+blast_radius = 5.2
+max_range = 200.0
+spread = 0.8
+aim_spread = 0.1
+kick = 6.0
+kick_side = 1.0
+magazine = 2
+reload_time = 3.0
+bloom = 0.8
+max_bloom = 1.6
+aim_time = 0.26
+volume_db = -3.0
+beam_width = 3.2
+flash_color = Color(1, 0.55, 0.2, 1)
+barrel_tip = Vector3(0, 0.215, -0.67)
+hand_mount = Vector3(0, 0.06, -0.33)
+optic_mount = Vector3(0, 0.326, -0.05)
+grip_mount = Vector3(0, 0.062, -0.34)
+cell_mount = Vector3(0, -0.02, -0.13)
+side_mount = Vector3(0, 0.3, -0.2)
+muzzle_size = 3.6
+pattern = PackedVector2Array(0.2, 1, -0.6, 1, 0.8, 0.95, -0.4, 0.9)
+model = ExtResource("2")
+beam_material = ExtResource("3")
+sound = ExtResource("4")

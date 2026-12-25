@@ -18,6 +18,9 @@ enum Part { BODY, LEGS, LEFT_SHIELD, RIGHT_SHIELD, BLAST, BOSS_PARTS }
 ## Во сколько раз моб быстрее на дальней половине большой карты и где она начинается.
 ## Сколько секунд можно топтаться на месте.
 const JAM_TIME: float = 2.0
+## Кто столько секунд идёт и никуда не приходит, выпрыгивает на дорогу.
+const LOST_TIME: float = 4.0
+const HOP_TIME: float = 0.7
 const HURRY: float = 1.7
 const HURRY_FROM: float = 50.0
 
@@ -183,6 +186,12 @@ var _stagger_wait: float = 0.0
 var _knock_wait: float = 0.0
 var _jam_point := Vector3.INF
 var _jam_time: float = 0.0
+var _lost_point := Vector3.INF
+var _lost_time: float = 0.0
+## Прыжок на дорогу: откуда, куда и сколько ещё лететь.
+var _hop_from: Vector3
+var _hop_to: Vector3
+var _hop_time: float = 0.0
 ## Сколько ещё робот проходит сквозь своих.
 var _free_time: float = 0.0
 var _cover_point: Vector3
@@ -286,6 +295,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if not is_flying and not is_on_floor():
 		velocity += get_gravity() * delta
+	if _hop_time > 0.0:
+		_hop(delta)
+		return
+	_watch_progress(delta)
 	_knock_wait -= delta
 	_stagger_wait -= delta
 	_cover_wait -= delta
@@ -624,7 +637,9 @@ func _find_structure() -> Structure:
 	var best: Structure = goal if goal.health.is_alive() else null
 	var best_distance: float = AGGRO_RANGE
 	for turret: Turret in get_tree().get_nodes_in_group("turrets"):
-		var distance: float = global_position.distance_to(turret.global_position)
+		if turret.is_mounted:
+			continue
+		var distance: float = global_position.distance_to(turret.get_foot())
 		if turret.team != team and turret.health.is_alive() and distance < best_distance:
 			best = turret
 			best_distance = distance
@@ -775,7 +790,7 @@ func _predict_aim() -> Vector3:
 ## У базы и башен считаем до края, а не до центра.
 func _get_distance_to_target() -> float:
 	var offset: Vector3 = _target.global_position - global_position
-	if is_flying:
+	if is_flying or _target is Structure:
 		offset.y = 0.0
 	if _target is Robot:
 		return offset.length() - 0.5
@@ -878,6 +893,78 @@ func _escape_jam(is_walking: bool, delta: float) -> void:
 		# Бывает, что два пути обхода одинаковы и робот мечется между ними.
 		_repath_timer = 4.0
 		set_collision_mask_value(2, false)
+
+
+## Рывок, взрыв или давка могли забросить моба на крышу, в закуток или вдавить
+## в стену. Старый путь оттуда не ведёт, и волна ждала бы его вечно.
+func _watch_progress(delta: float) -> void:
+	if goal == null or is_flying or is_piloted():
+		return
+	if state != State.CHASE or _is_waiting() or _speed_factor < 0.2 or _blind_time > 0.0 or _pull_time > 0.0:
+		_lost_time = 0.0
+		return
+	if global_position.distance_to(_lost_point) > 1.8:
+		_lost_point = global_position
+		_lost_time = 0.0
+		return
+	_lost_time += delta
+	if _lost_time > LOST_TIME:
+		_lost_time = 0.0
+		_leap_to_road()
+
+
+## Стоит на месте нарочно, а не потому, что застрял.
+func _is_waiting() -> bool:
+	return false
+
+
+func _leap_to_road() -> void:
+	var map: RID = _agent.get_navigation_map()
+	var land: Vector3 = _find_land(map)
+	if not land.is_finite():
+		return
+	# Дорога от базы кончается в ближайшей к мобу точке, куда можно дойти.
+	var road: PackedVector3Array = NavigationServer3D.map_get_path(map, land, global_position, true)
+	if road.is_empty():
+		return
+	var place: Vector3 = road[-1]
+	var offset: Vector3 = place - global_position
+	if Vector2(offset.x, offset.z).length() < 1.2 and absf(offset.y) < 0.8:
+		# Стоит на дороге, но упёрся: перелетает на несколько метров вперёд.
+		var rest: float = 4.0
+		for i in range(road.size() - 1, 0, -1):
+			var step: float = road[i].distance_to(road[i - 1])
+			place = road[i].move_toward(road[i - 1], rest)
+			rest -= step
+			if rest <= 0.0:
+				break
+	_hop_from = global_position
+	_hop_to = place
+	_hop_time = HOP_TIME
+	_repath_timer = 0.0
+
+
+## Точка у цели, до которой точно можно дойти: на земле, а не на крыше.
+func _find_land(map: RID) -> Vector3:
+	var reach: float = goal.radius + 4.0
+	for i in 12:
+		var wish: Vector3 = goal.global_position + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 12.0) * (reach + i % 3 * 2.0)
+		var point: Vector3 = NavigationServer3D.map_get_closest_point(map, wish)
+		if absf(point.y - goal.global_position.y) < 0.6 and Vector2(point.x - wish.x, point.z - wish.z).length() < 0.5:
+			return point
+	return Vector3.INF
+
+
+func _hop(delta: float) -> void:
+	_hop_time -= delta
+	var part: float = clampf(1.0 - _hop_time / HOP_TIME, 0.0, 1.0)
+	var height: float = maxf(_hop_to.y - _hop_from.y, 0.0) + 1.8
+	velocity = Vector3.ZERO
+	global_position = _hop_from.lerp(_hop_to, part) + Vector3.UP * 4.0 * part * (1.0 - part) * height
+	_turn_to(_hop_to - _hop_from, delta)
+	_animate(false)
+	if Network.is_online():
+		_motion.publish(self, _visual.rotation.y, 0.0, _get_flags(false))
 
 
 func _move(direction: Vector3, delta: float) -> void:

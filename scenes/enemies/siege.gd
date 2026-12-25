@@ -8,7 +8,27 @@ const BLAST_RADIUS: float = 3.4
 ## Насколько боль от снаряда постройкам больше, чем герою.
 const HERO_POWER: int = 4
 
+## Столько секунд стреляет с одного места, потом подъезжает ближе. Иначе волна
+## не кончится: башни до пушки не достают, а базу успевают чинить.
+const STAY_TIME: float = 25.0
+const STEP: float = 6.0
+const CLOSEST: float = 13.0
+
+var _stay_time: float = 0.0
+
 @onready var _turret: Node3D = _model.find_child("Turret", true, false)
+
+
+func _think(delta: float) -> void:
+	super(delta)
+	if state != State.ATTACK or _target != goal:
+		return
+	_stay_time += delta
+	if _stay_time > STAY_TIME and attack_range > CLOSEST:
+		_stay_time = 0.0
+		# Запас в 2 метра держит её на старом месте, поэтому едет сразу.
+		attack_range = maxf(minf(attack_range, _get_distance_to_target()) - STEP, CLOSEST)
+		state = State.CHASE
 
 
 ## Стреляет навесом: стены не мешают.

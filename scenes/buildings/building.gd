@@ -72,12 +72,29 @@ func _ready() -> void:
 			mesh.visibility_range_end = PROPS_RANGE
 			mesh.visibility_range_end_margin = 4.0
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if mesh.name.begins_with("Props"):
+				_make_solid(mesh)
 	for lamp: OmniLight3D in $Lights.get_children():
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = 34.0
 		lamp.distance_fade_length = 14.0
 		lamp.light_specular = 0.6
 	_add_probe()
+
+
+## Мебель и станки: столкновение точно по модели. Его замечает только герой,
+## враги ходят по своей карте проходов.
+func _make_solid(mesh: MeshInstance3D) -> void:
+	var body := StaticBody3D.new()
+	body.name = "PropsBody"
+	body.collision_layer = 16
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	shape.name = "Shape"
+	shape.shape = mesh.mesh.create_trimesh_shape()
+	body.add_child(shape)
+	add_child(body)
+	body.global_transform = mesh.global_transform
 
 
 ## Внутри не светит небо: у комнаты свой слабый свет и свои отражения.

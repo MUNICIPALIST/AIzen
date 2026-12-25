@@ -11,6 +11,9 @@ uniform vec3 mountains : source_color = vec3(0.36, 0.46, 0.62);
 uniform float mesas = 0.0;
 uniform float city = 0.0;
 uniform float smoke = 0.0;
+// Вспышка молнии, её направление и рисунок, см. rain.gd.
+uniform float lightning = 0.0;
+uniform vec2 bolt = vec2(0.0);
 uniform vec3 planet_direction = vec3(0.5, 0.4, -0.76);
 
 float hash(vec2 p) {
@@ -85,6 +88,20 @@ void sky() {
 		vec2 c = d.xz / (d.y + 0.12);
 		float cloud = smoothstep(0.48, 0.78, fbm(c * 1.1 + TIME * 0.004));
 		color = mix(color, mix(clouds, glow * 1.15, exp(-h * 4.0) * 0.6), cloud * 0.6 * smoothstep(0.02, 0.2, d.y));
+	}
+
+	if (lightning > 0.01) {
+		// Облака светятся изнутри, до земли бьёт изломанная нить.
+		float turn = atan(d.z, d.x) - bolt.x;
+		turn -= 6.2831853 * round(turn / 6.2831853);
+		float puff = fbm(d.xz / (max(d.y, 0.0) + 0.2) * 2.0 + bolt.y);
+		color += vec3(0.5, 0.6, 1.0) * lightning * (0.12 + puff * 0.75 * exp(-turn * turn * 1.6)) * smoothstep(-0.05, 0.25, d.y);
+		if (d.y > 0.0 && d.y < 0.55) {
+			float bend = (noise(vec2(d.y * 15.0, bolt.y)) - 0.5) * 0.2 + (noise(vec2(d.y * 60.0, bolt.y + 5.0)) - 0.5) * 0.05;
+			float off = abs(turn - bend * smoothstep(0.55, 0.3, d.y));
+			float twig = abs(turn - bend - (0.32 - d.y) * 0.55 * step(d.y, 0.32));
+			color += vec3(0.8, 0.88, 1.0) * lightning * (smoothstep(0.006, 0.001, off) * 3.0 + exp(-off * 60.0) * 0.5 + smoothstep(0.004, 0.001, twig) * step(0.14, d.y) * step(d.y, 0.32) * 1.4);
+		}
 	}
 
 	// Три ряда гор: дальние тонут в дымке, на ближних виден снег и скалы.

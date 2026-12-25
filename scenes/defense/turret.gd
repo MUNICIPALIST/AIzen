@@ -79,7 +79,25 @@ static var speed_factor: float = 1.0
 ## Что башням каждой команды дают исследования базы, см. CoreTown.
 static var boosts: Array[Dictionary] = [{}, {}]
 
+## Форсаж с командного мостика: во сколько раз быстрее стреляют башни команды.
+static var rushes: Array[float] = [1.0, 1.0]
+## Общая цель, которую назначил командир: моб или null.
+static var focuses: Array = [null, null]
+static var _deck_mesh: Mesh
+static var _deck_shape: Shape3D
+
+## На сколько поднимается башня третьего уровня: под ней вырастает площадка,
+## с которой герой стреляет из своего оружия.
+const LIFT: float = 3.35
+const DECK_HEIGHT: float = 2.88
+const DECK_RADIUS: float = 2.6
+const FOCUS_DAMAGE: float = 1.25
+
 var kind: Kind = Kind.GUN
+## Стоит в гнезде на стене базы: мобы до неё не достают, площадки у неё нет.
+var is_mounted: bool = false
+## Насколько поднята над своим основанием.
+var lift: float = 0.0
 ## Своя башня базы: она стоит на крепости, её нельзя ни сломать, ни продать.
 var is_fixed: bool = false
 var level: int = 1
@@ -166,7 +184,7 @@ func _physics_process(delta: float) -> void:
 	if _stun_time > 0.0:
 		_model.is_active = false
 		return
-	var interval: float = INTERVAL[kind] / LEVEL_SPEED[level - 1] / speed_factor / get_boost("fire") / get_trait("speed") / (MANUAL_SPEED if driver != 0 else 1.0)
+	var interval: float = INTERVAL[kind] / LEVEL_SPEED[level - 1] / speed_factor / get_boost("fire") / get_trait("speed") / rushes[team] / (MANUAL_SPEED if driver != 0 else 1.0)
 	_cooldown -= delta
 	_heat = maxf(_heat - delta * 0.6, 0.0)
 	var wants_fire: bool
@@ -234,8 +252,67 @@ func upgrade(chosen: int = -1) -> void:
 		TurretPaths.add_ring(self, path)
 	_model.set_level(level)
 	refresh_health()
+	if level >= FREE_LEVELS and lift == 0.0 and not is_fixed and not is_mounted:
+		_raise()
 	if not is_fixed:
 		$UpgradeSound.play()
+
+
+## Третий уровень: башня встаёт на колонну, вокруг неё площадка с бруствером.
+func _raise() -> void:
+	lift = LIFT
+	position.y += LIFT
+	var column := CollisionShape3D.new()
+	var form := CylinderShape3D.new()
+	form.radius = 0.95
+	form.height = LIFT
+	column.shape = form
+	column.position.y = -LIFT * 0.5
+	add_child(column)
+	if Network.mode == Network.Mode.SERVER:
+		return
+	if _deck_mesh == null:
+		var model: Node3D = load("res://assets/models/center_base/bridge.glb").instantiate()
+		_deck_mesh = (model.find_child("Deck") as MeshInstance3D).mesh
+		_deck_shape = _deck_mesh.create_trimesh_shape()
+		model.free()
+	var deck := MeshInstance3D.new()
+	deck.mesh = _deck_mesh
+	deck.position.y = -LIFT - TowerPad.HEIGHT
+	add_child(deck)
+	# Площадку замечает только герой: мобы и выстрелы проходят под ней и сквозь неё.
+	var body := StaticBody3D.new()
+	body.collision_layer = 16
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	shape.shape = _deck_shape
+	body.add_child(shape)
+	deck.add_child(body)
+	var hero: Player = Player.find_local(get_tree())
+	if hero and (hero.global_position - get_foot()).length() < DECK_RADIUS + 0.4:
+		hero.teleport(get_deck_point(hero.global_position))
+
+
+## Место у земли под башней.
+func get_foot() -> Vector3:
+	return global_position + Vector3.DOWN * lift
+
+
+func is_on_deck(point: Vector3) -> bool:
+	var offset: Vector3 = point - get_foot()
+	return lift > 0.0 and offset.y > 2.2 and offset.y < 5.5 and Vector2(offset.x, offset.z).length() < DECK_RADIUS
+
+
+## Куда встать на площадке: с той стороны, где стоял герой.
+func get_deck_point(from: Vector3) -> Vector3:
+	var way: Vector3 = (from - global_position) * Vector3(1, 0, 1)
+	way = way.normalized() if way.length() > 0.1 else Vector3.BACK
+	return get_foot() + way * 1.78 + Vector3.UP * (DECK_HEIGHT - TowerPad.HEIGHT + 0.08)
+
+
+## Мобы целятся в основание: верх поднятой башни им не достать.
+func get_aim_point() -> Vector3:
+	return get_foot() + Vector3.UP * 1.2
 
 
 func get_refund() -> int:
@@ -306,6 +383,9 @@ func _control_by_itself(delta: float) -> bool:
 
 ## Робот, которому ближе всех до базы: он самый опасный.
 func _find_target() -> CharacterBody3D:
+	var focus: Variant = focuses[team]
+	if is_instance_valid(focus) and _is_good_target(focus):
+		return focus
 	var core: Node3D = _find_home()
 	var best: CharacterBody3D = null
 	var best_distance: float = INF
@@ -469,7 +549,7 @@ func _launch_shell() -> void:
 
 ## Урон с исследованием базы. Лишняя доля копится до следующего выстрела.
 func _get_damage(value: float) -> int:
-	_damage_rest += value * get_boost("damage") * get_trait("damage")
+	_damage_rest += value * get_boost("damage") * get_trait("damage") * (FOCUS_DAMAGE if _target and is_same(_target, focuses[team]) else 1.0)
 	var whole: int = maxi(floori(_damage_rest), 0)
 	_damage_rest -= whole
 	return whole

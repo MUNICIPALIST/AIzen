@@ -47,6 +47,9 @@ var _texture: ImageTexture3D
 func _init(owner: Building) -> void:
 	building = owner
 	_split()
+	var props: CollisionShape3D = building.get_node_or_null("PropsBody/Shape")
+	if props:
+		_others.append(props)
 
 
 ## Режет столкновения на куски. У всех игроков выходит одинаково.

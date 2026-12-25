@@ -9,6 +9,8 @@ extends NavigationRegion3D
 const SOURCE_GROUP: StringName = &"navigation_source"
 ## Сюда попадают предметы, форму которых пора прочитать заново.
 const FRESH_GROUP: StringName = &"navigation_fresh"
+## Дольше стольких кадров блоки не ждём.
+const BLOCK_FRAMES: int = 120
 
 var _is_building: bool = false
 var _is_again: bool = false
@@ -24,7 +26,25 @@ func _ready() -> void:
 	# Блокам нужно мгновение, чтобы создать свои столкновения.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	# На долгой загрузке шаги физики идут подряд, а блоки ещё не построены.
+	var frames: int = 0
+	while not _are_blocks_built() and frames < BLOCK_FRAMES:
+		frames += 1
+		await get_tree().process_frame
 	rebuild()
+
+
+func _are_blocks_built() -> bool:
+	for source: Node in get_tree().get_nodes_in_group(SOURCE_GROUP):
+		for part: Node in _get_parts(source):
+			if part is CSGShape3D and not _is_built(part):
+				return false
+	return true
+
+
+## Блок строит себя не сразу. Пока не построил, в карту проходов он не попадёт.
+func _is_built(block: CSGShape3D) -> bool:
+	return not block.is_root_shape() or block.get_meshes().size() > 1
 
 
 ## Считает в отдельном потоке: игра не замирает, а роботы пока ходят по старой карте.
@@ -84,6 +104,7 @@ func _get_state(parts: Array) -> int:
 			state.append(part.disabled)
 		elif part is CSGShape3D:
 			state.append(part.use_collision)
+			state.append(_is_built(part))
 		elif part is CollisionObject3D:
 			state.append(part.collision_layer)
 	return state.hash()

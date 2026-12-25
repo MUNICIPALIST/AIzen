@@ -149,6 +149,10 @@ var ammo_time: float = 0.0
 var strike_times: Array[float] = [0.0, 0.0]
 
 var _first_waves: Array[String] = []
+## Сколько мобов волны ещё не вышло из порталов.
+var _unsent: int = 0
+var _check_time: float = 0.0
+var _wrong_time: float = 0.0
 ## Дробная часть починки базы, по команде.
 var _repair: Array[float] = [0.0, 0.0]
 var _towers: Dictionary[int, TowerPad] = {}
@@ -217,6 +221,8 @@ func hero_joined(hero: Player) -> void:
 
 ## Товарищ вышел: башня, за которой он сидел, снова стреляет сама.
 func hero_left(peer: int) -> void:
+	for home: Structure in get_cores():
+		home.town.bridge.release(peer)
 	_purchases.erase(peer)
 	for id: int in _towers:
 		if _towers[id].turret.driver == peer:
@@ -236,6 +242,8 @@ func _physics_process(delta: float) -> void:
 	if outcome == Outcome.NONE:
 		fight_time += delta
 		_repair_cores(delta)
+		if not Network.is_bases:
+			_check_wave(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -478,14 +486,46 @@ func _start_next_wave() -> void:
 		for i in WaveTwist.get_value(twist, "supplies", 1):
 			_send_supply(8.0 + i * 14.0, wave)
 	_send_mission(wave)
+	_unsent = _robots_left
 	_timer = create_tween()
 	for i in kinds.size():
 		var gate: Marker3D = gates.pick_random()
 		if kinds[i] == "squad":
 			_timer.tween_callback(_send_squad.bind(gate.global_position, _get_squad_size(wave)))
 		else:
-			_timer.tween_callback(_send_robot.bind(kinds[i], gate.global_position))
+			_timer.tween_callback(_send_from_gate.bind(kinds[i], gate.global_position))
 		_timer.tween_interval(spawn_interval)
+
+
+func _send_from_gate(kind: String, point: Vector3) -> void:
+	_send_robot(kind, point)
+	_unsent -= 1
+
+
+## Сверяет счёт с теми, кто на самом деле жив. Если моб пропал без следа или
+## провалился под карту, бой всё равно пойдёт дальше.
+func _check_wave(delta: float) -> void:
+	_check_time -= delta
+	if _check_time > 0.0 or _robots_left <= 0 or is_preparing():
+		return
+	_check_time = 1.0
+	var alive: int = 0
+	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
+		if not robot.health.is_alive() or not robot.health.died.is_connected(_on_robot_died):
+			continue
+		alive += 1
+		if robot.global_position.y < -8.0:
+			robot.global_position = get_open_portals()[0].global_position + Vector3.UP
+			robot.velocity = Vector3.ZERO
+	_wrong_time = _wrong_time + 1.0 if alive + _unsent != _robots_left else 0.0
+	if _wrong_time < 4.0:
+		return
+	_wrong_time = 0.0
+	push_warning("Счёт волны разошёлся: ждём %d, живы %d" % [_robots_left, alive + _unsent])
+	_robots_left = alive + _unsent
+	if _robots_left == 0:
+		_robots_left = 1
+		_on_robot_died()
 
 
 ## Отряд выходит весь сразу, тесной группой, и дальше действует сообща.
@@ -496,6 +536,7 @@ func _send_squad(point: Vector3, size: int) -> void:
 		var trooper: Robot = _send_robot(SQUAD[i], place)
 		if trooper is Trooper:
 			squad.add(trooper)
+		_unsent -= 1
 
 
 ## Дредноут высадил десант: солдаты сверх волны, но дождаться их надо.
@@ -734,10 +775,13 @@ func _show_bounty(robot: Robot) -> void:
 
 
 func _on_robot_died() -> void:
+	# Волна уже закончена: лишняя смерть не должна запускать следующую ещё раз.
+	if _robots_left <= 0:
+		return
 	if _robots_left == 1:
 		credits += credits_per_wave
 		earned += credits_per_wave
-		if is_endless:
+		while is_endless and waves.size() <= wave:
 			_add_endless_wave()
 	super()
 	if _raids and outcome == Outcome.NONE:
@@ -842,6 +886,11 @@ func request_skill(id: String) -> void:
 
 
 ## Потратить все очки сразу.
+## Поднять до максимума эти навыки: один или целую вкладку.
+func request_skills_max(ids: Array) -> void:
+	_ask_skills_max.rpc_id(1, ids)
+
+
 func request_all_skills() -> void:
 	_ask_all_skills.rpc_id(1)
 
@@ -1033,6 +1082,13 @@ func _ask_all_skills() -> void:
 		_give_skills(hero, HeroSkills.spread_points(hero.skills, get_free_points(hero)))
 
 
+@rpc("any_peer", "call_local", "reliable")
+func _ask_skills_max(ids: Array) -> void:
+	var hero: Player = _find_hero(_get_asker())
+	if hero:
+		_give_skills(hero, HeroSkills.fill_skills(hero.skills, ids, get_free_points(hero)))
+
+
 func _give_skills(hero: Player, ranks: Dictionary[String, int]) -> void:
 	if ranks.is_empty():
 		return
@@ -1045,9 +1101,14 @@ func _give_skills(hero: Player, ranks: Dictionary[String, int]) -> void:
 
 
 ## Почему здесь нельзя строить. Пустая строка — можно.
-func get_place_problem(point: Vector3, _team: int = Team.BLUE) -> String:
+func get_place_problem(point: Vector3, team: int = Team.BLUE) -> String:
 	if _towers.size() >= MAX_TOWERS:
 		return "Больше башен не поставить"
+	if get_core(team).town.find_mount(point).is_finite():
+		for id: int in _towers:
+			if _towers[id].global_position.distance_to(point) < 1.0:
+				return "Место занято"
+		return ""
 	if not area.has_point(Vector2(point.x, point.z)) or point.y > 9.0:
 		return "За краем карты"
 	for portal: Marker3D in get_portals():
@@ -1093,7 +1154,11 @@ func _add_tower(id: int, kind: int, point: Vector3, level: int, spent: int, heal
 	if wish >= 0:
 		_wished_towers.clear()
 		own_tower_built.emit()
+	var home: CoreTown = get_core(team).town
+	if home.find_mount(point).is_finite():
+		pad.scale = Vector3.ONE * home.get_scale_factor()
 	var turret: Turret = pad.build(kind, team)
+	turret.is_mounted = home.find_mount(point).is_finite()
 	turret.driver = driver
 	for i in level - 1:
 		turret.upgrade(path if turret.needs_path() else -1)

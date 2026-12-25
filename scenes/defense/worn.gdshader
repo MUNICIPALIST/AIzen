@@ -60,6 +60,7 @@ void fragment() {
 	vec3 color = mix(paint, vec3(0.2, 0.17, 0.15) * (0.6 + tint * 0.6), dirt * 0.62);
 	// Кромка скола ржавая, в середине голый металл.
 	float rust = chips * (1.0 - smoothstep(0.75, 1.0, mask.r));
+	color *= grit(surface_uv * tile_size, length(VERTEX));
 	color = mix(color, vec3(0.3, 0.31, 0.33), chips);
 	color = mix(color, vec3(0.27, 0.13, 0.06), rust * 0.75);
 	float rough = mix(roughness + dirt * 0.3, 0.42, chips) + (mask.b - 0.5) * 0.16;
@@ -74,6 +75,7 @@ void fragment() {
 	float foot = smoothstep(0.05, -0.03, height - (bank - 0.38) * 0.42 + (crumbs - 0.5) * 0.09);
 	float cover = max(cap, foot * 0.9 * smoothstep(0.05, 0.5, style.a)) * snow;
 
+	rain_wet(world_point, world_normal.y, 1.0, color, rough);
 	ALBEDO = mix(color, vec3(0.8, 0.86, 0.95) * style.rgb, cover);
 	ROUGHNESS = clamp(mix(rough, 0.8, cover), 0.05, 1.0);
 	METALLIC = metallic * (1.0 - cover);

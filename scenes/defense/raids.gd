@@ -131,7 +131,7 @@ func _get_side(point: Vector3) -> String:
 
 ## Зовут, когда в волне погиб очередной враг.
 func on_wave_thinned(left: int) -> void:
-	if left != LAST or _is_last_stand:
+	if left > LAST or left < 1 or _is_last_stand:
 		return
 	_show_last.rpc(true)
 	for robot: Robot in get_tree().get_nodes_in_group("enemies"):

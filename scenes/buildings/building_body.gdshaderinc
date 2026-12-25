@@ -57,6 +57,7 @@ void fragment() {
 	vec3 orm = texture(orm_texture, uv).rgb;
 	vec3 color = texture(albedo_texture, uv).rgb;
 	color = mix(vec3(dot(color, vec3(0.3, 0.6, 0.1))), color, own_color) * tint;
+	color *= grit(place, length(VERTEX));
 	bool is_inside = abs(own_point.x) < room.x && abs(own_point.z) < room.z && own_point.y < room.y;
 	float outside = is_inside ? 0.0 : 1.0;
 
@@ -94,6 +95,7 @@ void fragment() {
 	float bank = smoothstep(0.08, -0.04, own_point.y - (broad.b - 0.3) * 0.5) * is_wall * outside * smoothstep(0.05, 0.5, cover_look.a);
 	float cover = max(cap, bank);
 
+	rain_wet(world_point, own_normal.y, outside, color, rough);
 	ALBEDO = mix(color, vec3(0.8, 0.86, 0.95) * cover_look.rgb, cover);
 	METALLIC = metallic * (1.0 - cover);
 	ROUGHNESS = mix(rough, 0.8, cover);

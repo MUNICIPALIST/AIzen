@@ -116,22 +116,38 @@ void fragment() {
 		asphalt = mix(asphalt, vec3(0.62, 0.64, 0.66), arrow * worn * 0.7);
 	}
 
-	ALBEDO = mix(snow, asphalt, road);
+	ALBEDO = mix(snow, asphalt, road) * crisp(road_albedo, p * 0.93, length(VERTEX) * 1.3);
 	vec3 normal = mix(texture(snow_normal, p / 5.0).rgb, texture(road_normal, p / 5.0).rgb, road);
 	normal = mix(normal, texture(road_normal, p / 2.7).rgb, bald);
 	normal.xy += slope;
 	// Местами на бетоне лёд, он блестит.
 	float puddle = wet * extra.r;
 	float ice = smoothstep(0.6 - puddle * 0.1, 0.65 - puddle * 0.1, middle * 0.85 + small * 0.15) * road * step(0.01, extra.r);
+	// Дождь: лужи растут, вода собирается в ямках бетона и в колеях.
+	float close = 1.0 - smoothstep(14.0, 30.0, length(VERTEX));
+	float film = 0.0;
+	if (style_wet > 0.01) {
+		float low = middle * 0.7 + small * 0.2 + (0.5 - arh.b) * 0.22 + rut * 0.1 + joint * road * 0.05;
+		float edge = 0.62 - style_wet * 0.13;
+		ice = max(ice, smoothstep(edge, edge + 0.05, low) * style_wet * (1.0 - sand));
+		film = style_wet * (1.0 - ice);
+	}
 	// Лёд ровный: неровности бетона под ним не видны, а сам он темнее.
-	normal = mix(normal, vec3(0.5, 0.5, 1.0), ice * 0.9);
+	normal = mix(normal, vec3(0.5, 0.5, 1.0), max(ice * 0.95, film * 0.35 * road));
+	if (style_rain > 0.01 && close > 0.0) {
+		// Круги от капель: в лужах чёткие, на мокром бетоне едва видны.
+		vec2 rings = rain_rings(p) * close;
+		normal.xy += vec2(rings.x, -rings.y) * (ice * 0.3 + film * 0.07);
+	}
 	ALBEDO *= mix(vec3(1.0), vec3(0.5, 0.56, 0.62), ice);
+	ALBEDO *= 1.0 - film * 0.38;
 	AO = mix(1.0, arh.r, road * (1.0 - ice));
 	NORMAL_MAP = normal;
 	NORMAL_MAP_DEPTH = 1.3;
 	// Мокрый асфальт блестит и между лужами.
 	ROUGHNESS = mix(mix(mix(0.82, 0.45, slush * (1.0 - sand)), arh.g * (1.0 - earth.a * 0.45), road), 0.06, ice);
-	SPECULAR = 0.4;
+	ROUGHNESS = mix(ROUGHNESS, mix(0.42, 0.2 + arh.g * 0.16, road), film);
+	SPECULAR = mix(0.4, 0.55, max(ice, film) * style_wet);
 	// Искры на чистом снегу, только вблизи.
 	float near = 1.0 - smoothstep(6.0, 20.0, length(VERTEX));
 	EMISSION = vec3(0.8, 0.9, 1.0) * spark(p * 26.0 + floor(VIEW.xz * 3.0)) * near * (1.0 - road) * (1.0 - slush) * (1.0 - bald) * 0.8 * extra.g;

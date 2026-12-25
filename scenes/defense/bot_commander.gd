@@ -54,7 +54,7 @@ func _choose_plan() -> String:
 	if game.fight_time > 90.0 and randf() < 0.12:
 		return CoreTown.RESEARCH.keys().pick_random()
 	var choices: Array[String] = ["spider", "robot", "robot", "drone"]
-	if game.fight_time > 90.0:
+	if game.get_unlock_left("strider") == 0:
 		choices.append_array(["strider", "strider"])
 	if game.fight_time > 300.0:
 		choices.append("boss")
