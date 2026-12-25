@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Живёт поверх всей игры, от запуска до выхода (автозагрузка Overlay).
-## Включает сохранённые настройки, показывает FPS и ловит F11.
+## Включает сохранённые настройки, показывает строку с FPS и пингом,
+## открывает экран данных (F4) и ловит F11.
 
 ## Как часто обновлять число, в секундах. Чаще — трудно прочитать.
 const UPDATE_INTERVAL: float = 0.25
@@ -17,6 +18,7 @@ var _patience: float = 0.0
 var _scene: Node
 ## Сколько секунд подряд кадров вдвое меньше нужного.
 var _trouble: int = 0
+var _debug := DebugScreen.new()
 
 @onready var _fps_label: Label = $FpsLabel
 
@@ -27,6 +29,7 @@ func _ready() -> void:
 		set_process(false)
 		hide()
 		return
+	add_child(_debug)
 	RenderingServer.viewport_set_measure_render_time(get_window().get_viewport_rid(), true)
 	GameSettings.load_file()
 	PhraseBook.set_language(GameSettings.language)
@@ -44,12 +47,35 @@ func _on_node_added(node: Node) -> void:
 
 
 func _process(delta: float) -> void:
-	_fps_label.visible = GameSettings.show_fps
+	_fps_label.visible = GameSettings.stats > 0
+	_debug.add_frame(delta * 1000.0)
 	_time_left -= delta
 	if _time_left <= 0.0:
 		_time_left = UPDATE_INTERVAL
-		_fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+		if GameSettings.stats > 1 or _debug.visible:
+			_debug.net.refresh(get_tree())
+		if GameSettings.stats > 0:
+			_show_stats()
 	_keep_fps(delta)
+
+
+## Строка сверху: FPS, а если просили — ещё пинг, потери и время кадра.
+func _show_stats() -> void:
+	var net: NetStats = _debug.net
+	var parts: Array[String] = ["%d FPS" % Engine.get_frames_per_second()]
+	var color := Color(0.6, 1.0, 0.6)
+	if GameSettings.stats > 2:
+		parts.append(tr("худший %d") % _debug.get_low_fps())
+		parts.append(tr("видеокарта %.1f мс") % RenderingServer.viewport_get_measured_render_time_gpu(get_window().get_viewport_rid()))
+	if GameSettings.stats > 1 and net.is_connected:
+		parts.append(tr("%d мс") % net.ping)
+		parts.append(tr("потери %.1f%%") % net.loss)
+		color = NetStats.get_color(net.ping, net.loss)
+		if GameSettings.stats > 2:
+			parts.append("↓%.0f ↑%.0f" % [net.received, net.sent] + tr(" КБ/с"))
+	_fps_label.text = "  ".join(parts)
+	_fps_label.add_theme_color_override("font_color", color)
+	_fps_label.add_theme_font_size_override("font_size", [18, 18, 16, 13][GameSettings.stats])
 
 
 ## Держит FPS: если видеокарта не успевает, картинка считается чуть мельче,
@@ -105,6 +131,9 @@ func _help_out(fps: float, gpu: float, wanted: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4 and not event.alt_pressed:
+		_debug.visible = not _debug.visible
+		get_viewport().set_input_as_handled()
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
 		GameSettings.fullscreen = not GameSettings.fullscreen
 		GameSettings.apply(get_window())

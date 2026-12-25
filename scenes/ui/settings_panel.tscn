@@ -160,12 +160,6 @@ layout_mode = 2
 focus_mode = 0
 text = "Вертикальная синхронизация"
 
-[node name="ShowFps" type="CheckButton" parent="Center/Panel/Box/Columns/Game"]
-unique_name_in_owner = true
-layout_mode = 2
-focus_mode = 0
-text = "Счётчик FPS"
-
 [node name="BackButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
 layout_mode = 2

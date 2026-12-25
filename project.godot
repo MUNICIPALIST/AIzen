@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="AIzen"
-config/version="0.22.0"
+config/version="0.23.0"
 run/main_scene="res://scenes/ui/main_menu.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 run/flush_stdout_on_print=true

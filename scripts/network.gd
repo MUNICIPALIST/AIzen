@@ -12,7 +12,7 @@ enum Mode {
 const MAX_PLAYERS: int = 4
 ## Версия сетевых правил, у сервера и игроков должна совпадать. Меняй её, только
 ## если изменилось то, что передаётся по сети: тогда нужно обновить и сервер.
-const PROTOCOL: String = "0.22.0"
+const PROTOCOL: String = "0.23.0"
 ## Наш сервер в интернете: сюда подключаемся и отсюда берём обновления.
 const SERVER_ADDRESS: String = "56.228.131.45"
 const DEFAULT_PORT: int = 7777
@@ -21,6 +21,21 @@ const LEVEL: String = "res://scenes/levels/test_level.tscn"
 const DEFENSE_LEVEL: String = "res://scenes/defense/defense_level.tscn"
 ## Две базы: команда против команды.
 const BASES_LEVEL: String = "res://scenes/defense/two_bases_level.tscn"
+## Четыре базы: каждый сам за себя.
+const FOUR_LEVEL: String = "res://scenes/defense/four_bases_level.tscn"
+## Все режимы: название, уровень, можно ли по сети и есть ли враждующие команды.
+const KINDS: Dictionary[String, Dictionary] = {
+	"defense": {"title": "Оборона базы", "level": DEFENSE_LEVEL, "is_online": true, "is_versus": false, "teams": 1},
+	"bases": {"title": "Две базы", "level": BASES_LEVEL, "is_online": true, "is_versus": true, "teams": 2},
+	"four": {"title": "Четыре базы", "level": FOUR_LEVEL, "is_online": true, "is_versus": true, "teams": 4},
+	"arena": {"title": "Арена", "level": LEVEL, "is_online": false, "is_versus": false, "teams": 1},
+}
+## Наши серверы для окна «Серверы»: адрес, порт, название и показывать ли,
+## только когда отвечает.
+const SERVERS: Array[Array] = [
+	[SERVER_ADDRESS, DEFAULT_PORT, "Стокгольм 1", false],
+	[SERVER_ADDRESS, DEFAULT_PORT + 1, "Стокгольм 2", true],
+]
 const MENU: String = "res://scenes/ui/main_menu.tscn"
 
 static var mode: Mode = Mode.SOLO
@@ -28,7 +43,9 @@ static var mode: Mode = Mode.SOLO
 static var is_defense: bool = true
 ## Режим «Две базы». Он построен на обороне, поэтому is_defense тоже true.
 static var is_bases: bool = false
-## За кого хотим играть по сети: 0 — синие, 1 — красные, −1 — всё равно.
+## Режим «Четыре базы». Он построен на «Двух базах», поэтому is_bases тоже true.
+static var is_four: bool = false
+## За кого хотим играть по сети: номер команды, −1 — всё равно.
 static var wished_team: int = -1
 static var address: String = SERVER_ADDRESS
 static var port: int = DEFAULT_PORT
@@ -48,15 +65,31 @@ static func is_host() -> bool:
 	return mode != Mode.CLIENT
 
 
+static func get_kind() -> String:
+	if not is_defense:
+		return "arena"
+	return "four" if is_bases and is_four else ("bases" if is_bases else "defense")
+
+
+static func set_kind(kind: String) -> void:
+	is_defense = kind != "arena"
+	is_bases = KINDS[kind].is_versus
+	is_four = kind == "four"
+
+
+## Сколько команд воюет.
+static func get_team_count() -> int:
+	return 4 if is_bases and is_four else 2
+
+
 ## Версия самой игры, по ней работает автообновление.
 static func get_version() -> String:
 	return ProjectSettings.get_setting("application/config/version", "")
 
 
 static func open_level(tree: SceneTree) -> void:
-	is_bases = is_bases and is_defense
-	var path: String = BASES_LEVEL if is_bases else (DEFENSE_LEVEL if is_defense else LEVEL)
-	var level: Node = (load(path) as PackedScene).instantiate()
+	set_kind(get_kind())
+	var level: Node = (load(KINDS[get_kind()].level) as PackedScene).instantiate()
 	if is_online():
 		# В сетевой игре героев создаёт сервер, готовый нам не нужен.
 		level.get_node("Player").free()
@@ -69,18 +102,17 @@ static func open_level(tree: SceneTree) -> void:
 
 
 ## Пустой сервер переходит в другой режим: первый вошедший выбирает, во что играть.
-static func switch_server(tree: SceneTree, bases: bool) -> void:
+static func switch_server(tree: SceneTree, kind: String) -> void:
 	tree.root.multiplayer.multiplayer_peer.close()
 	tree.root.multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	is_bases = bases
+	set_kind(kind)
 	open_level(tree)
 
 
 static func open_defense(tree: SceneTree, bases: bool = false) -> void:
 	mode = Mode.SOLO
 	message = ""
-	is_defense = true
-	is_bases = bases
+	set_kind("bases" if bases else "defense")
 	open_level(tree)
 
 

@@ -1,0 +1,131 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/server_browser.gd" id="1"]
+[ext_resource type="Theme" path="res://scenes/ui/menu_theme.tres" id="2"]
+
+[node name="ServerBrowser" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Dim" type="ColorRect" parent="."]
+color = Color(0.02, 0.03, 0.05, 0.8)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+layout_mode = 2
+
+[node name="Box" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+custom_minimum_size = Vector2(880, 0)
+theme_override_constants/separation = 10
+
+[node name="Head" type="HBoxContainer" parent="Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Center/Panel/Box/Head"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+text = "Серверы"
+
+[node name="RefreshButton" type="Button" parent="Center/Panel/Box/Head"]
+layout_mode = 2
+unique_name_in_owner = true
+text = "Обновить"
+
+[node name="CloseButton" type="Button" parent="Center/Panel/Box/Head"]
+layout_mode = 2
+unique_name_in_owner = true
+text = "Назад"
+
+[node name="Scroll" type="ScrollContainer" parent="Center/Panel/Box"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 262)
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="Center/Panel/Box/Scroll"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="KindRow" type="HBoxContainer" parent="Center/Panel/Box"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_override_constants/separation = 6
+
+[node name="KindLabel" type="Label" parent="Center/Panel/Box/KindRow"]
+layout_mode = 2
+text = "Режим:"
+
+[node name="TeamPlace" type="Control" parent="Center/Panel/Box"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 34)
+
+[node name="TeamRow" type="HBoxContainer" parent="Center/Panel/Box/TeamPlace"]
+layout_mode = 0
+unique_name_in_owner = true
+theme_override_constants/separation = 6
+
+[node name="TeamLabel" type="Label" parent="Center/Panel/Box/TeamPlace/TeamRow"]
+layout_mode = 2
+text = "Команда:"
+
+[node name="EnterRow" type="HBoxContainer" parent="Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Problem" type="Label" parent="Center/Panel/Box/EnterRow"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.82, 0.45, 1)
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 2
+
+[node name="ForgetButton" type="Button" parent="Center/Panel/Box/EnterRow"]
+layout_mode = 2
+unique_name_in_owner = true
+text = "Убрать из списка"
+
+[node name="EnterButton" type="Button" parent="Center/Panel/Box/EnterRow"]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 48)
+theme_type_variation = &"PlayButton"
+text = "Войти"
+
+[node name="AddRow" type="HBoxContainer" parent="Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NewAddress" type="LineEdit" parent="Center/Panel/Box/AddRow"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+placeholder_text = "Адрес другого сервера, например 192.168.0.5:7777"
+
+[node name="AddButton" type="Button" parent="Center/Panel/Box/AddRow"]
+layout_mode = 2
+unique_name_in_owner = true
+text = "Добавить"

@@ -5,8 +5,8 @@ extends RefCounted
 
 const BLUE: int = 0
 const RED: int = 1
-const NAMES: Array[String] = ["Синие", "Красные"]
-const COLORS: Array[Color] = [Color(0.3, 0.7, 1.0), Color(1.0, 0.32, 0.22)]
+const NAMES: Array[String] = ["Синие", "Красные", "Зелёные", "Жёлтые"]
+const COLORS: Array[Color] = [Color(0.3, 0.7, 1.0), Color(1.0, 0.32, 0.22), Color(0.35, 0.95, 0.4), Color(1.0, 0.78, 0.2)]
 ## Одно попадание по герою отнимает не больше: у него всего 10 здоровья.
 const MAX_HERO_HIT: int = 5
 

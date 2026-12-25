@@ -4,11 +4,6 @@ extends Control
 ## При первом открытии проверяет, нет ли новой версии игры.
 ## Здесь же игра узнаёт, что её запустили как сервер (ключ --server).
 
-const LEVELS: Dictionary[String, String] = {
-	"defense": Network.DEFENSE_LEVEL,
-	"bases": Network.BASES_LEVEL,
-	"arena": Network.LEVEL,
-}
 const TIPS: Array[String] = [
 	"Попадание в голову убивает сразу. У шагателя и босса это слабое место.",
 	"Присядь (Ctrl) перед выстрелом: разброс станет меньше.",
@@ -31,14 +26,12 @@ const VIEWS: String = "res://assets/menu/%s_%d.jpg"
 ## Стиль «Меняется в бою»: виды сменяют друг друга через столько секунд.
 const VIEW_TIME: float = 4.0
 
-@onready var _address: LineEdit = %Address
 @onready var _message: Label = %Message
 @onready var _solo_button: Button = %SoloButton
 @onready var _join_button: Button = %JoinButton
 @onready var _picture: TextureRect = %Picture
 @onready var _next_picture: TextureRect = %NextPicture
 @onready var _cards: Array[Button] = [%DefenseCard, %BasesCard, %ArenaCard]
-@onready var _teams: Dictionary[int, Button] = {-1: %AnyTeam, Team.BLUE: %BlueTeam, Team.RED: %RedTeam}
 @onready var _version_label: Label = %VersionLabel
 @onready var _update_panel: Control = %UpdatePanel
 @onready var _update_label: Label = %UpdateLabel
@@ -73,13 +66,8 @@ func _ready() -> void:
 	_solo_button.pressed.connect(_play_solo)
 	%LanguageButton.pressed.connect(_switch_language)
 	_show_language()
-	_join_button.pressed.connect(_join)
-	_address.text_submitted.connect(func(_text: String) -> void: _join())
-	%ServerButton.toggled.connect(func(is_on: bool) -> void: _address.visible = is_on)
-	for team: int in _teams:
-		_teams[team].pressed.connect(_set_team.bind(team))
-		if team >= 0:
-			_teams[team].add_theme_color_override("font_color", Team.COLORS[team].lightened(0.3))
+	_join_button.pressed.connect(func() -> void: %ServerBrowser.open(_card.mode))
+	%ServerBrowser.chosen.connect(_join)
 	%QuitButton.pressed.connect(get_tree().quit)
 	%SettingsButton.pressed.connect(%SettingsPanel.open)
 	%ControlsButton.pressed.connect(%ControlsPanel.show)
@@ -98,14 +86,9 @@ func _ready() -> void:
 	%Nickname.text_submitted.connect(func(_text: String) -> void: _solo_button.grab_focus(true))
 	_connect_sounds()
 
-	_address.text = Network.address
-	if Network.port != Network.DEFAULT_PORT:
-		_address.text += ":%d" % Network.port
-	%ServerButton.button_pressed = _address.text != Network.SERVER_ADDRESS
 	_message.text = Network.message
 	_version_label.text = "Версия " + Network.get_version()
 	Network.wished_team = GameSettings.last_team
-	_teams[Network.wished_team].button_pressed = true
 	var last: int = _cards.find_custom(func(card: Button) -> bool: return card.mode == GameSettings.last_mode)
 	_choose(_cards[maxi(last, 0)], true)
 	# Enter сразу начинает игру, стрелками можно ходить по кнопкам.
@@ -143,14 +126,9 @@ func _choose(card: Button, is_instant: bool = false) -> void:
 	_card = card
 	card.button_pressed = true
 	%Description.text = card.description
-	_solo_button.text = "Против компьютера" if card.mode == "bases" else ("Играть одному" if card.has_online else "Играть")
-	_solo_button.add_theme_font_size_override("font_size", 19 if card.mode == "bases" else 22)
+	_solo_button.text = "Против компьютера" if _is_versus(card) else ("Играть одному" if card.has_online else "Играть")
+	_solo_button.add_theme_font_size_override("font_size", 19 if _is_versus(card) else 22)
 	_join_button.visible = card.has_online
-	# Место под строку остаётся, чтобы кнопки не прыгали.
-	%OnlineRow.modulate.a = 1.0 if card.has_online else 0.0
-	%ServerButton.disabled = not card.has_online
-	_address.visible = card.has_online and %ServerButton.button_pressed
-	%TeamRow.visible = card.mode == "bases"
 	%LevelRow.modulate.a = 1.0 if card.mode != "arena" else 0.0
 	%StyleRow.modulate.a = 1.0 if card.mode != "arena" else 0.0
 	_show_picture(is_instant)
@@ -226,8 +204,8 @@ func _show_progress() -> void:
 	%LevelBar.value = Progress.get_level_xp()
 
 
-func _set_team(team: int) -> void:
-	Network.wished_team = team
+func _is_versus(card: Button) -> bool:
+	return Network.KINDS[card.mode].is_versus
 
 
 func _connect_sounds() -> void:
@@ -266,25 +244,16 @@ func _skip_update() -> void:
 
 
 func _play_solo() -> void:
-	_set_mode(_card.mode)
+	Network.set_kind(_card.mode)
 	_open(Network.Mode.SOLO)
 
 
-func _set_mode(mode: String) -> void:
-	Network.is_defense = mode != "arena"
-	Network.is_bases = mode == "bases"
-
-
-func _join() -> void:
-	# Адрес бывает с портом: 127.0.0.1:7777. Без порта берём обычный.
-	var parts: PackedStringArray = _address.text.strip_edges().split(":")
-	var port_text: String = parts[1] if parts.size() == 2 else str(Network.DEFAULT_PORT)
-	if parts.size() > 2 or parts[0].is_empty() or not _is_port(port_text):
-		_message.text = "Адрес должен быть таким: 127.0.0.1 или 127.0.0.1:7777"
-		return
-	Network.address = parts[0]
-	Network.port = port_text.to_int()
-	_set_mode(_card.mode if "--waves" not in OS.get_cmdline_user_args() else "arena")
+## Сервер выбран в окне «Серверы».
+func _join(address: String, port: int, kind: String, team: int) -> void:
+	Network.address = address
+	Network.port = port
+	Network.wished_team = team
+	Network.set_kind(kind if "--waves" not in OS.get_cmdline_user_args() else "arena")
 	_open(Network.Mode.CLIENT)
 
 
@@ -292,8 +261,7 @@ func _join() -> void:
 func _read_arguments() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
 	# Старые волны на арене по сети: ключ нужен и серверу, и игрокам.
-	Network.is_defense = "--waves" not in arguments
-	Network.is_bases = "--bases" in arguments
+	Network.set_kind("arena" if "--waves" in arguments else ("four" if "--four" in arguments else ("bases" if "--bases" in arguments else "defense")))
 	for argument: String in arguments:
 		var value: String = argument.get_slice("=", 1)
 		if argument.begins_with("--port="):
@@ -346,7 +314,7 @@ func _open(mode: Network.Mode) -> void:
 	%Tip.text = TIPS.pick_random()
 	%LoadingBar.value = 0.0
 	%Loading.show()
-	_loading_path = LEVELS["bases" if Network.is_bases else ("defense" if Network.is_defense else "arena")]
+	_loading_path = Network.KINDS[Network.get_kind()].level
 	ResourceLoader.load_threaded_request(_loading_path)
 
 

@@ -15,9 +15,10 @@ script = ExtResource("2_shake")
 [node name="FpsLabel" type="Label" parent="."]
 visible = false
 offset_left = 16.0
-offset_top = 12.0
-offset_right = 140.0
-offset_bottom = 40.0
+offset_top = 6.0
+auto_translate_mode = 2
+offset_right = 700.0
+offset_bottom = 30.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.6, 1, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)

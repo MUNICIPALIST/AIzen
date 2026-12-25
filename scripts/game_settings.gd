@@ -8,7 +8,8 @@ const SECTION: String = "settings"
 
 static var fullscreen: bool = false
 static var vsync: bool = true
-static var show_fps: bool = false
+## Что писать сверху: 0 — ничего, 1 — FPS, 2 — ещё пинг и потери, 3 — всё.
+static var stats: int = 0
 ## Трясти картинку при взрывах.
 static var shake: bool = true
 ## Голос, который предупреждает о волнах и беде на базе.
@@ -32,6 +33,8 @@ static var map_style: int = 4
 static var difficulty: int = Difficulty.NORMAL
 ## Как подписать героя для товарищей. Пусто — «Игрок 1».
 static var nickname: String = ""
+## Адреса серверов, которые игрок добавил сам.
+static var servers: Array[String] = []
 ## Язык надписей: PhraseBook.RUSSIAN или PhraseBook.ENGLISH.
 static var language: String = PhraseBook.RUSSIAN
 
@@ -44,7 +47,8 @@ static func load_file() -> void:
 	language = str(file.get_value(SECTION, "language", language))
 	fullscreen = bool(file.get_value(SECTION, "fullscreen", fullscreen))
 	vsync = bool(file.get_value(SECTION, "vsync", vsync))
-	show_fps = bool(file.get_value(SECTION, "show_fps", show_fps))
+	# До 0.23.0 был только счётчик FPS.
+	stats = clampi(int(file.get_value(SECTION, "stats", 2 if bool(file.get_value(SECTION, "show_fps", false)) else 0)), 0, 3)
 	shake = bool(file.get_value(SECTION, "shake", shake))
 	voice = bool(file.get_value(SECTION, "voice", voice))
 	render_scale = clampf(float(file.get_value(SECTION, "render_scale", render_scale)), 0.5, 1.0)
@@ -54,7 +58,12 @@ static func load_file() -> void:
 	music_volume = clampf(float(file.get_value(SECTION, "music_volume", music_volume)), 0.0, 1.0)
 	mouse_speed = clampf(float(file.get_value(SECTION, "mouse_speed", mouse_speed)), 0.2, 3.0)
 	last_mode = str(file.get_value(SECTION, "last_mode", last_mode))
-	last_team = clampi(int(file.get_value(SECTION, "last_team", last_team)), -1, 1)
+	last_team = clampi(int(file.get_value(SECTION, "last_team", last_team)), -1, 3)
+	servers.clear()
+	var saved: Variant = file.get_value(SECTION, "servers", [])
+	if saved is Array:
+		for address: Variant in saved:
+			servers.append(str(address))
 	difficulty = clampi(int(file.get_value(SECTION, "difficulty", difficulty)), 0, Difficulty.LEVELS.size() - 1)
 	map_style = clampi(int(file.get_value(SECTION, "map_style", map_style)), 0, 4)
 	# Номера уровней поменялись в 0.16.1: старый выбор начинаем заново.
@@ -74,7 +83,7 @@ static func save_file() -> void:
 	var file := ConfigFile.new()
 	file.set_value(SECTION, "fullscreen", fullscreen)
 	file.set_value(SECTION, "vsync", vsync)
-	file.set_value(SECTION, "show_fps", show_fps)
+	file.set_value(SECTION, "stats", stats)
 	file.set_value(SECTION, "shake", shake)
 	file.set_value(SECTION, "voice", voice)
 	file.set_value(SECTION, "render_scale", render_scale)
@@ -85,6 +94,7 @@ static func save_file() -> void:
 	file.set_value(SECTION, "mouse_speed", mouse_speed)
 	file.set_value(SECTION, "last_mode", last_mode)
 	file.set_value(SECTION, "last_team", last_team)
+	file.set_value(SECTION, "servers", servers)
 	file.set_value(SECTION, "difficulty", difficulty)
 	file.set_value(SECTION, "map_style", map_style)
 	file.set_value(SECTION, "nickname", nickname)

@@ -7,13 +7,13 @@ extends Control
 var _language: OptionButton
 var _level: OptionButton
 var _target: OptionButton
+var _stats: OptionButton
 var _options: Dictionary[String, OptionButton] = {}
 var _glow: HSlider
 var _glow_label: Label
 
 @onready var _fullscreen: CheckButton = %Fullscreen
 @onready var _vsync: CheckButton = %Vsync
-@onready var _show_fps: CheckButton = %ShowFps
 @onready var _shake: CheckButton = %Shake
 @onready var _voice: CheckButton = %Voice
 @onready var _sharpness: HSlider = %Sharpness
@@ -33,10 +33,11 @@ func _ready() -> void:
 	_language.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_language.item_selected.connect(_choose_language)
 	# Слева строк и так много: язык стоит справа, под остальными кнопками.
-	var row := HBoxContainer.new()
-	%ShowFps.get_parent().add_child(row)
-	for part: Control in %Rows.get_children().slice(-2):
-		part.reparent(row, false)
+	_move_right()
+	_stats = _add_row("Данные сверху", ["Нет", "FPS", "FPS, пинг, потери", "Всё"])
+	_stats.tooltip_text = "Экран со всеми данными открывает F4"
+	_stats.item_selected.connect(func(index: int) -> void: GameSettings.stats = index)
+	_move_right()
 	_level = _add_row("Качество", [Graphics.LEVEL_NAMES[Graphics.TOASTER]] + Graphics.LEVEL_NAMES.slice(0, Graphics.TOASTER))
 	_level.item_selected.connect(_choose_level)
 	for id: String in Graphics.OPTIONS:
@@ -47,7 +48,7 @@ func _ready() -> void:
 	_glow_label = Label.new()
 	%Graphics.add_child(_glow_label)
 	# Слева и так много строк, переключатель окна живёт справа.
-	_fullscreen.reparent(%ShowFps.get_parent(), false)
+	_fullscreen.reparent(%Voice.get_parent(), false)
 	_glow = HSlider.new()
 	_glow.custom_minimum_size = Vector2(0, 24)
 	_glow.focus_mode = Control.FOCUS_NONE
@@ -58,13 +59,21 @@ func _ready() -> void:
 	screen_button.text = "Настроить экран боя"
 	screen_button.focus_mode = Control.FOCUS_NONE
 	screen_button.pressed.connect(func() -> void: add_child(HudEditor.new()))
-	%ShowFps.get_parent().add_child(screen_button)
+	%Voice.get_parent().add_child(screen_button)
 	refresh()
-	for button: CheckButton in [_fullscreen, _vsync, _show_fps, _shake, _voice]:
+	for button: CheckButton in [_fullscreen, _vsync, _shake, _voice]:
 		button.toggled.connect(func(_is_on: bool) -> void: _change())
 	for slider: HSlider in [_sharpness, _volume, _music, _mouse, _glow]:
 		slider.value_changed.connect(func(_value: float) -> void: _change())
 	%BackButton.pressed.connect(close)
+
+
+## Последнюю строку слева переносит направо, под остальные кнопки.
+func _move_right() -> void:
+	var row := HBoxContainer.new()
+	%Voice.get_parent().add_child(row)
+	for part: Control in %Rows.get_children().slice(-2):
+		part.reparent(row, false)
 
 
 func _add_row(title: String, choices: Array) -> OptionButton:
@@ -132,7 +141,7 @@ func close() -> void:
 func refresh() -> void:
 	_fullscreen.set_pressed_no_signal(GameSettings.fullscreen)
 	_vsync.set_pressed_no_signal(GameSettings.vsync)
-	_show_fps.set_pressed_no_signal(GameSettings.show_fps)
+	_stats.select(GameSettings.stats)
 	_shake.set_pressed_no_signal(GameSettings.shake)
 	_voice.set_pressed_no_signal(GameSettings.voice)
 	_sharpness.set_value_no_signal(GameSettings.render_scale)
@@ -151,7 +160,6 @@ func refresh() -> void:
 func _change() -> void:
 	GameSettings.fullscreen = _fullscreen.button_pressed
 	GameSettings.vsync = _vsync.button_pressed
-	GameSettings.show_fps = _show_fps.button_pressed
 	GameSettings.shake = _shake.button_pressed
 	GameSettings.voice = _voice.button_pressed
 	if not is_equal_approx(GameSettings.render_scale, _sharpness.value):

@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/controls_panel.tscn" id="4_controls"]
 [ext_resource type="PackedScene" path="res://scenes/ui/progress_panel.tscn" id="7_progress"]
 [ext_resource type="PackedScene" path="res://scenes/ui/mode_card.tscn" id="5_card"]
+[ext_resource type="PackedScene" path="res://scenes/ui/server_browser.tscn" id="8_servers"]
 [ext_resource type="Theme" path="res://scenes/ui/menu_theme.tres" id="6_theme"]
 [ext_resource type="Texture2D" path="res://assets/menu/defense.jpg" id="p_defense"]
 [ext_resource type="Texture2D" path="res://assets/menu/bases.jpg" id="p_bases"]
@@ -13,8 +14,6 @@
 [ext_resource type="AudioStream" path="res://assets/audio/music_battle.mp3" id="a_music"]
 [ext_resource type="AudioStream" path="res://assets/audio/ui_click.wav" id="a_click"]
 [ext_resource type="AudioStream" path="res://assets/audio/ui_hover.wav" id="a_hover"]
-
-[sub_resource type="ButtonGroup" id="teams"]
 
 [sub_resource type="Gradient" id="shade"]
 offsets = PackedFloat32Array(0, 0.38, 0.62)
@@ -181,7 +180,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 custom_minimum_size = Vector2(0, 50)
 theme_override_font_sizes/font_size = 20
-text = "С друзьями"
+text = "Серверы"
 
 [node name="LevelRow" type="HBoxContainer" parent="Left/Box"]
 unique_name_in_owner = true
@@ -202,64 +201,6 @@ theme_override_constants/separation = 6
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "Карта:"
-
-[node name="OnlineRow" type="HBoxContainer" parent="Left/Box"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(0, 36)
-theme_override_constants/separation = 6
-
-[node name="TeamRow" type="HBoxContainer" parent="Left/Box/OnlineRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
-
-[node name="TeamLabel" type="Label" parent="Left/Box/OnlineRow/TeamRow"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "Команда:"
-
-[node name="AnyTeam" type="Button" parent="Left/Box/OnlineRow/TeamRow"]
-unique_name_in_owner = true
-layout_mode = 2
-toggle_mode = true
-button_group = SubResource("teams")
-theme_override_font_sizes/font_size = 14
-text = "Любая"
-
-[node name="BlueTeam" type="Button" parent="Left/Box/OnlineRow/TeamRow"]
-unique_name_in_owner = true
-layout_mode = 2
-toggle_mode = true
-button_group = SubResource("teams")
-theme_override_font_sizes/font_size = 14
-text = "Синие"
-
-[node name="RedTeam" type="Button" parent="Left/Box/OnlineRow/TeamRow"]
-unique_name_in_owner = true
-layout_mode = 2
-toggle_mode = true
-button_group = SubResource("teams")
-theme_override_font_sizes/font_size = 14
-text = "Красные"
-
-[node name="ServerButton" type="Button" parent="Left/Box/OnlineRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 10
-tooltip_text = "Подключиться не к нашему серверу, а к другому"
-toggle_mode = true
-theme_override_font_sizes/font_size = 14
-text = "Сервер"
-
-[node name="Address" type="LineEdit" parent="Left/Box"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-custom_minimum_size = Vector2(0, 36)
-placeholder_text = "Адрес сервера"
-text = "56.228.131.45"
 
 [node name="Message" type="Label" parent="Left/Box"]
 unique_name_in_owner = true
@@ -387,6 +328,11 @@ mouse_filter = 2
 show_percentage = false
 
 [node name="ProgressPanel" parent="." instance=ExtResource("7_progress")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="ServerBrowser" parent="." instance=ExtResource("8_servers")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
