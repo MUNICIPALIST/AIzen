@@ -378,7 +378,7 @@ func _start_next_wave() -> void:
 
 ## Слабая база разрушается первой, поэтому ничьих не бывает.
 func _drain_cores() -> void:
-	var cores: Array[Structure] = get_cores().filter(func(home: Structure) -> bool: return home.health.is_alive())
+	var cores: Array = get_cores().filter(func(home: Structure) -> bool: return home.health.is_alive())
 	cores.shuffle()
 	cores.sort_custom(func(a: Structure, b: Structure) -> bool: return a.health.current < b.health.current)
 	for item: Structure in cores:

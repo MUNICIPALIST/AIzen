@@ -210,6 +210,9 @@ func _prepare_model() -> void:
 	for clip: String in LOOPS:
 		if _player.has_animation(clip):
 			_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	# На сервере моделей нет, красить нечего. Без этой строки он закрывался с ошибкой.
+	if Network.mode == Network.Mode.SERVER:
+		return
 	# Одна копия материала на все куски модели.
 	var looks: Dictionary[BaseMaterial3D, BaseMaterial3D] = {}
 	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D", true, false):

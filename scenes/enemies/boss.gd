@@ -226,7 +226,7 @@ func _add_part(index: int) -> void:
 	$Visual/Hitbox.add_child(shape)
 	var node: MeshInstance3D = $Visual/Model.find_child(part_names[index], true, false)
 	_part_nodes.append(node)
-	if index < 2:
+	if index < 2 and Network.mode != Network.Mode.SERVER:
 		# Генераторы щита светятся голубым: их видно издалека.
 		var last: int = node.mesh.get_surface_count() - 1
 		var light: BaseMaterial3D = node.mesh.surface_get_material(last).duplicate()
