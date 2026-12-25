@@ -121,7 +121,7 @@ func _draw_distance(center: Vector2) -> void:
 	if not _hero.get_weapon().has_ranger:
 		return
 	var distance: float = _hero.global_position.distance_to(_hero.get_look_point())
-	var text: String = "%d м" % roundi(distance) if distance < Player.AIM_RANGE - 2.0 else "— м"
+	var text: String = tr("%d м" % roundi(distance) if distance < Player.AIM_RANGE - 2.0 else "— м")
 	var font: Font = ThemeDB.fallback_font
 	var place: Vector2 = center + Vector2(44.0, 24.0)
 	draw_string_outline(font, place, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0.0, 0.0, 0.0, 0.7))

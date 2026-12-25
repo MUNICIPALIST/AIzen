@@ -82,6 +82,13 @@ func _draw() -> void:
 		if robot.health.is_alive() and not robot.is_cloaked:
 			var color: Color = FLYER if robot.is_flying else ENEMY
 			draw_circle(_to_map(robot.global_position), clampf(robot.bounty / 18.0, 2.0, 6.0), TURRET if robot.team == _team else color)
+	# Цель задания: ромб, который пульсирует.
+	for mission: Mission in get_tree().get_nodes_in_group("missions"):
+		if mission.is_active():
+			var place: Vector2 = _to_map(mission.get_goal_point())
+			var half: float = 6.5 + sin(Time.get_ticks_msec() * 0.008) * 1.5
+			var color: Color = Mission.DANGER if mission.state == Mission.State.FIGHT else Mission.COLOR
+			draw_colored_polygon(PackedVector2Array([place + Vector2(0, -half), place + Vector2(half, 0), place + Vector2(0, half), place + Vector2(-half, 0)]), color)
 	for hero: Player in get_tree().get_nodes_in_group("player"):
 		if hero.is_local:
 			_draw_hero(hero)

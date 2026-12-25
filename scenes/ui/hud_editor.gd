@@ -148,7 +148,7 @@ func _draw_stage() -> void:
 		var color: Color = Color(1.0, 0.78, 0.3) if id == _held else Color(0.35, 0.8, 1.0) if is_on else Color(0.5, 0.5, 0.5, 0.6)
 		_stage.draw_rect(shape, Color(color, 0.22 if is_on else 0.06))
 		_stage.draw_rect(shape, color, false, 1.5)
-		_stage.draw_string(font, shape.position + Vector2(5, 14), HudLayout.BLOCKS[id].title, HORIZONTAL_ALIGNMENT_LEFT, shape.size.x - 6, 11, color)
+		_stage.draw_string(font, shape.position + Vector2(5, 14), tr(HudLayout.BLOCKS[id].title), HORIZONTAL_ALIGNMENT_LEFT, shape.size.x - 6, 11, color)
 
 
 func _on_stage_input(event: InputEvent) -> void:

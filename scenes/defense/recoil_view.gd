@@ -24,8 +24,8 @@ func show_weapon(weapon: WeaponData) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.05, 0.09, 0.72))
 	var font: Font = get_theme_default_font()
-	draw_string(font, Vector2(8, 17), "Рисунок отдачи", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, PLAIN)
-	draw_string(font, Vector2(8, size.y - 8), "вверх на %.1f°" % _height, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, PLAIN)
+	draw_string(font, Vector2(8, 17), tr("Рисунок отдачи"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, PLAIN)
+	draw_string(font, Vector2(8, size.y - 8), tr("вверх на %.1f°" % _height), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, PLAIN)
 	if _points.is_empty():
 		return
 	# Рисунок занимает всю высоту, какой бы сильной ни была отдача.

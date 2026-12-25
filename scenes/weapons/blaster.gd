@@ -40,6 +40,8 @@ var crit_chance: float = 0.0
 var crit_power: float = 2.0
 ## Прокачка: прибавка к урону и отдельно к урону по великанам.
 var damage_bonus: float = 1.0
+## Склад оружия отбит: вся команда бьёт сильнее.
+static var team_bonus: float = 1.0
 var giant_bonus: float = 1.0
 ## Команда того, кто держит оружие.
 var team: int = Team.BLUE
@@ -244,7 +246,7 @@ func _deal_damage() -> void:
 func _hurt(victim: Object, hit: Hit) -> void:
 	var is_deadly: bool = hit.damage >= DEADLY
 	if victim is Robot and not is_deadly:
-		hit.damage *= damage_bonus * (1.0 if victim.is_head_deadly else giant_bonus)
+		hit.damage *= damage_bonus * team_bonus * (1.0 if victim.is_head_deadly else giant_bonus)
 		if boons:
 			hit.damage *= boons.get_factor(victim, hit.part, hit.is_head, is_last_shot)
 	var is_critical: bool = victim is Robot and not is_deadly and randf() < crit_chance

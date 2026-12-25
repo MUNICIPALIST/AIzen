@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scenes/player/hero_fall.gd" id="fall"]
 [ext_resource type="Script" path="res://scenes/player/hero_boons.gd" id="boons"]
 [ext_resource type="Script" path="res://scenes/player/player.gd" id="1_player"]
 [ext_resource type="PackedScene" path="res://scenes/player/hero_abilities.tscn" id="abilities"]
@@ -85,6 +86,9 @@ script = ExtResource("14_crouch")
 
 [node name="Aim" type="SkeletonModifier3D" parent="Visual/Model/Robot_Skeleton/Skeleton3D"]
 script = ExtResource("7_aim")
+
+[node name="Fall" type="SkeletonModifier3D" parent="Visual/Model/Robot_Skeleton/Skeleton3D"]
+script = ExtResource("fall")
 
 [node name="Blaster" parent="Visual" instance=ExtResource("2_blaster")]
 position = Vector3(0.48, 1.15, -0.15)

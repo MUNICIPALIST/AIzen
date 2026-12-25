@@ -55,6 +55,9 @@ const PROPS_RANGE: float = 62.0
 
 static var _materials: Dictionary[String, Material] = {}
 
+var _is_alarm: bool = false
+var _alarm_tween: Tween
+
 
 func _ready() -> void:
 	if Network.mode == Network.Mode.SERVER:
@@ -91,6 +94,38 @@ func _add_probe() -> void:
 	probe.max_distance = 40.0
 	probe.intensity = 0.8
 	add_child(probe)
+
+
+## Тревога: каждая вторая лампа мигает красным, остальные притушены.
+func set_alarm(is_on: bool) -> void:
+	if Network.mode == Network.Mode.SERVER or is_on == _is_alarm:
+		return
+	_is_alarm = is_on
+	if _alarm_tween:
+		_alarm_tween.kill()
+	var lamps: Array[Node] = $Lights.get_children()
+	for i in lamps.size():
+		var lamp: OmniLight3D = lamps[i]
+		if is_on:
+			lamp.set_meta("color", lamp.light_color)
+			lamp.set_meta("energy", lamp.light_energy)
+			if i % 2 == 0:
+				lamp.light_color = Color(1.0, 0.14, 0.07)
+			else:
+				lamp.light_energy *= 0.55
+		else:
+			lamp.light_color = lamp.get_meta("color")
+			lamp.light_energy = lamp.get_meta("energy")
+	if is_on:
+		_alarm_tween = create_tween().set_loops()
+		_alarm_tween.tween_method(_pulse_lamps, 1.1, 0.15, 0.6)
+		_alarm_tween.tween_method(_pulse_lamps, 0.15, 1.1, 0.25)
+
+
+func _pulse_lamps(factor: float) -> void:
+	var lamps: Array[Node] = $Lights.get_children()
+	for i in range(0, lamps.size(), 2):
+		lamps[i].light_energy = lamps[i].get_meta("energy") * factor
 
 
 ## Под крышей ли точка. margin — насколько шире самого здания смотреть.
