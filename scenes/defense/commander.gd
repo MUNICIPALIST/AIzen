@@ -107,12 +107,12 @@ func watch(hero: Player) -> void:
 	_set_mode(Mode.HERO)
 
 
-## Красные смотрят на карту с севера: своя база у них тоже внизу экрана.
+## Каждая команда смотрит на карту со своей стороны: своя база внизу экрана.
 func _take_side() -> void:
 	_watch_core(waves.get_own_core())
-	if _hero.team == Team.RED:
-		rotation.y = PI
-		position.z = -absf(position.z)
+	if Network.is_bases:
+		rotation.y = Team.get_turn(_hero.team)
+		position = Vector3(0, position.y, position.length()).rotated(Vector3.UP, rotation.y)
 
 
 func _watch_core(core: Structure) -> void:

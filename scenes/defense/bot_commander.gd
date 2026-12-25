@@ -27,10 +27,10 @@ var _purchases_on_lane: int = 0
 
 func _physics_process(delta: float) -> void:
 	_time -= delta
-	if _time > 0.0 or game.outcome != WaveManager.Outcome.NONE or game.fight_time <= 0.0 or not game.is_bot(team):
+	if _time > 0.0 or game.outcome != WaveManager.Outcome.NONE or game.fight_time <= 0.0 or not game.is_bot(team) or not game.is_standing(team):
 		return
 	_time = THINK_TIME
-	if _is_base_in_danger() and game.buy_units(["spider", "robot"].pick_random(), team, randi() % 2):
+	if _is_base_in_danger() and game.buy_units(["spider", "robot"].pick_random(), team, _pick_lane()):
 		return
 	if _plan.is_empty():
 		_plan = _choose_plan()
@@ -72,7 +72,7 @@ func _carry_out() -> bool:
 			return game.buy_guard(_plan, team)
 		"level", "damage", "fire", "reach", "armor", "income", "walls":
 			return game.get_core(team).town.get_problem(_plan) != "" or game.buy_base(_plan, team)
-	if game.get_army_size(team) + BasesMatch.UNITS[_plan][1] > BasesMatch.ARMY_LIMIT:
+	if game.get_army_size(team) + BasesMatch.UNITS[_plan][1] > BasesMatch.get_army_limit():
 		return true
 	if not game.buy_units(_plan, team, _lane):
 		return false
@@ -80,8 +80,12 @@ func _carry_out() -> bool:
 	_purchases_on_lane += 1
 	if _purchases_on_lane >= 4:
 		_purchases_on_lane = 0
-		_lane = randi() % 2
+		_lane = _pick_lane()
 	return true
+
+
+func _pick_lane() -> int:
+	return randi() % game.get_lane_names().size()
 
 
 func _build() -> bool:
@@ -92,9 +96,8 @@ func _build() -> bool:
 		kind = Turret.Kind.GUN
 	if game.get_credits(team) < Turret.COSTS[kind]:
 		return false
-	var side: float = -1.0 if team == Team.RED else 1.0
 	for spot: Vector2 in SPOTS:
-		if game._build_tower(kind, Vector3(spot.x * side, 0.0, spot.y * side), team):
+		if game._build_tower(kind, BasesMatch.to_side(Vector3(spot.x, 0.0, spot.y + (game.get_core(0).global_position.z - 38.0)), team), team):
 			return true
 	return true
 

@@ -79,11 +79,11 @@ void sky() {
 		vec3 n = normalize(d - pd * dot(d, pd) + vec3(0.0001));
 		float lit = clamp(dot(n * r, LIGHT0_DIRECTION) + 0.45, 0.0, 1.0);
 		vec3 face = vec3(0.72, 0.8, 0.95) * (0.75 + 0.25 * noise(vec2(d.y * 40.0, 3.0)));
-		color = mix(color, face, lit * smoothstep(1.0, 0.97, r) * 0.55);
+		color = mix(color, face, lit * smoothstep(1.0, 0.97, r) * 0.55 * (1.0 - alien));
 	}
 	if (alien > 0.0) {
 		// Огромная планета с кольцом, малая луна и сияние.
-		vec3 giant = normalize(vec3(0.12, 0.31, -0.94));
+		vec3 giant = pd;
 		vec3 side = normalize(cross(giant, vec3(0.25, 1.0, 0.1)));
 		vec3 top_of = cross(side, giant);
 		vec2 q = vec2(dot(d, side), dot(d, top_of)) / 0.3;

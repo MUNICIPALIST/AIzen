@@ -15,7 +15,7 @@ func _aim_map() -> void:
 	if camera == null or hero == null or _is_commanding():
 		center = area.get_center()
 		zoom = size.x / area.size.x
-		turn = PI if _team == Team.RED else 0.0
+		turn = Team.get_turn(_team)
 		icon_size = 0.75
 		return
 	icon_size = 1.0

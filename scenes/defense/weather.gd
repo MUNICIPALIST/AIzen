@@ -140,7 +140,7 @@ func _process(delta: float) -> void:
 
 ## Снег идёт только вокруг камеры, а под крышей его нет.
 func _shelter(point: Vector3, delta: float) -> void:
-	if not Network.is_bases:
+	if Network.is_round():
 		snowfall.global_position = Vector3(point.x, maxf(point.y, 0.0) + 15.0, point.z)
 	var is_inside: bool = Building.covers(get_tree(), point)
 	var before: float = _indoors

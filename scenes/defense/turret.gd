@@ -77,12 +77,12 @@ static var range_factor: float = 1.0
 static var speed_factor: float = 1.0
 
 ## Что башням каждой команды дают исследования базы, см. CoreTown.
-static var boosts: Array[Dictionary] = [{}, {}]
+static var boosts: Array[Dictionary] = [{}, {}, {}, {}]
 
 ## Форсаж с командного мостика: во сколько раз быстрее стреляют башни команды.
-static var rushes: Array[float] = [1.0, 1.0]
+static var rushes: Array[float] = [1.0, 1.0, 1.0, 1.0]
 ## Общая цель, которую назначил командир: моб или null.
-static var focuses: Array = [null, null]
+static var focuses: Array = [null, null, null, null]
 static var _deck_mesh: Mesh
 static var _deck_shape: Shape3D
 

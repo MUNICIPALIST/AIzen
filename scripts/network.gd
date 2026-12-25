@@ -77,6 +77,11 @@ static func set_kind(kind: String) -> void:
 	is_four = kind == "four"
 
 
+## Карта круглая и большая: оборона и «Четыре базы». У «Двух баз» она длинная.
+static func is_round() -> bool:
+	return not is_bases or is_four
+
+
 ## Сколько команд воюет.
 static func get_team_count() -> int:
 	return 4 if is_bases and is_four else 2

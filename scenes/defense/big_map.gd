@@ -33,7 +33,7 @@ func _aim_map() -> void:
 	frame = Rect2((size - Vector2.ONE * side) * 0.5, Vector2.ONE * side)
 	center = area.get_center()
 	zoom = side / area.size.x
-	turn = PI if _team == Team.RED else 0.0
+	turn = Team.get_turn(_team)
 
 
 func _draw() -> void:
@@ -53,7 +53,7 @@ func _draw_grid() -> void:
 		var shift: float = frame.size.x * i / 6.0
 		draw_line(frame.position + Vector2(shift, 0), frame.position + Vector2(shift, frame.size.y), Color(1, 1, 1, 0.05), 1.0)
 		draw_line(frame.position + Vector2(0, shift), frame.position + Vector2(frame.size.x, shift), Color(1, 1, 1, 0.05), 1.0)
-	_write(frame.position + Vector2(frame.size.x * 0.5, 17.0), "юг" if _team == Team.RED else "север", 13, Color(TEXT, 0.6))
+	_write(frame.position + Vector2(frame.size.x * 0.5, 17.0), ["север", "восток", "юг", "запад"][roundi(turn / (PI * 0.5)) % 4], 13, Color(TEXT, 0.6))
 
 
 func _draw_names() -> void:
@@ -99,7 +99,9 @@ func _draw_enemies() -> void:
 ## Справа: что значат значки.
 func _draw_legend() -> void:
 	var names: Array[String] = ["Ты", "Враг", "Летающий враг", "Великан или босс", "Башня", "База", "Машина", "Задание", "Отсюда идёт волна"]
-	if Network.is_bases:
+	if Network.is_four:
+		names = ["Ты", "Боец", "Летающий враг", "Великан или босс", "Башня", "База", "Точка", "Машина"]
+	elif Network.is_bases:
 		names = ["Ты", "Враг", "Летающий враг", "Великан или босс", "Башня", "База", "Свой боец"]
 	var place := Vector2(frame.end.x + 14.0, frame.position.y)
 	draw_rect(Rect2(place, Vector2(200, 46 + names.size() * 25)), Color(0.03, 0.05, 0.08, 0.8))
@@ -110,6 +112,10 @@ func _draw_legend() -> void:
 				_draw_arrow(spot, Vector2.UP, 7.0, Color.WHITE)
 			"Враг":
 				_draw_arrow(spot, Vector2.UP, 6.0, ENEMY)
+			"Боец":
+				_draw_arrow(spot, Vector2.UP, 6.0, Color(0.8, 0.85, 0.9))
+			"Точка":
+				draw_circle(spot, 8.0, Outpost.NOBODY)
 			"Свой боец":
 				_draw_arrow(spot, Vector2.UP, 6.0, OWN)
 			"Летающий враг":

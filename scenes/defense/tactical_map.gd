@@ -46,9 +46,9 @@ func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var waves: Node = get_tree().get_first_node_in_group("wave_manager")
-	if not Network.is_bases and waves is DefenseWaves:
+	if Network.is_round() and waves is DefenseWaves:
 		area = get_area(waves)
-	_picture = load("res://assets/map/%s.png" % ("bases" if Network.is_bases else "defense"))
+	_picture = load("res://assets/map/%s.png" % Network.get_kind())
 
 
 func _process(delta: float) -> void:
@@ -110,6 +110,8 @@ func _draw_things() -> void:
 	_draw_portals()
 	for structure: Structure in _get_structures():
 		_draw_structure(structure)
+	for post: Outpost in get_tree().get_nodes_in_group("outposts"):
+		_draw_post(post)
 	for rover: Rover in get_tree().get_nodes_in_group("rovers"):
 		if rover.driver == 0 and not rover.is_broken:
 			_draw_box(to_map(rover.global_position), 4.0 * icon_size, ROVER)
@@ -135,13 +137,32 @@ func _draw_portals() -> void:
 		draw_arc(place, (6.0 + beat * 10.0) * icon_size, 0.0, TAU, 24, Color(ENEMY, 1.0 - beat), 1.5, true)
 
 
+## На четырёх базах у каждой команды свой цвет, иначе — свои и чужие.
+func get_team_color(team: int, foe: Color, own: Color) -> Color:
+	if Network.is_four:
+		return Team.COLORS[team]
+	return own if team == _team else foe
+
+
+## Точка: кружок цвета хозяина с буквой.
+func _draw_post(post: Outpost) -> void:
+	var place: Vector2 = to_map(post.global_position)
+	var reach: float = 8.0 * icon_size
+	draw_circle(place, reach + 2.0, EDGE)
+	draw_circle(place, reach, Color(post.get_color(), 0.75))
+	if post.progress > 0.0 and post.taker >= 0:
+		draw_arc(place, reach + 3.0, -PI * 0.5, -PI * 0.5 + TAU * post.progress, 24, Team.COLORS[post.taker], 3.0, true)
+	var font: Font = get_theme_default_font()
+	draw_string(font, place + Vector2(-font.get_string_size(post.letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x * 0.5, 4.5), post.letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, EDGE)
+
+
 func _draw_structure(structure: Structure) -> void:
 	var place: Vector2 = to_map(structure.global_position)
-	var color: Color = ENEMY if structure.team != _team else OWN
+	var color: Color = get_team_color(structure.team, ENEMY, OWN)
 	var reach: float = 5.0 * icon_size
 	if structure.is_in_group("core"):
 		reach = 8.0 * icon_size
-		_draw_shape(place, reach, 6, 0.0, ENEMY if structure.team != _team else CORE)
+		_draw_shape(place, reach, 6, 0.0, get_team_color(structure.team, ENEMY, CORE))
 	else:
 		_draw_shape(place, reach, 4, PI * 0.25, color)
 		draw_circle(place, reach * 0.35, EDGE)
@@ -153,7 +174,7 @@ func _draw_structure(structure: Structure) -> void:
 ## великан — крупный значок с кольцом.
 func _draw_robot(robot: Robot) -> void:
 	var place: Vector2 = to_map(robot.global_position)
-	var color: Color = OWN if robot.team == _team else (FLYER if robot.is_flying else ENEMY)
+	var color: Color = get_team_color(robot.team, FLYER if robot.is_flying else ENEMY, OWN)
 	if not _is_seen(place, 4.0):
 		_draw_beyond(place, color)
 		return

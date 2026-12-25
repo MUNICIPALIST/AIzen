@@ -795,7 +795,12 @@ func get_respawn_time(hero: Player) -> float:
 
 func _return_hero(hero: Player) -> void:
 	await get_tree().create_timer(get_respawn_time(hero), false).timeout
-	if outcome != Outcome.NONE or not is_instance_valid(hero) or hero.health.is_alive():
+	if is_instance_valid(hero):
+		_revive(hero)
+
+
+func _revive(hero: Player) -> void:
+	if outcome != Outcome.NONE or hero.health.is_alive():
 		return
 	hero.health.restore()
 	if hero.is_local:

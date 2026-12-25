@@ -1,7 +1,7 @@
 class_name Team
 extends RefCounted
 ## Команды. В обороне игроки — синие, а мобы — красные.
-## В режиме «Две базы» у каждой стороны свои герои, башни и армия.
+## В режимах «Две базы» и «Четыре базы» у каждой стороны свои герои, башни и армия.
 
 const BLUE: int = 0
 const RED: int = 1
@@ -11,8 +11,10 @@ const COLORS: Array[Color] = [Color(0.3, 0.7, 1.0), Color(1.0, 0.32, 0.22), Colo
 const MAX_HERO_HIT: int = 5
 
 
-static func other(team: int) -> int:
-	return 1 - team
+## На сколько повёрнута сторона команды вокруг середины карты.
+## Синие всегда на юге, остальные стоят по кругу.
+static func get_turn(team: int) -> float:
+	return TAU * team / Network.get_team_count()
 
 
 ## Команда узла. У хитбокса робота спрашиваем самого робота. Минус один — ничей.

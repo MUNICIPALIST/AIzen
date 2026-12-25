@@ -373,7 +373,7 @@ func _place_landmarks() -> void:
 		var taken: Array[Vector3] = []
 		for row: Array in LANDMARKS[id]:
 			# Круглая карта вчетверо больше длинной: и вещей на ней больше.
-			for i in int(row[1] * (1.0 if Network.is_bases else 2.0)):
+			for i in int(row[1] * (2.0 if Network.is_round() else 1.0)):
 				var spot: Vector3 = _find_spot(row[2], taken)
 				if spot == Vector3.INF:
 					continue
@@ -399,7 +399,7 @@ func _place_backdrop() -> void:
 			var places: Array[Transform3D] = []
 			for i in int(row[1]):
 				var spot: Vector3
-				if Network.is_bases and not Network.is_four:
+				if not Network.is_round():
 					spot = Vector3((_random.randi_range(0, 1) * 2 - 1) * _random.randf_range(44.0, 78.0), -1.0, _random.randf_range(-70.0, 70.0))
 				else:
 					spot = Vector3(0, -1.0, _random.randf_range(134.0, 178.0)).rotated(Vector3.UP, _random.randf() * TAU)
@@ -419,14 +419,17 @@ func _is_landing(spot: Vector3, room: float) -> bool:
 func _find_spot(room: float, taken: Array[Vector3]) -> Vector3:
 	for attempt in 60:
 		var spot: Vector3
-		if Network.is_bases:
+		if not Network.is_round():
 			spot = Vector3((_random.randi_range(0, 1) * 2 - 1) * _random.randf_range(26.0, 34.0), 0, _random.randf_range(-46.0, 46.0))
 		else:
 			var angle: float = _random.randf() * TAU
 			# Дороги идут через каждые 60 градусов, их не занимаем.
-			if absf(angle_difference(angle * 6.0, 0.0)) < 1.1:
+			if not Network.is_four and absf(angle_difference(angle * 6.0, 0.0)) < 1.1:
 				continue
 			spot = Vector3(sin(angle), 0, cos(angle)) * _random.randf_range(60.0, 110.0)
+			# У баз и ворот четырёх команд должно быть просторно.
+			if Network.is_four and absf(angle_difference(angle * 4.0, 0.0)) < 1.9 and spot.length() < 92.0:
+				continue
 		if _is_landing(spot, room):
 			continue
 		if _dressing.is_free(spot, room) and taken.all(func(other: Vector3) -> bool: return Vector2(other.x - spot.x, other.z - spot.z).length() > other.y + room):
@@ -505,7 +508,7 @@ func _place_litter() -> void:
 	for id: int in LITTER:
 		for row: Array in LITTER[id]:
 			var batches: Dictionary = {}
-			for i in int(row[1] * (1.0 if Network.is_bases else 3.0)):
+			for i in int(row[1] * (3.0 if Network.is_round() else 1.0)):
 				var spot := Vector3(_random.randf_range(-1, 1) * _dressing.half_size.x, 0, _random.randf_range(-1, 1) * _dressing.half_size.y)
 				if spot.length() < 14.0 or not _dressing.is_free(spot, 0.35):
 					continue

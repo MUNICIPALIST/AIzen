@@ -59,7 +59,7 @@ func _ready() -> void:
 	dome.name = "Dome"
 	dome.radius = SHIELD_RADIUS
 	dome.team = _core.team
-	dome.color = Color(0.3, 0.75, 1.0) if _core.team == Team.BLUE else Color(1.0, 0.45, 0.2)
+	dome.color = Color(1.0, 0.45, 0.2) if _core.team == Team.RED else Team.COLORS[_core.team]
 	# Единица, а не ноль: ноль значит «держит всё», а щита ещё нет.
 	dome.max_power = 1
 	add_child(dome)

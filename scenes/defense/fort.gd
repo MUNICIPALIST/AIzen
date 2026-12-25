@@ -3,11 +3,10 @@ extends Node3D
 ## Кольца вращаются, пока база цела, и тем медленнее, чем она слабее.
 
 @export var health: Health
-## У красных светится красным.
+## У каждой команды светится своим цветом, у синих — как в модели.
 @export var structure: Structure
 
 const SPEEDS: Dictionary[String, float] = {"Ring1": 0.5, "Ring2": -0.35, "Ring3": 0.7, "Halo": 0.4}
-const RED := Color(1.0, 0.2, 0.08)
 const LIGHTS: Array[float] = [16.0, 18.0, 20.0, 26.0, 34.0]
 
 var _level: int = 0
@@ -22,13 +21,14 @@ var _ball: OmniLight3D
 func _ready() -> void:
 	for part: String in SPEEDS:
 		_spinners[_model.find_child(part) as Node3D] = SPEEDS[part]
-	if structure.team == Team.RED:
-		_paint_red()
+	if structure.team != Team.BLUE:
+		_paint()
 	if _level == 0:
 		show_level(1)
 
 
-func _paint_red() -> void:
+func _paint() -> void:
+	var own: Color = Color(1.0, 0.2, 0.08) if structure.team == Team.RED else Team.COLORS[structure.team]
 	var glow: StandardMaterial3D = null
 	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D"):
 		for i in mesh.mesh.get_surface_count():
@@ -37,10 +37,10 @@ func _paint_red() -> void:
 				continue
 			if glow == null:
 				glow = material.duplicate()
-				glow.emission = RED
-				glow.albedo_color = Color(1.0, 0.3, 0.2)
+				glow.emission = own
+				glow.albedo_color = own.lightened(0.12)
 			mesh.set_surface_override_material(i, glow)
-	_light.light_color = Color(1.0, 0.3, 0.15)
+	_light.light_color = own
 
 
 ## Показывает уровень. Новые части выезжают из земли.

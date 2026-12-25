@@ -10,6 +10,7 @@
 [ext_resource type="Theme" path="res://scenes/ui/menu_theme.tres" id="6_theme"]
 [ext_resource type="Texture2D" path="res://assets/menu/defense.jpg" id="p_defense"]
 [ext_resource type="Texture2D" path="res://assets/menu/bases.jpg" id="p_bases"]
+[ext_resource type="Texture2D" path="res://assets/menu/four.jpg" id="p_four"]
 [ext_resource type="Texture2D" path="res://assets/menu/arena.jpg" id="p_arena"]
 [ext_resource type="AudioStream" path="res://assets/audio/music_battle.mp3" id="a_music"]
 [ext_resource type="AudioStream" path="res://assets/audio/ui_click.wav" id="a_click"]
@@ -142,6 +143,16 @@ title = "Две базы"
 subtitle = "Армия против армии"
 description = "Разрушь чужую базу и сохрани свою. Нанимай бойцов и веди их в бой. С компьютером или друг против друга."
 picture = ExtResource("p_bases")
+has_online = true
+
+[node name="FourCard" parent="Left/Box" instance=ExtResource("5_card")]
+unique_name_in_owner = true
+layout_mode = 2
+mode = "four"
+title = "Четыре базы"
+subtitle = "Каждый за себя, до 4 игроков"
+description = "Большая карта, у каждого своя база и армия. Захватывай точки ради кредитов и останься последним. Пустые места займёт компьютер."
+picture = ExtResource("p_four")
 has_online = true
 
 [node name="ArenaCard" parent="Left/Box" instance=ExtResource("5_card")]

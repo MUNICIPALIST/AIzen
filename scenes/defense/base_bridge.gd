@@ -127,7 +127,7 @@ func _ready() -> void:
 			material.emission_energy_multiplier = 0.22
 			console.set_surface_override_material(i, material)
 	var lamp := OmniLight3D.new()
-	lamp.light_color = Color(0.45, 0.8, 1.0) if town.get_parent().team == Team.BLUE else Color(1.0, 0.5, 0.35)
+	lamp.light_color = Team.COLORS[town.get_parent().team].lerp(Color.WHITE, 0.2)
 	lamp.light_energy = 1.4
 	lamp.omni_range = 7.0
 	lamp.position.y = 2.0

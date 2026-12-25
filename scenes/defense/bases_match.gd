@@ -1,11 +1,12 @@
 class_name BasesMatch
 extends DefenseWaves
-## Режим «Две базы»: синие против красных. Побеждает тот, кто разрушит чужую базу.
+## Режимы «Две базы» и «Четыре базы»: каждый за свою. Побеждает тот,
+## чья база устояла последней.
 ## Построен на обороне: стройка, магазин и прокачка те же, только у каждой команды
 ## свои кредиты, башни и армия. Если в команде нет людей, за неё играет BotCommander.
 ##
-## outcome здесь общий для всех: VICTORY — победили синие, DEFEAT — красные.
-## Что показать на экране, победу или поражение, решает _report_outcome.
+## outcome здесь общий для всех: VICTORY значит «бой окончен», а кто победил,
+## говорит winner. Что показать на экране, решает _report_outcome.
 
 ## Бойцы, которых можно купить: кто, сколько за раз и цена.
 const UNITS: Dictionary[String, Array] = {
@@ -19,6 +20,8 @@ const UNITS: Dictionary[String, Array] = {
 ## сносил базу за полторы минуты, пока у соперника две башни.
 const UNLOCK_TIMES: Dictionary[String, float] = {"strider": 150.0, "boss": 240.0}
 const LANE_NAMES: Array[String] = ["слева", "справа"]
+## На четырёх базах путь — это сосед, на которого идёт отряд.
+const FOE_NAMES: Array[String] = ["сосед слева", "сосед справа", "напротив"]
 ## Середина каждого из двух путей: на сколько метров в сторону от центра карты.
 const LANE_OFFSET: float = 20.0
 ## Больше бойцов одновременно у команды не бывает: сервер небольшой.
@@ -27,8 +30,16 @@ const TOWER_LIMIT: int = 10
 ## Ближе к середине карты строить нельзя.
 const MIDDLE_GAP: float = 4.0
 const HERO_BOUNTY: int = 40
+## Премия за разрушенную базу.
+const CORE_BOUNTY: int = 250
 
 @export var red_core: Structure
+## Базы зелёных и жёлтых: только на карте «Четыре базы».
+@export var more_cores: Array[Structure] = []
+## Точки, за которые идёт бой: каждая приносит хозяину кредиты.
+@export var posts: Array[Outpost] = []
+## От середины карты до ворот, откуда выходят бойцы, и на сколько они в стороне.
+@export var gate := Vector2(24.0, 45.5)
 ## Кредитов в секунду каждой команде.
 @export var income: float = 4.0
 ## С каждым новым отрядом доход чуть больше, а бойцы крепче: бой разгоняется,
@@ -42,41 +53,59 @@ const HERO_BOUNTY: int = 40
 @export var core_drain: int = 2
 
 # Эти числа сервер рассылает игрокам, список в scenes/net/net_bases.tres.
-var blue_credits: int = 0:
+# В каждом списке по числу на команду.
+var balances := PackedInt32Array():
 	set(value):
-		blue_credits = value
+		balances = value
 		_show_own_numbers()
-var red_credits: int = 0:
+var sums := PackedInt32Array()
+var hits := PackedInt32Array()
+## Чьи сейчас точки, см. Outpost.pack.
+var post_states := PackedInt32Array():
 	set(value):
-		red_credits = value
-		_show_own_numbers()
-var blue_earned: int = 0
-var red_earned: int = 0
-var blue_kills: int = 0
-var red_kills: int = 0
+		post_states = value
+		if not Network.is_host():
+			for i in mini(value.size(), posts.size()):
+				posts[i].unpack(value[i])
+## Кто победил. Минус один — бой ещё идёт.
+var winner: int = -1
 
-var _money: Array[float] = [0.0, 0.0]
+var _money: Array[float] = []
 var _drain_time: float = 0.0
 ## Кто ещё не вышел из ворот: по очереди на команду, в каждой [кто, путь].
-var _queues: Array[Array] = [[], []]
+var _queues: Array[Array] = []
 var _queue_time: float = 0.0
 
 
 func _ready() -> void:
-	for team: int in [Team.BLUE, Team.RED]:
-		get_core(team).health.maximum = 400
-		get_core(team).health.restore()
-	red_core.health.died.connect(_blow_up_core.bind(red_core))
+	var count: int = get_cores().size()
+	strike_times.resize(count)
+	strike_times.fill(0.0)
+	_repair.resize(count)
+	_repair.fill(0.0)
+	Turret.boosts.clear()
+	for team in count:
+		Turret.boosts.append({})
+	_empty_queues()
+	for home: Structure in get_cores():
+		home.health.maximum = 400
+		home.health.restore()
+		home.health.died.connect(_show_fall.bind(home.team))
+		if home != core:
+			home.health.died.connect(_blow_up_core.bind(home))
+			if Network.is_host():
+				home.health.changed.connect(_send_health.bind(-home.team))
 	if Network.is_host():
-		red_core.health.died.connect(func() -> void: _finish(Outcome.VICTORY))
-		red_core.health.changed.connect(_send_health.bind(-Team.RED))
-		for team: int in [Team.BLUE, Team.RED]:
+		for team in count:
+			get_core(team).health.died.connect(_lose_core.bind(team))
 			var bot := BotCommander.new()
 			bot.team = team
 			bot.game = self
 			add_child(bot)
 	super()
 	robots_per_wave.clear()
+	for i in posts.size():
+		posts[i].letter = Outpost.LETTERS[i]
 	_reset_numbers()
 
 
@@ -87,7 +116,7 @@ func watch(hero: Player) -> void:
 
 func hero_joined(hero: Player) -> void:
 	hero.health.died.connect(_return_hero.bind(hero))
-	hero.health.died.connect(_reward.bind(HERO_BOUNTY, Team.other(hero.team)))
+	hero.health.died.connect(_reward_nearest.bind(hero, HERO_BOUNTY))
 	hero.health.changed.connect(func(_current: int, _maximum: int) -> void: hero.regen_wait = Player.REGEN_DELAY)
 	if Network.is_online():
 		_receive_state.rpc_id(hero.peer_id, _describe_cores(), _describe_towers(), _describe_extra())
@@ -99,11 +128,14 @@ func _physics_process(delta: float) -> void:
 		_show_own_numbers()
 	if not Network.is_host() or not _is_running or outcome != Outcome.NONE:
 		return
-	for team: int in [Team.BLUE, Team.RED]:
+	for team in _money.size():
+		if not is_standing(team):
+			continue
 		_money[team] += (income + income_growth * wave) * (bot_income_factor * Difficulty.get_value("bot") if is_bot(team) else 1.0) * delta
 		var whole: int = floori(_money[team])
 		_money[team] -= whole
 		_earn(whole, team)
+	_watch_posts(delta)
 	_queue_time -= delta
 	if _queue_time <= 0.0:
 		_queue_time = 0.45
@@ -115,14 +147,47 @@ func _physics_process(delta: float) -> void:
 			_drain_cores()
 
 
+## Точки приносят кредиты и меняют хозяев.
+func _watch_posts(delta: float) -> void:
+	if posts.is_empty():
+		return
+	var states := PackedInt32Array()
+	for post: Outpost in posts:
+		if post.holder >= 0 and is_standing(post.holder):
+			_money[post.holder] += post.income * delta
+		post.advance(delta)
+		states.append(post.pack())
+	post_states = states
+
+
 # --- Числа команд ---
 
 func get_core(team: int) -> Structure:
-	return red_core if team == Team.RED else core
+	return get_cores()[team]
 
 
 func get_cores() -> Array[Structure]:
-	return [core, red_core]
+	return [core, red_core] + more_cores
+
+
+## База команды ещё цела.
+func is_standing(team: int) -> bool:
+	return get_core(team).health.is_alive()
+
+
+## На кого идёт отряд. Если той базы уже нет, берём следующего соперника.
+func get_foe(team: int, lane: int) -> int:
+	var count: int = get_cores().size()
+	if count == 2:
+		return 1 - team
+	for step: int in [[3, 1, 2], [1, 3, 2], [2, 3, 1]][lane]:
+		if is_standing((team + step) % count):
+			return (team + step) % count
+	return (team + 1) % count
+
+
+func get_lane_names() -> Array[String]:
+	return FOE_NAMES if Network.is_four else LANE_NAMES
 
 
 ## В команде нет людей, играет компьютер.
@@ -131,14 +196,11 @@ func is_bot(team: int) -> bool:
 
 
 func get_credits(team: int) -> int:
-	return red_credits if team == Team.RED else blue_credits
+	return balances[team]
 
 
 func refund(amount: int, team: int) -> void:
-	if team == Team.RED:
-		red_credits += amount
-	else:
-		blue_credits += amount
+	balances[team] += amount
 
 
 func pay(cost: int, team: int = Team.BLUE) -> bool:
@@ -151,10 +213,7 @@ func pay(cost: int, team: int = Team.BLUE) -> bool:
 ## Заработок: кредиты и заодно очки прокачки.
 func _earn(amount: int, team: int) -> void:
 	refund(amount, team)
-	if team == Team.RED:
-		red_earned += amount
-	else:
-		blue_earned += amount
+	sums[team] += amount
 
 
 ## Компьютер покупает защиту своей базы.
@@ -170,39 +229,60 @@ func buy_guard(item: String, team: int) -> bool:
 ## Премия за сбитого врага.
 func _reward(amount: int, team: int) -> void:
 	_earn(roundi(amount * (1.0 + _get_team_bonus("bounty", team))), team)
-	if team == Team.RED:
-		red_kills += 1
-	else:
-		blue_kills += 1
+	hits[team] += 1
+
+
+## Премию получает та команда, чей герой, башня или боец ближе всех к сбитому.
+func _reward_nearest(fallen: Node3D, amount: int) -> void:
+	var best: int = -1
+	var nearest: float = INF
+	for group: String in ["player", "turrets", "enemies", "core"]:
+		for node: Node3D in get_tree().get_nodes_in_group(group):
+			var away: float = node.global_position.distance_squared_to(fallen.global_position)
+			if away < nearest and node.team != fallen.team and node.health.is_alive():
+				nearest = away
+				best = node.team
+	if best >= 0:
+		_reward(amount, best)
 
 
 func get_free_points(hero: Player) -> int:
-	var sum: int = red_earned if hero.team == Team.RED else blue_earned
-	return HeroSkills.get_total_points(sum) - HeroSkills.get_spent(hero.skills)
+	return HeroSkills.get_total_points(sums[hero.team]) - HeroSkills.get_spent(hero.skills)
 
 
-## Экран показывает числа своей команды: он не знает, что их две.
+## Экран показывает числа своей команды: он не знает, что их несколько.
 func _show_own_numbers() -> void:
-	if not is_inside_tree() or Network.mode == Network.Mode.SERVER:
+	if not is_inside_tree() or Network.mode == Network.Mode.SERVER or balances.is_empty() or sums.is_empty() or hits.is_empty():
 		return
 	var team: int = get_team()
 	if credits != get_credits(team):
 		credits = get_credits(team)
-	earned = red_earned if team == Team.RED else blue_earned
-	kills = red_kills if team == Team.RED else blue_kills
+	earned = sums[team]
+	kills = hits[team]
 
 
 func _reset_numbers() -> void:
-	blue_credits = start_credits
-	red_credits = start_credits
-	blue_earned = 0
-	red_earned = 0
-	blue_kills = 0
-	red_kills = 0
+	var count: int = get_cores().size()
+	sums.resize(count)
+	sums.fill(0)
+	hits.resize(count)
+	hits.fill(0)
+	var start := PackedInt32Array()
+	start.resize(count)
+	start.fill(start_credits)
+	balances = start
+
+
+func _empty_queues() -> void:
+	_money.resize(get_cores().size())
+	_money.fill(0.0)
+	_queues.clear()
+	for home: Structure in get_cores():
+		_queues.append([])
 
 
 func _describe_cores() -> Array:
-	return [core.health.current, red_core.health.current]
+	return get_cores().map(func(home: Structure) -> int: return home.health.current)
 
 
 # --- Ход боя ---
@@ -219,16 +299,56 @@ func continue_endless() -> void:
 func _report_outcome() -> void:
 	if outcome == Outcome.NONE:
 		match_restarted.emit()
-	elif (outcome == Outcome.VICTORY) == (get_team() == Team.BLUE):
+	elif winner == get_team():
 		all_waves_cleared.emit()
 	else:
 		team_defeated.emit()
 
 
-func _finish(result: Outcome) -> void:
-	# Засчитываем только первую разрушенную базу.
-	if outcome == Outcome.NONE:
-		super(result)
+## Базовый класс считает потерю синей базы поражением. Здесь это решает _lose_core.
+func _finish(_result: Outcome) -> void:
+	pass
+
+
+## База разрушена: её башни и бойцы пропадают. Бой кончается, когда целой
+## осталась одна база или когда выбыли все живые игроки.
+func _lose_core(team: int) -> void:
+	if outcome != Outcome.NONE:
+		return
+	_reward_nearest(get_core(team), CORE_BOUNTY)
+	_queues[team].clear()
+	for id: int in get_own_towers(team):
+		_remove_tower.rpc(id, true)
+	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
+		if robot.team == team:
+			robot.health.take_damage(robot.health.maximum)
+	var left: Array = range(get_cores().size()).filter(is_standing)
+	var with_heroes: Array = left.filter(func(other: int) -> bool: return not is_bot(other))
+	if left.size() < 2 or with_heroes.is_empty():
+		left.sort_custom(func(a: int, b: int) -> bool: return get_core(a).health.current > get_core(b).health.current)
+		winner = left[0] if left else team
+		super._finish(Outcome.VICTORY)
+		return
+	# Отряды, которые шли к этой базе, выбирают новую цель.
+	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
+		if robot.team != team and robot.goal == get_core(team):
+			robot.goal = get_core(get_foe(robot.team, 0))
+			robot.route = [] as Array[Vector3]
+
+
+## У всех: сообщение о разрушенной базе.
+func _show_fall(team: int) -> void:
+	if Network.mode == Network.Mode.SERVER or outcome != Outcome.NONE or get_cores().size() == 2:
+		return
+	var text: String = "Наша база разрушена! Возрождений больше нет" if team == get_team() else tr("%s выбыли!") % tr(Team.NAMES[team])
+	get_tree().call_group("player_ui", "show_big", text)
+
+
+## Без базы герой возродиться не может.
+func _return_hero(hero: Player) -> void:
+	await get_tree().create_timer(get_respawn_time(hero), false).timeout
+	if is_instance_valid(hero) and is_standing(hero.team):
+		_revive(hero)
 
 
 func _schedule_next_wave() -> void:
@@ -244,11 +364,12 @@ func _start_next_wave() -> void:
 	if outcome != Outcome.NONE:
 		return
 	wave += 1
-	for team: int in [Team.BLUE, Team.RED]:
+	var lane: int = wave % get_lane_names().size()
+	for team in _queues.size():
 		for i in mini(2 + wave / 3, 5):
-			_queue_unit("spider", team, wave % 2)
+			_queue_unit("spider", team, lane)
 		for i in mini(1 + wave / 4, 3):
-			_queue_unit("robot", team, wave % 2)
+			_queue_unit("robot", team, lane)
 	# Башни понемногу чинятся сами.
 	for turret: Turret in get_tree().get_nodes_in_group("turrets"):
 		turret.health.current = mini(turret.health.current + ceili(turret.health.maximum * 0.25), turret.health.maximum)
@@ -257,7 +378,7 @@ func _start_next_wave() -> void:
 
 ## Слабая база разрушается первой, поэтому ничьих не бывает.
 func _drain_cores() -> void:
-	var cores: Array[Structure] = [core, red_core]
+	var cores: Array[Structure] = get_cores().filter(func(home: Structure) -> bool: return home.health.is_alive())
 	cores.shuffle()
 	cores.sort_custom(func(a: Structure, b: Structure) -> bool: return a.health.current < b.health.current)
 	for item: Structure in cores:
@@ -269,8 +390,10 @@ func _drain_cores() -> void:
 func stop_match() -> void:
 	super()
 	robots_per_wave.clear()
-	_queues = [[], []]
-	_money = [0.0, 0.0]
+	winner = -1
+	for post: Outpost in posts:
+		post.reset()
+	_empty_queues()
 	_reset_numbers()
 
 
@@ -289,6 +412,11 @@ func get_army_size(team: int) -> int:
 	return count
 
 
+## На четырёх базах отряды меньше: всего на карте их вдвое больше.
+static func get_army_limit() -> int:
+	return 14 if Network.is_four else ARMY_LIMIT
+
+
 func request_units(kind: String, lane: int) -> void:
 	_ask_units.rpc_id(1, kind, lane)
 
@@ -298,7 +426,7 @@ func _ask_units(kind: String, lane: int) -> void:
 	var peer: int = _get_asker()
 	if peer == 0:
 		return
-	if not UNITS.has(kind) or lane not in [0, 1] or not buy_units(kind, _get_team_of(peer), lane):
+	if not UNITS.has(kind) or lane < 0 or lane >= get_lane_names().size() or not is_standing(_get_team_of(peer)) or not buy_units(kind, _get_team_of(peer), lane):
 		_answer_buy.rpc_id(peer, kind, -1)
 
 
@@ -309,7 +437,7 @@ func get_unlock_left(kind: String) -> int:
 
 func buy_units(kind: String, team: int, lane: int) -> bool:
 	var count: int = UNITS[kind][1]
-	if outcome != Outcome.NONE or get_unlock_left(kind) > 0 or get_army_size(team) + count > ARMY_LIMIT or not pay(UNITS[kind][2], team):
+	if outcome != Outcome.NONE or get_unlock_left(kind) > 0 or get_army_size(team) + count > get_army_limit() or not pay(UNITS[kind][2], team):
 		return false
 	for i in count:
 		_queue_unit(kind, team, lane)
@@ -317,37 +445,39 @@ func buy_units(kind: String, team: int, lane: int) -> bool:
 
 
 func _queue_unit(kind: String, team: int, lane: int) -> void:
-	if get_army_size(team) < ARMY_LIMIT:
+	if is_standing(team) and get_army_size(team) < get_army_limit():
 		_queues[team].append([kind, lane])
 
 
 ## Бойцы выходят по одному, чтобы не толкаться в воротах.
 func _release_units() -> void:
-	for team: int in [Team.BLUE, Team.RED]:
+	for team in _queues.size():
 		if _queues[team].is_empty():
 			continue
 		var next: Array = _queues[team].pop_front()
 		_send_unit(next[0], team, next[1])
 
 
-## Где середина пути. У красных «слева» — это восток: они смотрят на юг.
+## Переводит место с точки зрения синих на сторону другой команды.
+static func to_side(point: Vector3, team: int) -> Vector3:
+	return point.rotated(Vector3.UP, Team.get_turn(team))
+
+
+## Середина пути: на двух базах отряд обходит центр слева или справа.
+## У красных «слева» — это восток: они смотрят на юг.
 func get_lane_point(team: int, lane: int) -> Vector3:
-	return Vector3(LANE_OFFSET * (-1.0 if lane == 0 else 1.0) * _get_side(team), 0.0, 0.0)
-
-
-## Синие на юге (плюс), красные на севере (минус).
-func _get_side(team: int) -> float:
-	return -1.0 if team == Team.RED else 1.0
+	return to_side(Vector3(LANE_OFFSET * (-1.0 if lane == 0 else 1.0), 0.0, 0.0), team)
 
 
 func _send_unit(kind: String, team: int, lane: int) -> void:
-	var gate := Vector3(get_lane_point(team, lane).x * 1.2, 0.0, 45.5 * _get_side(team))
-	var robot: Robot = _spawn_robot(gate, SCENES[kind], team)
-	robot.goal = get_core(Team.other(team))
+	var side: float = [-1.0, 1.0, [-1.0, 1.0].pick_random()][lane]
+	var robot: Robot = _spawn_robot(to_side(Vector3(gate.x * side, 0.0, gate.y), team), SCENES[kind], team)
+	robot.goal = get_core(get_foe(team, lane))
+	if not Network.is_four:
+		robot.route = [get_lane_point(team, lane)] as Array[Vector3]
 	robot.health.maximum = roundi(robot.health.maximum * (1.0 + unit_growth * maxi(wave - 1, 0)))
 	robot.health.restore()
-	robot.route = [get_lane_point(team, lane)] as Array[Vector3]
-	robot.health.died.connect(_reward.bind(robot.bounty, Team.other(team)))
+	robot.health.died.connect(_reward_nearest.bind(robot, robot.bounty))
 	if robot is Monster:
 		robot.called_help.connect(_send_unit_help.bind(team, lane))
 
@@ -375,8 +505,11 @@ func _on_robot_entered(node: Node) -> void:
 # --- Стройка ---
 
 func get_place_problem(point: Vector3, team: int = Team.BLUE) -> String:
-	if point.z * _get_side(team) < MIDDLE_GAP:
-		return "Строить можно только на своей половине"
+	var own: Vector3 = to_side(point, -team)
+	if own.z < MIDDLE_GAP or (Network.is_four and absf(own.x) > own.z):
+		return "Строить можно только на своей земле"
+	if not is_standing(team):
+		return "База разрушена"
 	var count: int = 0
 	for id: int in _towers:
 		count += int(_towers[id].turret.team == team)
@@ -402,7 +535,9 @@ func get_time_left() -> int:
 
 
 func get_progress_text() -> String:
-	return "Наша база: %d\nБаза врага: %d" % [get_own_core().health.current, get_core(Team.other(get_team())).health.current]
+	if Network.is_four:
+		return "Наша база: %d\nБаз осталось: %d" % [get_own_core().health.current, range(get_cores().size()).filter(is_standing).size()]
+	return "Наша база: %d\nБаза врага: %d" % [get_own_core().health.current, get_core(1 - get_team()).health.current]
 
 
 func get_summary() -> String:

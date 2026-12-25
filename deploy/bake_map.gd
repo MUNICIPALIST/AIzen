@@ -3,6 +3,7 @@ extends SceneTree
 ## и раскрашивает их. Запускай после того, как передвинул постройки:
 ## godot_console --headless --path . --script deploy/bake_map.gd -- defense
 ## godot_console --headless --path . --script deploy/bake_map.gd -- bases
+## godot_console --headless --path . --script deploy/bake_map.gd -- four
 
 const SIDE: int = 1024
 const GROUND := Color(0.115, 0.15, 0.185)
@@ -19,9 +20,10 @@ func _initialize() -> void:
 
 
 func _bake() -> void:
-	var is_bases: bool = "bases" in OS.get_cmdline_user_args()
+	var kind: String = OS.get_cmdline_user_args()[0]
+	Network.set_kind(kind)
 	await process_frame
-	Network.open_defense(self, is_bases)
+	Network.open_level(self)
 	# Столкновения уровня появляются не сразу.
 	for i in 60:
 		await physics_frame
@@ -33,9 +35,9 @@ func _bake() -> void:
 	await physics_frame
 	await physics_frame
 	var waves: DefenseWaves = current_scene.get_node("WaveManager")
-	var area: Rect2 = TacticalMap.BASES_AREA if is_bases else TacticalMap.get_area(waves)
+	var area: Rect2 = TacticalMap.get_area(waves) if Network.is_round() else TacticalMap.BASES_AREA
 	_measure(area)
-	var ground: ShaderMaterial = load("res://scenes/defense/snow_ground.tres" if is_bases else "res://scenes/defense/snow_ground_center.tres")
+	var ground: ShaderMaterial = load({"defense": "res://scenes/defense/snow_ground_center.tres", "bases": "res://scenes/defense/snow_ground.tres", "four": "res://scenes/defense/snow_ground_four.tres"}[kind])
 	var lanes: Image = (ground.get_shader_parameter("lanes") as Texture2D).get_image()
 	if lanes.is_compressed():
 		lanes.decompress()
@@ -51,7 +53,7 @@ func _bake() -> void:
 			if part.x >= 0.0 and part.y >= 0.0 and part.x < 1.0 and part.y < 1.0:
 				road = lanes.get_pixel(int(part.x * lanes.get_width()), int(part.y * lanes.get_height())).r
 			picture.set_pixel(x, y, _get_color(x, y, road))
-	var path: String = "res://assets/map/%s.png" % ("bases" if is_bases else "defense")
+	var path: String = "res://assets/map/%s.png" % kind
 	picture.save_png(path)
 	print("BAKED ", path, " ", area)
 	quit()

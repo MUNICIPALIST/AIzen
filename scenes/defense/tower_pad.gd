@@ -4,7 +4,8 @@ extends Marker3D
 ## Создаёт и убирает её DefenseWaves, сразу у всех игроков.
 
 const TURRET: PackedScene = preload("res://scenes/defense/turret.tscn")
-const WRECK: PackedScene = preload("res://scenes/enemies/robot_wreck.tscn")
+## Не preload: сцены ссылаются друг на друга по кругу, и он иногда даёт пустую.
+const WRECK: String = "res://scenes/enemies/robot_wreck.tscn"
 ## Высота основания: роботы на него не заходят.
 const HEIGHT: float = 0.4
 
@@ -39,7 +40,7 @@ func remove(is_destroyed: bool) -> void:
 	if not is_destroyed:
 		queue_free()
 		return
-	var wreck: Node3D = WRECK.instantiate()
+	var wreck: Node3D = (load(WRECK) as PackedScene).instantiate()
 	wreck.position.y = HEIGHT
 	add_child(wreck)
 	CameraShake.add(get_viewport().get_camera_3d(), global_position, 0.6)

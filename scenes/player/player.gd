@@ -234,10 +234,10 @@ func _ready() -> void:
 	_collision.shape = _collision.shape.duplicate()
 	_blaster.team = team
 	_blaster.owner_title = get_title()
-	if team == Team.RED:
-		# База красных на севере: сразу смотрим на поле боя.
-		_camera_pivot.rotation.y = PI
-		_visual.rotation.y = PI
+	if Network.is_bases:
+		# Сразу смотрим на поле боя, где бы ни стояла своя база.
+		_camera_pivot.rotation.y = Team.get_turn(team)
+		_visual.rotation.y = Team.get_turn(team)
 	# Камера не должна упираться в самого героя.
 	_spring_arm.add_excluded_object(get_rid())
 	_free_shoulder_offset = shoulder_offset
