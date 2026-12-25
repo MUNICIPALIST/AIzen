@@ -427,7 +427,9 @@ func _explode(point: Vector3, size: float, radius: float, damage: int, hero_dama
 	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
 		var distance: float = robot.get_aim_point().distance_to(point)
 		if robot.team != _hero.team and robot.health.is_alive() and distance < radius:
+			robot.feel_hit(Robot.Part.BLAST, point.direction_to(robot.get_aim_point()), damage)
 			robot.take_damage(roundi(damage * lerpf(1.0, 0.5, distance / radius)))
+	Cover.hurt_all(get_tree(), point, radius * 0.7, damage)
 	Team.hurt_others(get_tree(), point, radius, _hero.team, hero_damage, damage / 2, damage / 3)
 
 

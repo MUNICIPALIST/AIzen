@@ -27,6 +27,8 @@ func play(point: Vector3, size: float) -> void:
 	CameraShake.add(get_viewport().get_camera_3d(), point, 0.55 * size)
 	if size > 1.8:
 		$Sound.stream = BIG_SOUND
+	if size >= 0.6:
+		GroundMarks.add_crater(self, point, size)
 	$Sparks.restart()
 	$Snow.restart()
 	$Sound.pitch_scale = randf_range(0.9, 1.1) / sqrt(size)

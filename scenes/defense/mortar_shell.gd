@@ -17,6 +17,8 @@ var hero_damage: int = 0
 var shooter_title: String = "Взрыв"
 ## Кто стрелял: своих взрыв не трогает.
 var team: int = Team.BLUE
+## Граната отбрасывает мобов, а башня — нет: иначе они бы не дошли.
+var has_push: bool = false
 
 var _from: Vector3
 var _to: Vector3
@@ -61,10 +63,14 @@ func _explode() -> void:
 		if robot == null or robot.team == team or not robot.health.is_alive() or robot.is_flying:
 			continue
 		if robot.global_position.distance_to(_to) < radius:
+			if has_push:
+				robot.feel_hit(Robot.Part.BLAST, _to.direction_to(robot.get_aim_point()), _damage)
 			robot.take_damage(_damage)
 	if is_real and hero_damage > 0:
 		Team.hurt_by_mob(get_tree(), _to, radius, team, hero_damage, shooter_title)
 	elif is_real:
 		Team.hurt_others(get_tree(), _to, radius, team, _damage / 2, _damage, _damage)
+	if is_real:
+		Cover.hurt_all(get_tree(), _to, radius * 0.7, maxi(_damage, hero_damage * 6))
 	Blast.burst(get_parent(), _to, radius / RADIUS)
 	queue_free()

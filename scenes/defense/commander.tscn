@@ -139,7 +139,22 @@ theme_override_styles/background = SubResource("bar_bg")
 theme_override_styles/fill = SubResource("bar_boss")
 show_percentage = false
 
-[node name="Label" type="Label" parent="UI/BossBar"]
+[node name="PhaseOne" type="ColorRect" parent="UI/BossBar"]
+unique_name_in_owner = true
+offset_right = 3.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0.8)
+
+[node name="PhaseTwo" type="ColorRect" parent="UI/BossBar"]
+unique_name_in_owner = true
+offset_right = 3.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0.8)
+
+[node name="BossLabel" type="Label" parent="UI/BossBar"]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
@@ -178,7 +193,7 @@ offset_right = 480.0
 offset_bottom = -20.0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
 theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 16
 horizontal_alignment = 1
 vertical_alignment = 2
 

@@ -1,0 +1,262 @@
+class_name MapDressing
+extends Node3D
+## Доводит карту до ума при запуске: потёртый металл вместо гладкой краски,
+## сугробы у стен, камни, хлам и кабели на земле. Столкновений у этого нет.
+## Всё расставляется по зерну: у всех игроков карта одинаковая.
+
+const WORN: Shader = preload("res://scenes/defense/worn.gdshader")
+const MASK: Texture2D = preload("res://assets/models/shared/worn_mask.png")
+const NORMAL: Texture2D = preload("res://assets/models/shared/worn_normal.png")
+const SNOW_NORMAL: Texture2D = preload("res://assets/models/snow_base/textures/snow_02_normal.jpg")
+const CLUTTER: PackedScene = preload("res://assets/models/shared/clutter.glb")
+const SNOW: Material = preload("res://scenes/defense/snow_drift.tres")
+const STONE: Material = preload("res://scenes/defense/stone.tres")
+## Цвет, металл, шероховатость, потёртость по имени материала модели.
+const LOOKS: Dictionary[String, Array] = {
+	"t_paint": [Color(0.5, 0.53, 0.55), 0.1, 0.55, 1.0],
+	"t_metal": [Color(0.13, 0.14, 0.16), 0.5, 0.55, 0.55],
+	"t_steel": [Color(0.4, 0.42, 0.45), 0.9, 0.36, 0.7],
+	"t_accent": [Color(0.72, 0.4, 0.06), 0.1, 0.5, 1.2],
+	"t_orange": [Color(0.75, 0.28, 0.06), 0.1, 0.5, 1.2],
+}
+## Краска у разных построек разная, чтобы карта не была одного цвета.
+const PAINTS: Array[Color] = [
+	Color(0.6, 0.63, 0.65), Color(0.32, 0.42, 0.49), Color(0.53, 0.49, 0.39),
+]
+## Вещи, которые крутятся: рисунок по миру на них поплыл бы.
+const MOVING: Array[String] = ["Ring", "Spin", "Field", "Dish"]
+const FAR: float = 55.0
+
+@export var seed_value: int = 7
+## Прямоугольник карты: половина ширины и половина длины.
+@export var half_size := Vector2(48, 48)
+@export var stones: int = 260
+## Что обложить снегом.
+@export var snowy: Array[Node3D] = []
+## Что перекрасить.
+@export var roots: Array[Node3D] = []
+## Между чем протянуть кабели: пары точек на земле.
+@export var cables: PackedVector2Array = []
+
+var _random := RandomNumberGenerator.new()
+var _materials: Dictionary = {}
+var _batches: Dictionary = {}
+var _meshes: Dictionary = {}
+
+
+func _ready() -> void:
+	if Network.mode == Network.Mode.SERVER:
+		return
+	_random.seed = seed_value
+	var clutter: Node = CLUTTER.instantiate()
+	for mesh: MeshInstance3D in clutter.find_children("*", "MeshInstance3D", true, false):
+		_meshes[String(mesh.name)] = mesh.mesh
+	clutter.free()
+	for root in roots:
+		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			_wear(mesh)
+	# Невидимые стены карты появляются не в первом кадре.
+	for i in 3:
+		await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	for root in snowy:
+		for child in root.get_children():
+			_pile_snow(child as Node3D)
+	_scatter_stones()
+	for i in range(0, cables.size() - 1, 2):
+		_lay_cable(cables[i], cables[i + 1])
+	_flush()
+
+
+## Меняет гладкую краску на потёртую.
+func _wear(mesh: MeshInstance3D) -> void:
+	for word in MOVING:
+		if word in String(mesh.name) or word in String(mesh.get_parent().name):
+			return
+	var place: Vector3 = mesh.global_position
+	var paint: int = absi(int(place.x * 7.3 + place.z * 3.1)) % PAINTS.size()
+	var is_changed: bool = false
+	for i in mesh.mesh.get_surface_count():
+		var material: Material = mesh.mesh.surface_get_material(i)
+		if material == null:
+			continue
+		var kind: String = material.resource_name
+		if kind.is_empty():
+			kind = material.resource_path.get_file().get_basename()
+		if LOOKS.has(kind):
+			var own := material as StandardMaterial3D
+			var tint: Color = own.albedo_color if own and kind in ["t_accent", "t_orange"] else Color.BLACK
+			mesh.set_surface_override_material(i, _get_worn(kind, paint, tint))
+			is_changed = true
+	# Снег уже есть в самом материале: второй слой не нужен.
+	if is_changed:
+		mesh.material_overlay = null
+
+
+func _get_worn(kind: String, paint: int, own := Color.BLACK, snow: float = 1.0) -> ShaderMaterial:
+	var key: String = "%s %d %s %.1f" % [kind, paint if kind == "t_paint" else 0, own, snow]
+	if not _materials.has(key):
+		var look: Array = LOOKS[kind]
+		var material := ShaderMaterial.new()
+		material.shader = WORN
+		material.set_shader_parameter("tint", PAINTS[paint] if kind == "t_paint" else look[0] if own == Color.BLACK else own.darkened(0.25))
+		material.set_shader_parameter("snow", snow)
+		material.set_shader_parameter("metal", look[1])
+		material.set_shader_parameter("roughness", look[2])
+		material.set_shader_parameter("wear", look[3])
+		material.set_shader_parameter("mask_texture", MASK)
+		material.set_shader_parameter("normal_texture", NORMAL)
+		material.set_shader_parameter("snow_normal", SNOW_NORMAL)
+		_materials[key] = material
+	return _materials[key]
+
+
+## Наметает снег у подножия вещи: без него она будто висит над землёй.
+func _pile_snow(thing: Node3D) -> void:
+	if thing == null or not thing.visible:
+		return
+	var box := AABB()
+	var has_box: bool = false
+	var meshes: Array[Node] = thing.find_children("*", "MeshInstance3D", true, false)
+	if thing is MeshInstance3D:
+		meshes.append(thing)
+	var to_thing: Transform3D = thing.global_transform.affine_inverse()
+	for mesh: MeshInstance3D in meshes:
+		if mesh.mesh == null:
+			continue
+		var part: AABB = to_thing * mesh.global_transform * mesh.mesh.get_aabb()
+		box = box.merge(part) if has_box else part
+		has_box = true
+	if not has_box:
+		return
+	var bottom: Vector3 = thing.global_transform * Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	var size: Vector3 = box.size * thing.global_transform.basis.get_scale()
+	if bottom.y > 0.35 or size.y < 0.3 or maxf(size.x, size.z) < 0.4 or maxf(size.x, size.z) > 22.0:
+		return
+	var basis: Basis = thing.global_transform.basis.orthonormalized()
+	var count: int = clampi(int((size.x + size.z) * 0.7), 1, 9)
+	for i in count:
+		# Точка на краю основания.
+		var along: float = _random.randf_range(-0.5, 0.5)
+		var side: float = signf(_random.randf() - 0.5)
+		var edge := Vector3(along * size.x, 0, side * size.z * 0.5)
+		if _random.randf() < size.z / (size.x + size.z):
+			edge = Vector3(side * size.x * 0.5, 0, along * size.z)
+		var spot: Vector3 = bottom + basis * edge
+		spot.y = 0.0
+		var wide: float = _random.randf_range(0.5, 1.0) * clampf(size.y * 0.6, 0.4, 1.9)
+		_add("Drift%d" % _random.randi_range(0, 2), spot, _random.randf() * TAU, Vector3(wide * 1.3, wide * _random.randf_range(0.1, 0.24), wide))
+	# Рядом с крупными вещами лежит всякий хлам.
+	if thing.is_in_group("covers") or size.x > 5.0:
+		for i in _random.randi_range(0, 2):
+			var out: Vector3 = basis * Vector3(_random.randf_range(-0.6, 0.6) * size.x, 0, signf(_random.randf() - 0.5) * (size.z * 0.5 + _random.randf_range(0.4, 1.0)))
+			var spot: Vector3 = Vector3(bottom.x, 0, bottom.z) + out
+			if _is_free(spot, 0.5):
+				var kind: String = ["Pallet", "Cans", "Toolbox", "Scrap", "Panel", "Pipes", "Scrap", "Beacon"][_random.randi_range(0, 7)]
+				_add(kind, spot, _random.randf() * TAU, Vector3.ONE)
+
+
+func _scatter_stones() -> void:
+	for i in stones:
+		var spot := Vector3(_random.randf_range(-1, 1) * half_size.x, 0, _random.randf_range(-1, 1) * half_size.y)
+		# У базы чисто: там ходят и строят.
+		if spot.length() < 15.0 or not _is_free(spot, 0.3):
+			continue
+		# Камни лежат кучками: один побольше и крошка вокруг.
+		var big: float = _random.randf_range(0.25, 0.8)
+		for k in _random.randi_range(1, 4):
+			var away := Vector3(_random.randfn(0, 0.5), 0, _random.randfn(0, 0.5)) * float(k > 0)
+			var size: float = big if k == 0 else big * _random.randf_range(0.25, 0.8)
+			_add("Stone%d" % _random.randi_range(0, 3), spot + away, _random.randf() * TAU, Vector3.ONE * size)
+		if _random.randf() < 0.35:
+			_add("Drift%d" % _random.randi_range(0, 2), spot, _random.randf() * TAU, Vector3(big * 3.4, big * 0.32, big * 2.6))
+
+
+func _is_free(spot: Vector3, radius: float) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = radius
+	query.shape = ball
+	query.transform.origin = spot + Vector3.UP * (radius + 0.15)
+	query.collision_mask = 1
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+## Кабель по земле: лежит неровно, как брошенный.
+func _lay_cable(from: Vector2, to: Vector2) -> void:
+	var length: float = from.distance_to(to)
+	var steps: int = maxi(int(length / 0.45), 4)
+	var side: Vector2 = (to - from).normalized().orthogonal()
+	var phase: float = _random.randf() * TAU
+	var points: Array[Vector3] = []
+	for i in steps + 1:
+		var part: float = float(i) / steps
+		var bend: float = sin(part * PI) * (sin(part * length * 0.45 + phase) * 0.7 + sin(part * length * 1.3 + phase * 2.0) * 0.22)
+		var flat: Vector2 = from.lerp(to, part) + side * bend
+		points.append(Vector3(flat.x, 0.03, flat.y))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SIDES: int = 6
+	for i in points.size():
+		var ahead: Vector3 = (points[mini(i + 1, steps)] - points[maxi(i - 1, 0)]).normalized()
+		var right: Vector3 = ahead.cross(Vector3.UP).normalized()
+		for k in SIDES:
+			var angle: float = TAU * k / SIDES
+			var out: Vector3 = right * cos(angle) + Vector3.UP * sin(angle)
+			tool.set_normal(out)
+			tool.add_vertex(points[i] + out * 0.05)
+		if i > 0:
+			for k in SIDES:
+				var a: int = (i - 1) * SIDES + k
+				var b: int = (i - 1) * SIDES + (k + 1) % SIDES
+				for index: int in [a, a + SIDES, b, b, a + SIDES, b + SIDES]:
+					tool.add_index(index)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = tool.commit()
+	mesh.material_override = _get_worn("t_metal", 0, Color.BLACK, 0.0)
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh.visibility_range_end = FAR
+	add_child(mesh)
+
+
+## Записывает вещь в очередь: одинаковые рисуются одним махом.
+func _add(kind: String, spot: Vector3, turn: float, size: Vector3) -> void:
+	# Карта разбита на квадраты, чтобы не рисовать то, что за спиной.
+	var key := [kind, floori(spot.x / 24.0), floori(spot.z / 24.0)]
+	if not _batches.has(key):
+		_batches[key] = [] as Array[Transform3D]
+	_batches[key].append(Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(size), spot))
+
+
+func _flush() -> void:
+	for key: Array in _batches:
+		var places: Array[Transform3D] = _batches[key]
+		var kind: String = key[0]
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = _dress_mesh(kind)
+		multi.instance_count = places.size()
+		for i in places.size():
+			multi.set_instance_transform(i, places[i])
+		var instance := MultiMeshInstance3D.new()
+		instance.multimesh = multi
+		instance.visibility_range_end = 90.0 if kind.begins_with("Drift") else FAR
+		if kind.begins_with("Drift") or kind.begins_with("Stone"):
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(instance)
+	_batches.clear()
+
+
+func _dress_mesh(kind: String) -> Mesh:
+	var mesh: Mesh = _meshes[kind]
+	if kind.begins_with("Drift"):
+		mesh.surface_set_material(0, SNOW)
+	elif kind.begins_with("Stone"):
+		mesh.surface_set_material(0, STONE)
+	else:
+		for i in mesh.get_surface_count():
+			var name_of: String = mesh.surface_get_material(i).resource_name
+			if LOOKS.has(name_of):
+				mesh.surface_set_material(i, _get_worn(name_of, i % PAINTS.size(), Color.BLACK, 0.0))
+	return mesh

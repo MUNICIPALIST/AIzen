@@ -68,6 +68,12 @@ layout_mode = 2
 focus_mode = 0
 text = "Тряска камеры"
 
+[node name="Voice" type="CheckButton" parent="Center/Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Голос в бою"
+
 [node name="SharpnessLabel" type="Label" parent="Center/Panel/Box"]
 unique_name_in_owner = true
 layout_mode = 2

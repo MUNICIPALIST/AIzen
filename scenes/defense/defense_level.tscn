@@ -1,5 +1,9 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scenes/defense/battle_sound.gd" id="battle_sound"]
+[ext_resource type="PackedScene" path="res://scenes/defense/boon_menu.tscn" id="boon_menu"]
+[ext_resource type="PackedScene" path="res://scenes/defense/weather.tscn" id="weather"]
+[ext_resource type="Script" path="res://scenes/defense/map_dressing.gd" id="dressing"]
 [ext_resource type="PackedScene" path="res://scenes/covers/cover_low.tscn" id="cov_low"]
 [ext_resource type="PackedScene" path="res://scenes/covers/cover_high.tscn" id="cov_high"]
 [ext_resource type="PackedScene" path="res://scenes/covers/crates.tscn" id="cov_crates"]
@@ -73,26 +77,30 @@ shader = ExtResource("e30")
 sky_material = SubResource("sky_m")
 
 [sub_resource type="Environment" id="env"]
+resource_local_to_scene = true
 background_mode = 2
 sky = SubResource("sky")
 ambient_light_source = 3
 ambient_light_color = Color(0.62, 0.74, 0.95, 1)
 ambient_light_sky_contribution = 0.4
-ambient_light_energy = 0.75
+ambient_light_energy = 0.5
 reflected_light_source = 2
 tonemap_mode = 2
-tonemap_white = 1.6
+tonemap_white = 4.0
 glow_enabled = true
 glow_intensity = 0.6
 glow_hdr_threshold = 1.2
 fog_enabled = true
 fog_light_color = Color(0.66, 0.74, 0.86, 1)
 fog_sun_scatter = 0.25
-fog_density = 0.0055
+fog_density = 0.0075
+fog_height = 1.0
+fog_height_density = 0.09
+fog_aerial_perspective = 0.35
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_contrast = 1.06
-adjustment_saturation = 1.12
+adjustment_contrast = 1.1
+adjustment_saturation = 1.02
 
 [sub_resource type="Gradient" id="fg"]
 offsets = PackedFloat32Array(0, 1)
@@ -311,8 +319,8 @@ environment = SubResource("env")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-27, -128, 0)
 shadow_enabled = true
-light_color = Color(1, 0.84, 0.68, 1)
-light_energy = 1.5
+light_color = Color(1, 0.76, 0.54, 1)
+light_energy = 2.3
 directional_shadow_mode = 1
 directional_shadow_max_distance = 80.0
 
@@ -1910,7 +1918,9 @@ transform = Transform3D(0.74189, 0, 0.11000, 0, 0.75000, 0, -0.11000, 0, 0.74189
 [node name="Core" parent="Pads" instance=ExtResource("core")]
 position = Vector3(0, 0, 0)
 
-[node name="Music" type="AudioStreamPlayer" parent="."]
+[node name="Music" type="AudioStreamPlayer" parent="." node_paths=PackedStringArray("waves")]
+script = ExtResource("battle_sound")
+waves = NodePath("../WaveManager")
 process_mode = 3
 stream = ExtResource("music")
 volume_db = -17.0
@@ -2261,6 +2271,24 @@ rotation = Vector3(0, 1.1785, 0)
 
 [node name="Target" parent="Gadgets/JumpPad5" index="3"]
 position = Vector3(0, 0, -15.69)
+
+[node name="Dressing" type="Node3D" parent="." node_paths=PackedStringArray("roots", "snowy")]
+script = ExtResource("dressing")
+snowy = [NodePath("../Decor"), NodePath("../Covers")]
+half_size = Vector2(48, 48)
+stones = 260
+roots = [NodePath("../Decor"), NodePath("../Covers"), NodePath("../Gadgets"), NodePath("../Pads"), NodePath("../WaveManager")]
+cables = PackedVector2Array(-3.00, -9.00, -4.90, -20.00, -4.90, -20.00, 4.90, -31.00, -5.10, -20.00, -4.90, -42.00, 3.00, -9.00, 5.10, -31.00, 6.29, -7.10, 14.87, -14.24, 14.87, -14.24, 29.30, -11.26, 14.77, -14.42, 33.92, -25.24, 9.29, -1.90, 29.40, -11.08, 9.29, 1.90, 19.77, 5.76, 19.77, 5.76, 24.40, 19.74, 19.87, 5.58, 38.82, 16.76, 6.29, 7.10, 24.30, 19.92, 3.00, 9.00, 4.90, 20.00, 4.90, 20.00, -4.90, 31.00, 5.10, 20.00, 4.90, 42.00, -3.00, 9.00, -5.10, 31.00, -6.29, 7.10, -14.87, 14.24, -14.87, 14.24, -29.30, 11.26, -14.77, 14.42, -33.92, 25.24, -9.29, 1.90, -29.40, 11.08, -9.29, -1.90, -19.77, -5.76, -19.77, -5.76, -24.40, -19.74, -19.87, -5.58, -38.82, -16.76, -6.29, -7.10, -24.30, -19.92)
+
+[node name="Weather" parent="." node_paths=PackedStringArray("waves", "environment", "sun", "snowfall", "wind") instance=ExtResource("weather")]
+waves = NodePath("../WaveManager")
+environment = NodePath("../WorldEnvironment")
+sun = NodePath("../Sun")
+snowfall = NodePath("../Snowfall")
+wind = NodePath("../Wind")
+
+[node name="BoonMenu" parent="." node_paths=PackedStringArray("waves") instance=ExtResource("boon_menu")]
+waves = NodePath("../WaveManager")
 
 [node name="Heroes" type="Node3D" parent="."]
 

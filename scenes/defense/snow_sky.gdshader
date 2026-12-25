@@ -4,6 +4,7 @@ shader_type sky;
 uniform vec3 zenith : source_color = vec3(0.12, 0.24, 0.46);
 uniform vec3 middle : source_color = vec3(0.42, 0.56, 0.74);
 uniform vec3 glow : source_color = vec3(1.0, 0.62, 0.38);
+uniform vec3 clouds : source_color = vec3(0.82, 0.86, 0.94);
 uniform vec3 mountains : source_color = vec3(0.36, 0.46, 0.62);
 uniform vec3 planet_direction = vec3(0.5, 0.4, -0.76);
 
@@ -46,7 +47,7 @@ void sky() {
 	if (d.y > 0.02) {
 		vec2 c = d.xz / (d.y + 0.12);
 		float cloud = smoothstep(0.48, 0.78, fbm(c * 1.1 + TIME * 0.004));
-		color = mix(color, mix(vec3(0.82, 0.86, 0.94), glow * 1.15, exp(-h * 4.0) * 0.6), cloud * 0.6 * smoothstep(0.02, 0.2, d.y));
+		color = mix(color, mix(clouds, glow * 1.15, exp(-h * 4.0) * 0.6), cloud * 0.6 * smoothstep(0.02, 0.2, d.y));
 	}
 
 	// Два ряда гор.
@@ -56,6 +57,6 @@ void sky() {
 	float near = 0.02 + 0.12 * fbm(ring * 9.0 + 31.0);
 	color = mix(color, mix(mountains, middle, 0.45), smoothstep(far + 0.004, far, d.y));
 	float ridge = fbm(vec2(angle * 14.0, d.y * 30.0));
-	color = mix(color, mix(mountains * 0.75, vec3(0.85, 0.9, 1.0), smoothstep(0.45, 0.6, ridge)), smoothstep(near + 0.003, near, d.y) * 0.8);
+	color = mix(color, mix(mountains * 0.75, clouds * 1.05, smoothstep(0.45, 0.6, ridge)), smoothstep(near + 0.003, near, d.y) * 0.8);
 	COLOR = color;
 }

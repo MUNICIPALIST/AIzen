@@ -26,6 +26,9 @@ class Hit:
 	var damage: float = 0.0
 	var is_head: bool = false
 	var point: Vector3
+	## Во что попали и куда толкает: см. Robot.feel_hit.
+	var part: int = Robot.Part.BODY
+	var push: Vector3
 
 ## Чем стреляем. Сам бластер описан в data/blaster.tres.
 @export var weapon: WeaponData
@@ -54,6 +57,9 @@ var _cooldown: float = 0.0
 var _has_hit_robot: bool = false
 var _hits: Dictionary[Object, Hit] = {}
 ## Недобранная доля урона и тот, кому она причитается.
+## Усиления героя. У башен и роботов их нет.
+var boons: HeroBoons
+var is_last_shot: bool = false
 var _rest: float = 0.0
 var _rest_owner: int = 0
 var _flash_tween: Tween
@@ -139,7 +145,7 @@ func _shoot_ray(from: Vector3, direction: Vector3, barrel_tip: Vector3, exclude:
 		if hit.is_empty():
 			break
 		_add_hit(hit.collider, from, hit.position)
-		if i == weapon.pierce - 1 or hit.collider is EnergyDome or not hit.collider.has_method("take_damage"):
+		if i == weapon.pierce - 1 or hit.collider is EnergyDome or hit.collider is Cover or not hit.collider.has_method("take_damage"):
 			end = hit.position
 			break
 		_spawn_impact(hit.position, hit.normal)
@@ -150,7 +156,7 @@ func _shoot_ray(from: Vector3, direction: Vector3, barrel_tip: Vector3, exclude:
 	show_shot(barrel_tip, end, not hit.is_empty(), normal, is_first)
 	if hit and hit.collider is EnergyDome:
 		hit.collider.show_hit(end)
-	if hit and not hit.collider.has_method("take_damage") and Impact.is_visible_here():
+	if hit and (hit.collider is Cover or not hit.collider.has_method("take_damage")) and Impact.is_visible_here():
 		Impact.leave_mark(get_tree().current_scene, end, normal, weapon.beam_width)
 	fired.emit(end, not hit.is_empty(), normal)
 
@@ -165,7 +171,12 @@ func _blast(center: Vector3) -> void:
 		var hit := Hit.new()
 		hit.damage = weapon.damage * weapon.damage_factor * lerpf(1.0, 0.45, distance / (weapon.blast_radius + 0.5))
 		hit.point = robot.get_aim_point()
+		hit.part = Robot.Part.BLAST
+		hit.push = center.direction_to(robot.get_aim_point())
 		_hits[robot] = hit
+	for cover: Node in get_tree().get_nodes_in_group("covers"):
+		if cover is Cover and cover not in _hits and cover.global_position.distance_to(center) < weapon.blast_radius + 1.0:
+			cover.take_damage(roundi(weapon.damage * 2.0))
 	for barrel: ExplosiveBarrel in get_tree().get_nodes_in_group("barrels"):
 		if barrel not in _hits and barrel.global_position.distance_to(center) < weapon.blast_radius:
 			barrel.take_damage(barrel.toughness)
@@ -211,6 +222,9 @@ func _add_hit(target: Object, from: Vector3, point: Vector3) -> void:
 	hit.damage += damage
 	hit.is_head = hit.is_head or is_head
 	hit.point = point
+	hit.push = from.direction_to(point)
+	if victim is Robot and not is_head:
+		hit.part = victim.get_part(point)
 
 
 func _get_falloff(distance: float) -> float:
@@ -232,6 +246,8 @@ func _hurt(victim: Object, hit: Hit) -> void:
 	var is_deadly: bool = hit.damage >= DEADLY
 	if victim is Robot and not is_deadly:
 		hit.damage *= damage_bonus * (1.0 if victim.is_head_deadly else giant_bonus)
+		if boons:
+			hit.damage *= boons.get_factor(victim, hit.part, hit.is_head, is_last_shot)
 	var is_critical: bool = victim is Robot and not is_deadly and randf() < crit_chance
 	if is_critical:
 		hit.damage *= crit_power
@@ -254,12 +270,19 @@ func _hurt(victim: Object, hit: Hit) -> void:
 		elif victim is Player:
 			victim.take_damage(damage, Player.Source.SHOT, owner_title)
 		else:
+			# Взрыв сначала толкает: тогда и погибший отлетит.
+			if hit.part == Robot.Part.BLAST:
+				victim.feel_hit(hit.part, hit.push, damage)
 			victim.take_damage(damage)
+			if victim is Robot and hit.part != Robot.Part.BLAST:
+				victim.feel_hit(hit.part, hit.push, damage)
 	if victim is Robot:
 		_has_hit_robot = true
 	if victim is Robot or victim is Player:
 		_show_number(hit, damage, is_critical, is_kill)
 	hit_confirmed.emit(is_kill, hit.is_head)
+	if boons and victim is Robot and damage > 0:
+		boons.on_hit(victim, damage, is_kill, hit.is_head)
 
 
 ## Число у места попадания: белое — тело, красное — голова, оранжевое — крит.

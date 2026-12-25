@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scenes/player/hero_boons.gd" id="boons"]
 [ext_resource type="Script" path="res://scenes/player/player.gd" id="1_player"]
 [ext_resource type="PackedScene" path="res://scenes/player/hero_abilities.tscn" id="abilities"]
 [ext_resource type="PackedScene" path="res://scenes/weapons/blaster.tscn" id="2_blaster"]
@@ -24,6 +25,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/hero_step.wav" id="snd_hero_step"]
 [ext_resource type="AudioStream" path="res://assets/audio/hero_jump.wav" id="snd_hero_jump"]
 [ext_resource type="AudioStream" path="res://assets/audio/hero_land.wav" id="snd_hero_land"]
+[ext_resource type="Script" path="res://scenes/player/hero_moves.gd" id="moves"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -112,6 +114,12 @@ physics_interpolation_mode = 2
 visible = false
 cast_shadow = 0
 mesh = SubResource("Mesh_pointer")
+
+[node name="Moves" type="Node" parent="."]
+script = ExtResource("moves")
+
+[node name="Boons" type="Node" parent="."]
+script = ExtResource("boons")
 
 [node name="Climb" type="Node" parent="."]
 script = ExtResource("16_climb")

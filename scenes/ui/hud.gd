@@ -2,12 +2,20 @@ extends CanvasLayer
 ## Показывает здоровье, волну, очки и красную вспышку при уроне.
 
 @onready var _health_bar: ProgressBar = $HealthBar
-@onready var _damage_flash: ColorRect = $DamageFlash
+@onready var _damage_flash: ColorRect = $Back/DamageFlash
 @onready var _wave_label: Label = $WaveLabel
 @onready var _score_label: Label = $ScoreLabel
 @onready var _announcement: Label = $Announcement
 
+## Столько секунд между убийствами, чтобы они считались подряд.
+const CHAIN_TIME: float = 2.5
+const CHAIN_WORDS: Array[String] = ["", "", "Двойное!", "Тройное!", "Мясорубка!", "Неудержимый!"]
+
 var _hero: Player
+var _chain: int = 0
+var _last_kill: float = -10.0
+var _news_tween: Tween
+var _last_threat: float = -10.0
 var _last_health: int
 var _flash_tween: Tween
 var _announce_tween: Tween
@@ -44,6 +52,8 @@ func watch(player: Player) -> void:
 	# он просто сообщает, что здоровье изменилось.
 	player.health.changed.connect(_on_health_changed)
 	player.hit_confirmed.connect(_on_hit_confirmed)
+	player.threat_felt.connect(_on_threat_felt)
+	_show_health(player.health.current, player.health.maximum)
 	if Network.is_online():
 		player.health.revived.connect(_announce.bind("Снова в бою!"))
 		_announce("Приготовься!")
@@ -53,6 +63,8 @@ func watch(player: Player) -> void:
 func _process(_delta: float) -> void:
 	if not is_instance_valid(_hero):
 		return
+	var arsenal: Arsenal = get_tree().get_first_node_in_group("arsenal")
+	$Back/WeaponPanel.visible = arsenal != null and arsenal.is_bar_visible()
 	var ammo: int = _hero.gun.get_ammo()
 	var magazine: int = _hero.get_weapon().magazine
 	var label: Label = $Crosshair/AmmoLabel
@@ -90,13 +102,69 @@ func dazzle() -> void:
 func _on_health_changed(current: int, maximum: int) -> void:
 	_health_bar.max_value = maximum
 	_health_bar.value = current
+	_show_health(current, maximum)
 	if current < _last_health:
 		_flash()
+		_guess_threat()
 		$HurtSound.play()
 	_last_health = current
 
 
+func _show_health(current: int, maximum: int) -> void:
+	var part: float = float(current) / maxi(maximum, 1)
+	var label: Label = $HealthPanel/HealthLabel
+	label.text = "%d / %d" % [current, maximum]
+	var is_low: bool = part <= 0.35
+	label.modulate = Color(1.0, 0.4, 0.3) if is_low else Color.WHITE
+	$HealthPanel.accent = Color(1.0, 0.25, 0.15) if is_low else Color(0.33, 0.8, 1.0)
+	var look: ShaderMaterial = _damage_flash.material
+	look.set_shader_parameter("danger", clampf((0.35 - part) / 0.35, 0.0, 1.0) if current > 0 else 0.0)
+
+
+## Дуга у прицела с той стороны, откуда прилетело.
+func _on_threat_felt(from: Vector3) -> void:
+	_last_threat = Time.get_ticks_msec() * 0.001
+	$Crosshair.show_threat(from)
+
+
+## Кто ударил, неизвестно (например, по сети): показываем на ближайшего врага.
+func _guess_threat() -> void:
+	if Time.get_ticks_msec() * 0.001 - _last_threat < 0.4 or not is_instance_valid(_hero):
+		return
+	var nearest: Robot = null
+	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
+		if robot.team != _hero.team and robot.health.is_alive() and (nearest == null or robot.global_position.distance_squared_to(_hero.global_position) < nearest.global_position.distance_squared_to(_hero.global_position)):
+			nearest = robot
+	if nearest and nearest.global_position.distance_to(_hero.global_position) < 20.0:
+		$Crosshair.show_threat(nearest.global_position)
+
+
+## Короткая новость под прицелом: серия убийств, груз, усиление.
+func show_news(text: String, color: Color = Color.WHITE) -> void:
+	var label: Label = $News
+	label.text = text
+	label.modulate = color
+	label.pivot_offset = label.size * 0.5
+	label.scale = Vector2.ONE * 1.35
+	if _news_tween:
+		_news_tween.kill()
+	_news_tween = create_tween()
+	_news_tween.tween_property(label, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_news_tween.tween_interval(1.1)
+	_news_tween.tween_property(label, "modulate:a", 0.0, 0.4)
+
+
+func _count_chain() -> void:
+	var now: float = Time.get_ticks_msec() * 0.001
+	_chain = _chain + 1 if now - _last_kill < CHAIN_TIME else 1
+	_last_kill = now
+	if _chain >= 2:
+		show_news("%s ×%d" % [CHAIN_WORDS[mini(_chain, CHAIN_WORDS.size() - 1)], _chain], Color(1.0, 0.75, 0.25).lerp(Color(1.0, 0.25, 0.1), minf(_chain / 6.0, 1.0)))
+
+
 func _on_hit_confirmed(is_kill: bool, is_head: bool) -> void:
+	if is_kill:
+		_count_chain()
 	$Crosshair.show_hit(is_kill, is_head)
 	if is_head:
 		(($HeadKillSound if is_kill else $HeadSound) as AudioStreamPlayer).play()
@@ -109,7 +177,7 @@ func _on_hit_confirmed(is_kill: bool, is_head: bool) -> void:
 func _flash() -> void:
 	if _flash_tween:
 		_flash_tween.kill()
-	_damage_flash.color.a = 0.3
+	_damage_flash.color.a = 0.6
 	_flash_tween = create_tween()
 	_flash_tween.tween_property(_damage_flash, "color:a", 0.0, 0.35)
 
@@ -121,7 +189,11 @@ func _on_wave_started(number: int, total: int) -> void:
 		# В «Двух базах» волн нет, только отряды.
 		_wave_label.text = "Отряд %d" % number
 		return
-	_announce("Волна %d" % number)
+	var twist: Dictionary = WaveTwist.KINDS[waves.twist] if waves is DefenseWaves else {}
+	if twist.get("title"):
+		_wave_label.text += "  ·  %s" % twist.title
+		show_news(twist.hint, twist.color)
+	_announce("Волна %d" % number + (": %s" % twist.title if twist.get("title") else ""))
 	$WaveSound.play()
 
 

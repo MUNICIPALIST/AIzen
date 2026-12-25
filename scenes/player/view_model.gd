@@ -147,6 +147,14 @@ func _place_gun() -> void:
 	turn.z += sin(_step) * 0.014 * _bob * calm + _kick * _roll * 0.07 * (1.0 - _aim * 0.7) + _switch * 0.35
 	turn += Vector3(-0.25, 0.5, -0.5) * smoothstep(0.0, 1.0, _climb)
 	rotation = turn
+	if _weapon.zoom > 0.0:
+		# Прицел закреплён на линии глаза: от мыши и отдачи пушка только
+		# отъезжает назад и чуть кренится вокруг прицела. Иначе метка и окно
+		# расходятся, а в окно попадает ствол.
+		var roll := Basis(Vector3.BACK, _kick * _roll * 0.05)
+		var sight: Vector3 = _weapon.optic_mount + Vector3.UP * Attachments.SIGHT_HEIGHT
+		var on_eye := Transform3D(roll, Vector3(0.0, 0.0, -EYE_RELIEF + clampf(_kick * 0.07, -0.02, 0.09)) - roll * sight)
+		transform = transform.interpolate_with(on_eye, _aim * (1.0 - tilt) * (1.0 - smoothstep(0.0, 1.0, _climb)))
 
 
 ## Магазин, затвор, стволы и левая рука.

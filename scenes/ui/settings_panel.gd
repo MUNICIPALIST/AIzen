@@ -7,6 +7,7 @@ extends Control
 @onready var _vsync: CheckButton = %Vsync
 @onready var _show_fps: CheckButton = %ShowFps
 @onready var _shake: CheckButton = %Shake
+@onready var _voice: CheckButton = %Voice
 @onready var _sharpness: HSlider = %Sharpness
 @onready var _sharpness_label: Label = %SharpnessLabel
 @onready var _volume: HSlider = %Volume
@@ -20,7 +21,7 @@ extends Control
 func _ready() -> void:
 	hide()
 	refresh()
-	for button: CheckButton in [_fullscreen, _vsync, _show_fps, _shake]:
+	for button: CheckButton in [_fullscreen, _vsync, _show_fps, _shake, _voice]:
 		button.toggled.connect(func(_is_on: bool) -> void: _change())
 	for slider: HSlider in [_sharpness, _volume, _music, _mouse]:
 		slider.value_changed.connect(func(_value: float) -> void: _change())
@@ -50,6 +51,7 @@ func refresh() -> void:
 	_vsync.set_pressed_no_signal(GameSettings.vsync)
 	_show_fps.set_pressed_no_signal(GameSettings.show_fps)
 	_shake.set_pressed_no_signal(GameSettings.shake)
+	_voice.set_pressed_no_signal(GameSettings.voice)
 	_sharpness.set_value_no_signal(GameSettings.render_scale)
 	_volume.set_value_no_signal(GameSettings.volume)
 	_music.set_value_no_signal(GameSettings.music_volume)
@@ -62,6 +64,7 @@ func _change() -> void:
 	GameSettings.vsync = _vsync.button_pressed
 	GameSettings.show_fps = _show_fps.button_pressed
 	GameSettings.shake = _shake.button_pressed
+	GameSettings.voice = _voice.button_pressed
 	GameSettings.render_scale = _sharpness.value
 	GameSettings.volume = _volume.value
 	GameSettings.music_volume = _music.value

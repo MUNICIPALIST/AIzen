@@ -8,7 +8,7 @@ extends WaveManager
 ## Кредиты и башни у команды общие.
 
 signal credits_changed(credits: int)
-signal boss_appeared(boss: Monster)
+signal boss_appeared(boss: Boss)
 ## Наша покупка удалась: предмет и сколько ступеней теперь есть.
 signal bought(item: String, count: int)
 signal buy_refused
@@ -28,6 +28,7 @@ const STRIKE: PackedScene = preload("res://scenes/defense/orbital_strike.tscn")
 const STRIKE_COST: int = 150
 const STRIKE_COOLDOWN: float = 25.0
 const MAX_TOWERS: int = 40
+const SUPPLY_REWARD: int = 90
 ## Ближе к порталу башню не поставить.
 const PORTAL_GAP: float = 9.0
 ## Сколько места нужно башне: радиус основания.
@@ -80,6 +81,11 @@ var kills: int = 0
 var earned: int = 0
 var fight_time: float = 0.0
 var next_wave_time: float = 0.0
+## Особые условия ближайшей волны, см. WaveTwist.
+var twist: int = WaveTwist.Kind.NONE:
+	set(value):
+		twist = value
+		Turret.range_factor = WaveTwist.get_value(twist, "tower_range", 1.0)
 ## Какие порталы открыты: по одному биту на портал.
 var open_portals: int = 0:
 	set(value):
@@ -97,6 +103,7 @@ var _first_waves: Array[String] = []
 var _repair: Array[float] = [0.0, 0.0]
 var _towers: Dictionary[int, TowerPad] = {}
 var _last_tower_id: int = 0
+var _supplies_sent: int = 0
 var _portal_order: Array = []
 ## Что купил каждый игрок: номер игрока -> предмет -> сколько ступеней.
 var _purchases: Dictionary[int, Dictionary] = {}
@@ -131,6 +138,9 @@ func hero_joined(hero: Player) -> void:
 	hero.health.changed.connect(func(_current: int, _maximum: int) -> void: hero.regen_wait = Player.REGEN_DELAY)
 	if Network.is_online():
 		_receive_state.rpc_id(hero.peer_id, _describe_cores(), _describe_towers(), _describe_extra())
+		for cover: Node in get_tree().get_nodes_in_group("navigation_source"):
+			if cover is Cover and cover.stage > 0:
+				cover.set_stage.rpc_id(hero.peer_id, cover.stage)
 		if get_tree().get_nodes_in_group("player").size() > 1:
 			credits += credits_per_teammate
 
@@ -294,6 +304,7 @@ func _scale_count(kind: String, count: int) -> int:
 	if kind == "boss":
 		return count
 	var teammates: int = maxi(get_tree().get_nodes_in_group("player").size() - 1, 0)
+	count = roundi(count * WaveTwist.get_value(twist, "count", 1.0))
 	return maxi(roundi(count * Difficulty.get_value("count") * (1.0 + mobs_per_teammate * teammates)), 1)
 
 
@@ -320,7 +331,13 @@ func _read_wave(text: String) -> Array[String]:
 func _schedule_next_wave() -> void:
 	super()
 	next_wave_time = wave_delay
+	twist = _pick_twist()
 	_open_next_portals()
+
+
+## В «Двух базах» волн нет, поэтому и условий нет.
+func _pick_twist() -> int:
+	return WaveTwist.pick(wave + 1, "boss" in waves[wave], twist)
 
 
 ## Порталы открываются по одному, и открытые уже не закрываются:
@@ -351,6 +368,9 @@ func _start_next_wave() -> void:
 	for turret: Turret in get_tree().get_nodes_in_group("turrets"):
 		turret.health.restore()
 	var gates: Array[Marker3D] = get_open_portals()
+	if wave > 1:
+		for i in WaveTwist.get_value(twist, "supplies", 1):
+			_send_supply(8.0 + i * 14.0, wave)
 	_timer = create_tween()
 	for i in kinds.size():
 		var gate: Marker3D = gates.pick_random()
@@ -361,10 +381,11 @@ func _start_next_wave() -> void:
 func _send_robot(kind: String, point: Vector3) -> void:
 	var robot: Robot = _spawn_robot(point, SCENES[kind])
 	robot.goal = core
-	robot.health.maximum = roundi(robot.health.maximum * (1.0 + health_growth * (wave - 1)))
+	robot.health.maximum = maxi(roundi(robot.health.maximum * (1.0 + health_growth * (wave - 1)) * WaveTwist.get_value(twist, "health", 1.0)), 1)
+	robot.walk_speed *= WaveTwist.get_value(twist, "speed", 1.0)
 	Difficulty.apply(robot)
 	# Элитные появляются со второй волны, и чем дальше, тем чаще.
-	var chance: float = minf(0.025 * (wave - 1) * Difficulty.get_value("elite"), 0.4)
+	var chance: float = minf(0.025 * (wave - 1) * Difficulty.get_value("elite"), 0.4) + WaveTwist.get_value(twist, "elite", 0.0)
 	if kind not in ["boss", "bomber"] and randf() < chance:
 		robot.make_elite(randi_range(1, 3) as Robot.Elite)
 	robot.health.restore()
@@ -382,7 +403,7 @@ func _on_robot_entered(node: Node) -> void:
 	var robot: Robot = node
 	robot.health.died.connect(_show_bounty.bind(robot))
 	# У босса своя большая полоска наверху экрана.
-	if robot is Monster and robot.help_count > 0:
+	if robot is Boss:
 		boss_appeared.emit(robot)
 	else:
 		HealthBar.attach(robot, robot.health, robot.aim_height * 1.35 + 0.9, 1.1 if robot.aim_height < 1.6 else 2.2, Color(1.0, 0.32, 0.22))
@@ -399,9 +420,38 @@ func _send_help(count: int) -> void:
 
 
 func _pay_bounty(robot: Robot) -> void:
-	var reward: int = roundi(robot.bounty * Difficulty.get_value("bounty") * (1.0 + _get_team_bonus("bounty", Team.BLUE)))
+	var reward: int = _get_reward(robot, _get_team_bonus("bounty", Team.BLUE))
 	credits += reward
 	kills += 1
+	earned += reward
+
+
+func _get_reward(robot: Robot, bonus: float = 0.0) -> int:
+	return maxi(roundi(robot.bounty * Difficulty.get_value("bounty") * (1.0 + bonus) * (1.0 + WaveTwist.get_value(twist, "reward", 0.0))), 1)
+
+
+## Через несколько секунд после начала волны с неба падает груз.
+## Он далеко от базы: сходить за ним или остаться — решать игроку.
+func _send_supply(delay: float, number: int) -> void:
+	await get_tree().create_timer(delay, false).timeout
+	if not is_inside_tree() or outcome != Outcome.NONE or wave != number:
+		return
+	for i in 40:
+		var point := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(17.0, 33.0)
+		if get_place_problem(point).is_empty() or _towers.size() >= MAX_TOWERS:
+			_supplies_sent += 1
+			_drop_supply.rpc(_supplies_sent, point, SUPPLY_REWARD + 15 * number)
+			return
+
+
+@rpc("authority", "call_local", "reliable")
+func _drop_supply(id: int, point: Vector3, reward: int) -> void:
+	SupplyDrop.launch(self, id, point, reward)
+
+
+## Груз открыт: кредиты команде. Зовёт сам груз, и только на сервере.
+func take_supply(reward: int) -> void:
+	credits += reward
 	earned += reward
 
 
@@ -416,7 +466,7 @@ func _get_team_bonus(id: String, team: int) -> float:
 
 func _show_bounty(robot: Robot) -> void:
 	var label := Label3D.new()
-	label.text = "+%d" % roundi(robot.bounty * Difficulty.get_value("bounty"))
+	label.text = "+%d" % _get_reward(robot)
 	label.modulate = Color(1.0, 0.85, 0.3)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.fixed_size = true
@@ -477,6 +527,8 @@ func stop_match() -> void:
 	earned = 0
 	fight_time = 0.0
 	next_wave_time = 0.0
+	twist = WaveTwist.Kind.NONE
+	get_tree().call_group("supplies", "queue_free")
 	for home: Structure in get_cores():
 		home.health.restore()
 		home.guard.reset()

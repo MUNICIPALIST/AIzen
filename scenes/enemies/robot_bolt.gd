@@ -60,7 +60,10 @@ func _check_path(from: Vector3, to: Vector3) -> bool:
 		if Network.is_host():
 			hit.collider.absorb(_damage)
 	elif hit.collider is Player and hit.collider.is_local:
+		hit.collider.feel_threat(from - from.direction_to(to) * 6.0)
 		hit.collider.take_damage(_damage, Player.Source.SHOT, shooter_title)
+	elif hit.collider is Cover and Network.is_host():
+		hit.collider.take_damage(_damage * 2)
 	elif hit.collider is Structure and Network.is_host():
 		hit.collider.take_robot_damage(_damage)
 	elif hit.collider is Robot and hit.collider.team != _team and Network.is_host():

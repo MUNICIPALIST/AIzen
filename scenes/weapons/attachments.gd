@@ -44,6 +44,8 @@ const PARTS: Dictionary[String, Array] = {
 	],
 }
 const MODELS: PackedScene = preload("res://assets/models/weapons/attachments.glb")
+## Прицелы до ×3: через них смотрят вплотную, поэтому у них свои чёткие текстуры.
+const SIGHTS: PackedScene = preload("res://assets/models/weapons/sights.glb")
 ## Сдвиги, на которые номер каждого обвеса лежит в общем числе.
 const SHIFTS: Dictionary[String, int] = {"optic": 0, "barrel": 3, "grip": 6, "cell": 9, "side": 12}
 const MASKS: Dictionary[String, int] = {"optic": 7, "barrel": 7, "grip": 7, "cell": 7, "side": 3}
@@ -107,6 +109,7 @@ static func dress(model: Node3D, weapon: WeaponData) -> void:
 	if weapon.parts == 0:
 		return
 	var models: Node = MODELS.instantiate()
+	models.add_child(SIGHTS.instantiate())
 	var places: Dictionary[String, Vector3] = {
 		"optic": weapon.optic_mount, "barrel": weapon.barrel_tip, "grip": weapon.grip_mount,
 		"cell": weapon.cell_mount, "side": weapon.side_mount,
@@ -115,7 +118,7 @@ static func dress(model: Node3D, weapon: WeaponData) -> void:
 		var index: int = get_part(weapon.parts, slot)
 		if index == 0:
 			continue
-		var part: Node3D = models.find_child(slot + str(index))
+		var part: Node3D = models.find_child(slot + str(index), true, false)
 		part.owner = null
 		part.reparent(model, false)
 		part.position = places[slot]

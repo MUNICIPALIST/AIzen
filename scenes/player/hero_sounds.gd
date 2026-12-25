@@ -11,6 +11,12 @@ const FOOT_DIFFERENCE: float = 0.02
 const MIN_LAND_SPEED: float = 3.0
 const TOE_BONES: Array[String] = ["toe.L", "toe.R"]
 
+const MOVE_SOUNDS: Dictionary[HeroMoves.Kind, AudioStream] = {
+	HeroMoves.Kind.SLIDE: preload("res://assets/audio/hero_slide.wav"),
+	HeroMoves.Kind.ROLL: preload("res://assets/audio/hero_roll.wav"),
+	HeroMoves.Kind.MELEE: preload("res://assets/audio/hero_melee.wav"),
+}
+
 @export var skeleton: Skeleton3D
 
 var _speed: float = 0.0
@@ -19,16 +25,28 @@ var _on_floor: bool = true
 var _lower_foot: int = 0
 var _toes: Array[int] = []
 
+var _move := AudioStreamPlayer3D.new()
+
 @onready var _step: AudioStreamPlayer3D = $Step
 @onready var _jump: AudioStreamPlayer3D = $Jump
 @onready var _land: AudioStreamPlayer3D = $Land
 
 
 func _ready() -> void:
+	_move.bus = &"SFX"
+	_move.unit_size = 6.0
+	add_child(_move)
 	for bone: String in TOE_BONES:
 		_toes.append(skeleton.find_bone(bone))
 	# Сигнал приходит, когда поза кадра готова: звук совпадёт с ногой.
 	skeleton.skeleton_updated.connect(_check_step)
+
+
+## Подкат, перекат или удар вблизи.
+func play_move(kind: HeroMoves.Kind) -> void:
+	if kind in MOVE_SOUNDS and Network.mode != Network.Mode.SERVER:
+		_move.stream = MOVE_SOUNDS[kind]
+		_move.play()
 
 
 ## Схватился за край.
@@ -57,6 +75,8 @@ func _check_step() -> void:
 	_lower_foot = foot
 	if _on_floor and _speed > MIN_STEP_SPEED:
 		_step.play()
+		var toe: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(_toes[foot]).origin
+		GroundMarks.add_step(self, toe, global_rotation.y)
 
 
 func _get_height(foot: int) -> float:

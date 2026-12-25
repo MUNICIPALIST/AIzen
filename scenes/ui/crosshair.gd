@@ -10,6 +10,7 @@ extends Control
 @export var thickness: float = 2.0
 
 const HIT_TIME: float = 0.22
+const THREAT_TIME: float = 1.3
 const SIGHT_COLOR := Color(1.0, 0.22, 0.12)
 
 var _hit_left: float = 0.0
@@ -19,6 +20,8 @@ var _is_kill: bool = false
 var _hero: Player
 var _spread: float = 0.0
 var _shift: Vector2 = Vector2.ZERO
+## Откуда прилетело и сколько секунд это ещё показывать.
+var _threats: Array[Array] = []
 
 @onready var _scope: ColorRect = $Scope
 
@@ -38,7 +41,16 @@ func show_hit(is_kill: bool, is_head: bool = false) -> void:
 	_hit_size = 1.5 if is_head else 1.0
 
 
+func show_threat(from: Vector3) -> void:
+	_threats.append([from, THREAT_TIME])
+	if _threats.size() > 5:
+		_threats.pop_front()
+
+
 func _process(delta: float) -> void:
+	for threat: Array in _threats:
+		threat[1] -= delta
+	_threats = _threats.filter(func(threat: Array) -> bool: return threat[1] > 0.0)
 	_hit_left = maxf(_hit_left - delta, 0.0)
 	if is_instance_valid(_hero):
 		# Градусы разброса переводим в точки экрана: чем уже обзор, тем их больше.
@@ -71,13 +83,16 @@ func _draw() -> void:
 	var center: Vector2 = size / 2.0
 	var zoom: float = _hero.get_weapon().zoom if is_instance_valid(_hero) else 0.0
 	var aim: float = _hero.gun.aim if is_instance_valid(_hero) else 0.0
-	if zoom <= 0.0 or aim < 0.6:
+	if zoom <= 0.0 or aim < 0.5:
 		_draw_cross(center)
 	elif not _scope.visible:
-		_draw_sight(center, zoom)
+		# Метка проявляется, когда глаз уже у прицела, а не в пустоте.
+		_draw_sight(center, zoom, smoothstep(0.75, 0.97, aim))
 	if is_instance_valid(_hero):
 		_draw_reload(center)
 		_draw_distance(center)
+	for threat: Array in _threats:
+		_draw_threat(center, threat[0], threat[1] / THREAT_TIME)
 	if _hit_left > 0.0:
 		_draw_hit(center)
 
@@ -93,14 +108,14 @@ func _draw_cross(center: Vector2) -> void:
 
 
 ## Светящаяся точка ×1 или кольцо с точкой ×2.
-func _draw_sight(center: Vector2, zoom: float) -> void:
-	draw_circle(center, 5.0, Color(SIGHT_COLOR, 0.25))
-	draw_circle(center, 2.4, SIGHT_COLOR)
+func _draw_sight(center: Vector2, zoom: float, power: float) -> void:
+	draw_circle(center, 4.5, Color(SIGHT_COLOR, 0.25 * power), true, -1.0, true)
+	draw_circle(center, 2.0, Color(SIGHT_COLOR, power), true, -1.0, true)
 	if zoom < 1.5:
 		return
-	draw_arc(center, 24.0, 0.0, TAU, 48, Color(SIGHT_COLOR, 0.9), 2.0, true)
+	draw_arc(center, 24.0, 0.0, TAU, 48, Color(SIGHT_COLOR, 0.9 * power), 1.6, true)
 	for direction: Vector2 in [Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		draw_line(center + direction * 24.0, center + direction * 33.0, SIGHT_COLOR, 2.0)
+		draw_line(center + direction * 24.0, center + direction * 31.0, Color(SIGHT_COLOR, power), 1.6, true)
 
 
 func _draw_reload(center: Vector2) -> void:
@@ -124,6 +139,19 @@ func _draw_distance(center: Vector2) -> void:
 	var place: Vector2 = center + Vector2(44.0, 24.0)
 	draw_string_outline(font, place, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0.0, 0.0, 0.0, 0.7))
 	draw_string(font, place, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.55, 1.0, 0.65))
+
+
+## Красная дуга: сверху — враг впереди, снизу — за спиной.
+func _draw_threat(center: Vector2, from: Vector3, part: float) -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var way: Vector3 = from - camera.global_position
+	var look: Vector3 = -camera.global_basis.z
+	var angle: float = Vector2(look.x, look.z).angle_to(Vector2(way.x, way.z)) - PI / 2.0
+	var tint := Color(1.0, 0.16, 0.08, minf(part * 1.6, 1.0) * 0.85)
+	for i in 3:
+		draw_arc(center, 118.0 + i * 5.0, angle - 0.36 + i * 0.07, angle + 0.36 - i * 0.07, 20, Color(tint, tint.a * (1.0 - i * 0.3)), 5.0, true)
 
 
 func _draw_hit(center: Vector2) -> void:

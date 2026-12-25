@@ -31,6 +31,7 @@ const CANNOT_BUILD := Color(1.0, 0.25, 0.2, 0.5)
 const NOWHERE := Vector3(0, -1000, 0)
 
 var mode: Mode = Mode.HERO
+var _boss: Boss
 
 var _height: float = 38.0
 var _pad: TowerPad
@@ -105,6 +106,8 @@ func _watch_core(core: Structure) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_boss) and %BossBar.visible:
+		%BossLabel.text = _boss.get_status()
 	if _hero == null:
 		return
 	if mode == Mode.TURRET and _is_turret_lost():
@@ -290,7 +293,7 @@ func _update_range() -> void:
 	$RangeRing.visible = kind >= 0
 	if kind >= 0:
 		$RangeRing.global_position = point + Vector3.UP * 0.2
-		$RangeRing.scale = Vector3.ONE * Turret.RANGE[kind]
+		$RangeRing.scale = Vector3.ONE * Turret.RANGE[kind] * Turret.range_factor
 
 
 ## Меню паузы забирает управление и возвращает его обратно.
@@ -435,20 +438,28 @@ func _update_labels() -> void:
 			text = "ЛКМ — огонь     E — выйти     Tab — командир"
 	if waves.is_preparing():
 		var from: String = waves.get_portals_text()
-		text = "Через %d с: %s     Enter — начать сейчас\n%s%s" % [waves.get_seconds_to_wave(), waves.get_next_wave_text(), "Порталы: %s\n" % from if from else "", text]
+		var twist: Dictionary = WaveTwist.KINDS[waves.twist]
+		var rule: String = "%s: %s\n" % [twist.title.to_upper(), twist.hint] if twist.title else ""
+		if rule and mode == Mode.HERO:
+			text = "Tab — командир"
+		text = "%sЧерез %d с: %s     Enter — начать сейчас\n%s%s" % [rule, waves.get_seconds_to_wave(), waves.get_next_wave_text(), "Порталы: %s     " % from if from else "", text]
 	%Hint.text = text
 
 
 ## Показывает здоровье босса, пока он жив.
-func _watch_boss(boss: Monster) -> void:
+func _watch_boss(boss: Boss) -> void:
+	_boss = boss
+	if mode == Mode.HERO and _hero.health.is_alive():
+		BossIntro.start(boss, _hero)
 	%BossBar.max_value = boss.health.maximum
 	%BossBar.value = boss.health.current
 	%BossBar.show()
 	boss.health.changed.connect(func(current: int, _maximum: int) -> void: %BossBar.value = current)
+	%PhaseOne.position.x = %BossBar.size.x * Boss.PHASES[0]
+	%PhaseTwo.position.x = %BossBar.size.x * Boss.PHASES[1]
 	boss.health.died.connect(%BossBar.hide)
 	boss.health.died.connect(_slow_down)
 	$AlarmSound.play()
-	get_tree().call_group("player_ui", "show_big", "БОСС!")
 
 
 ## Гибель босса видна в замедлении.

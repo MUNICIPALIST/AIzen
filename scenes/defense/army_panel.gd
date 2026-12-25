@@ -1,7 +1,7 @@
 class_name ArmyPanel
 extends CanvasLayer
 ## Покупка армии в режиме «Две базы». У командира — клавиши 5–9, у героя
-## с Alt: без него те же цифры меняют оружие. C меняет путь. Вверху — здоровье чужой базы и часы.
+## с Alt: без него те же цифры меняют оружие. C меняет путь, у героя тоже с Alt. Вверху — здоровье чужой базы и часы.
 
 @export var waves: BasesMatch
 @export var commander: Commander
@@ -48,8 +48,8 @@ func _process(_delta: float) -> void:
 	var size: int = waves.get_army_size(_hero.team)
 	%Army.text = "Армия: %d из %d" % [size, BasesMatch.ARMY_LIMIT]
 	%Free.text = "Свой отряд через %d с" % waves.get_seconds_to_wave()
-	%LaneButton.text = "C  Путь: %s" % BasesMatch.LANE_NAMES[_lane]
 	var prefix: String = "" if commander.mode == Commander.Mode.COMMAND else "Alt+"
+	%LaneButton.text = "%sC  Путь: %s" % [prefix, BasesMatch.LANE_NAMES[_lane]]
 	var number: int = 5
 	for kind: String in _buttons:
 		var unit: Array = BasesMatch.UNITS[kind]
@@ -61,10 +61,10 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _hero == null or not commander.is_controlled():
 		return
-	if event.is_action_pressed("lane"):
-		_change_lane()
 	if commander.mode != Commander.Mode.COMMAND and not (event is InputEventKey and event.alt_pressed):
 		return
+	if event.is_action_pressed("lane"):
+		_change_lane()
 	for i in _buttons.size():
 		if event.is_action_pressed("unit_%d" % (i + 1)):
 			_buy(_buttons.keys()[i])

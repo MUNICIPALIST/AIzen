@@ -101,6 +101,12 @@ func update(delta: float, wants_aim: bool, speed: float, is_flying: bool, is_low
 			$ReloadIn.play()
 
 
+## Возвращает заряды в магазин, но не больше, чем в него влезает.
+func give(count: int) -> void:
+	if _weapon and not is_reloading():
+		_ammo[_weapon.title] = mini(get_ammo() + count, get_magazine())
+
+
 ## Выстрел: тратим заряд, подбрасываем прицел, расширяем разброс.
 func fire() -> void:
 	_ammo[_weapon.title] = get_ammo() - 1

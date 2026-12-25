@@ -45,6 +45,7 @@ var _doll: Skeleton3D
 
 func _ready() -> void:
 	add_to_group("player_ui")
+	add_to_group("arsenal")
 	%Shop.hide()
 	%Bar.hide()
 	waves.credits_changed.connect(func(_credits: int) -> void: _update_shop())
@@ -66,6 +67,11 @@ func _ready() -> void:
 ## Наш герой вошёл в сетевую игру.
 func watch(hero: Player) -> void:
 	_hero = hero
+
+
+## Видно ли оружие в углу экрана. Под него рисуется панель.
+func is_bar_visible() -> bool:
+	return %Bar.visible
 
 
 func _process(delta: float) -> void:

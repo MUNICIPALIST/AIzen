@@ -1,11 +1,16 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scenes/covers/cover.gd" id="cover"]
 [ext_resource type="PackedScene" path="res://assets/models/covers/cover_high.glb" id="1"]
 
 [sub_resource type="BoxShape3D" id="s0"]
 size = Vector3(2.7, 2.36, 0.7)
 
 [node name="CoverHigh" type="StaticBody3D" groups=["covers", "navigation_source"]]
+script = ExtResource("cover")
+toughness = 70
+middle = 1.1
+chunk_size = 1.5
 
 [node name="Model" parent="." instance=ExtResource("1")]
 

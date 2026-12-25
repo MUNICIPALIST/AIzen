@@ -9,7 +9,11 @@ enum State {
 	CHASE, ## Идёт к герою в обход препятствий.
 	ATTACK, ## Стоит и стреляет.
 	DEAD, ## Погиб.
+	COVER, ## Ранен и пережидает за укрытием.
 }
+
+## Во что попали. По числам от GUN_LEFT у босса идут его детали.
+enum Part { BODY, LEGS, LEFT_SHIELD, RIGHT_SHIELD, BLAST, BOSS_PARTS }
 
 @export_group("Движение")
 @export var walk_speed: float = 3.2
@@ -64,6 +68,20 @@ const AGGRO_RANGE: float = 10.0
 const FLAG_WARNING: int = 1
 ## Два бита для сети: какой это элитный моб.
 const ELITE_SHIFT: int = 1
+const FLAG_CRIPPLED: int = 8
+## Два бита: какие щиты сбиты. У босса здесь четыре детали.
+const BROKEN_SHIFT: int = 4
+const SHIELD: PackedScene = preload("res://assets/models/robot/robot_shield.glb")
+## Урон по ногам, после которого моб хромает, и по щиту, после которого тот отлетает.
+## Доля от полного здоровья.
+const LEGS_SHARE: float = 0.3
+const SHIELD_SHARE: float = 0.4
+## Выстрел, отнявший такую долю здоровья, сбивает с шага.
+const STAGGER_SHARE: float = 0.4
+## Как далеко ищет укрытие и сколько в нём сидит.
+const COVER_RANGE: float = 11.0
+const COVER_TIME: float = 1.8
+const THREAT_RANGE: float = 30.0
 
 ## Элитные мобы: сильнее обычных и светятся. Награда за них вдвое больше.
 enum Elite {
@@ -117,6 +135,20 @@ var _rest_color := Color(1.0, 0.75, 0.6, 0.0)
 ## Чужой боец, с которым дерёмся.
 var _rival: Robot
 var _next_search: int = 0
+var is_crippled: bool = false
+## Биты: какие щиты или детали уже сбиты.
+var broken: int = 0
+var _legs_damage: float = 0.0
+var _parts_damage: Dictionary[int, float] = {}
+var _stagger_time: float = 0.0
+var _stagger_wait: float = 0.0
+var _knock_wait: float = 0.0
+var _cover_point: Vector3
+var _cover_time: float = 0.0
+var _cover_wait: float = 0.0
+var _wants_cover: bool = false
+var _limp: float = 0.0
+var _plates_left: int = 2
 
 @onready var health: Health = $Health
 @onready var _agent: NavigationAgent3D = $NavigationAgent3D
@@ -130,6 +162,8 @@ var _next_search: int = 0
 @onready var _charge_sound: AudioStreamPlayer3D = $ChargeSound
 ## Своя копия материала: иначе глаза вспыхивали бы сразу у всех роботов.
 @onready var _material: StandardMaterial3D = MATERIAL.duplicate()
+@onready var _model: Node3D = $Visual/Model
+@onready var _model_rest: Transform3D = _model.transform
 ## Светлая плёнка поверх модели, видна только в момент попадания.
 @onready var _flash_material: StandardMaterial3D = _create_flash_material()
 
@@ -167,10 +201,17 @@ func _physics_process(delta: float) -> void:
 		_motion.follow(self, _visual, delta)
 		if elite != _motion.net_flags >> ELITE_SHIFT & 3:
 			make_elite((_motion.net_flags >> ELITE_SHIFT & 3) as Elite)
+		if not is_crippled and _motion.net_flags & FLAG_CRIPPLED:
+			_cripple()
+		_show_broken(_motion.net_flags >> BROKEN_SHIFT & 15)
 		_animate(_motion.net_flags & FLAG_WARNING)
+		_show_limp(delta)
 		return
 	if not is_flying and not is_on_floor():
 		velocity += get_gravity() * delta
+	_knock_wait -= delta
+	_stagger_wait -= delta
+	_cover_wait -= delta
 	if _knock_time > 0.0:
 		_knock_time -= delta
 	elif _pull_time > 0.0:
@@ -179,13 +220,17 @@ func _physics_process(delta: float) -> void:
 		# Ничего не видит: стоит на месте.
 		state = State.CHASE
 		_move(Vector3.ZERO, delta)
+	elif _stagger_time > 0.0:
+		_stagger_time -= delta
+		_move(Vector3.ZERO, delta)
 	else:
 		_think(delta)
 	move_and_slide()
 	var is_warning: bool = state == State.ATTACK and _attack_timer <= WARNING_TIME
 	_animate(is_warning)
+	_show_limp(delta)
 	if Network.is_online():
-		_motion.publish(self, _visual.rotation.y, 0.0, int(is_warning) | elite << ELITE_SHIFT)
+		_motion.publish(self, _visual.rotation.y, 0.0, _get_flags(is_warning))
 
 
 ## Этот метод вызывает бластер, как и у мишени.
@@ -197,6 +242,103 @@ func take_damage(amount: int) -> void:
 	# Если в робота попали, он знает, что герой рядом.
 	if state == State.IDLE:
 		state = State.CHASE
+
+
+## Всё мелкое, что товарищи должны увидеть, одним числом.
+func _get_flags(is_warning: bool) -> int:
+	return int(is_warning) | elite << ELITE_SHIFT | (FLAG_CRIPPLED if is_crippled else 0) | broken << BROKEN_SHIFT
+
+
+## Во что именно попал луч: в ногу, в щит или в корпус.
+func get_part(point: Vector3) -> int:
+	var local: Vector3 = _visual.global_transform.affine_inverse() * point
+	if absf(local.x) > body_half_width and local.y > limb_height:
+		return Part.LEFT_SHIELD if local.x < 0.0 else Part.RIGHT_SHIELD
+	return Part.LEGS if local.y < limb_height + 0.1 and not is_flying else Part.BODY
+
+
+## Стрелок сообщает, куда попал: моб хромает, теряет щит или спотыкается.
+func feel_hit(part: int, push: Vector3, amount: int) -> void:
+	if Network.is_host():
+		_react(part, push, amount)
+	else:
+		_request_hit.rpc_id(1, part, push, amount)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_hit(part: int, push: Vector3, amount: int) -> void:
+	if Network.is_host():
+		_react(part, push.limit_length(1.0), clampi(amount, 0, health.maximum))
+
+
+func _react(part: int, push: Vector3, amount: int) -> void:
+	if not health.is_alive():
+		return
+	if part == Part.BLAST:
+		knock_back(global_position - push)
+		return
+	if part == Part.LEGS and not is_crippled:
+		_legs_damage += amount
+		if _legs_damage >= health.maximum * LEGS_SHARE:
+			_cripple()
+	elif part != Part.BODY:
+		_hurt_part(part, amount)
+	if is_head_deadly and amount >= health.maximum * STAGGER_SHARE and _stagger_wait <= 0.0:
+		_stagger_time = 0.35
+		_stagger_wait = 1.2
+		_attack_timer = maxf(_attack_timer, 0.7)
+	if health.current < health.maximum * 0.75:
+		_wants_cover = true
+
+
+## Щит отлетает, когда по нему хорошо постреляли.
+func _hurt_part(part: int, amount: int) -> void:
+	if not _has_shields() or part >= Part.BLAST:
+		return
+	_parts_damage[part] = _parts_damage.get(part, 0.0) + amount
+	if _parts_damage[part] >= health.maximum * SHIELD_SHARE:
+		_show_broken(broken | 1 << (part - Part.LEFT_SHIELD))
+
+
+func _has_shields() -> bool:
+	return true
+
+
+## Подбитая нога: моб заметно медленнее и ковыляет до самого конца.
+func _cripple() -> void:
+	is_crippled = true
+	walk_speed *= 0.55 if is_head_deadly else 0.75
+	Debris.throw_plates(get_parent(), global_position + Vector3.UP * 0.4, 2, aim_height, Color(0.35, 0.36, 0.4))
+
+
+## Показывает сбитые щиты: и у того, кто решает, и у остальных.
+func _show_broken(bits: int) -> void:
+	if bits == broken:
+		return
+	var fresh: int = bits & ~broken
+	broken = bits
+	for i in 2:
+		if fresh >> i & 1:
+			_drop_shield(i)
+
+
+func _drop_shield(index: int) -> void:
+	var shape: CollisionShape3D = $Visual/Hitbox.get_node("RightShield" if index else "LeftShield")
+	shape.set_deferred("disabled", true)
+	_model.find_child("EvilRoboShield-R" if index else "EvilRoboShield-L", true, false).hide()
+	var way: Vector3 = _visual.global_basis.x.normalized() * (1.0 if index else -1.0)
+	Debris.throw_model(get_parent(), SHIELD.instantiate(), Transform3D(_visual.global_basis.scaled(Vector3.ONE * 0.7), shape.global_position), way * 3.5 + Vector3.UP * 3.0, Vector3(0.6, 1.0, 0.2))
+	$HitSound.play()
+
+
+## Ковыляет: припадает на одну ногу. Летающим незачем.
+func _show_limp(delta: float) -> void:
+	if not is_crippled:
+		return
+	var speed: float = Vector2(velocity.x, velocity.z).length()
+	_limp += delta * (4.0 + speed * 2.0)
+	var dip: float = maxf(sin(_limp), 0.0) * clampf(speed, 0.0, 1.0)
+	_model.transform = Transform3D(Basis(Vector3.FORWARD, 0.05 + dip * 0.16), Vector3.DOWN * dip * 0.1 * aim_height) * _model_rest
 
 
 ## В какую часть тела пришёл луч. Голову проверяем шаром: луч прошёл
@@ -246,8 +388,9 @@ func _get_pulled(delta: float) -> void:
 
 ## Отбрасывает от точки. Великанов не сдвинуть.
 func knock_back(from: Vector3) -> void:
-	if not is_head_deadly:
+	if not is_head_deadly or _knock_wait > 0.0:
 		return
+	_knock_wait = 1.0
 	var way: Vector3 = (global_position - from) * Vector3(1, 0, 1)
 	velocity = way.normalized() * 11.0 + Vector3.UP * (0.0 if is_flying else 4.0)
 	_knock_time = 0.45
@@ -316,6 +459,12 @@ func _request_damage(amount: int) -> void:
 func _on_health_changed(current: int, _maximum: int) -> void:
 	if current < _last_health:
 		_flash()
+		# Обшивка отлетает на двух третях и на одной трети здоровья.
+		while _plates_left > 0 and current > 0 and current <= _maximum * _plates_left / 3.0:
+			_plates_left -= 1
+			Debris.throw_plates(get_parent(), get_aim_point(), 3, clampf(aim_height, 0.8, 2.6), Color(0.42, 0.43, 0.47))
+			if _plates_left == 0:
+				MobSmoke.attach(self, 0.3 if is_flying else aim_height * 1.1, clampf(aim_height, 0.8, 2.4))
 	_last_health = current
 
 
@@ -388,9 +537,13 @@ func _think(delta: float) -> void:
 		_move(Vector3.ZERO, delta)
 		return
 
+	if state != State.COVER and _wants_cover and _cover_wait <= 0.0:
+		_go_to_cover()
 	var distance: float = _get_distance_to_target()
 	var sees_player: bool = _can_see_player()
 	match state:
+		State.COVER:
+			_hide_in_cover(delta)
 		State.IDLE:
 			_move(Vector3.ZERO, delta)
 			if sees_player and distance <= sight_range:
@@ -411,6 +564,64 @@ func _think(delta: float) -> void:
 			elif _attack_timer <= 0.0:
 				_shoot()
 				_attack_timer = attack_interval * randf_range(0.8, 1.2)
+
+
+## Раненый робот ищет, что стоит между ним и героем.
+func _go_to_cover() -> void:
+	_wants_cover = false
+	var threat: Player = _find_threat()
+	if goal == null or threat == null or not _can_strafe():
+		return
+	_cover_wait = randf_range(5.0, 8.0)
+	var map: RID = _agent.get_navigation_map()
+	var best_distance: float = COVER_RANGE
+	for cover: Node3D in get_tree().get_nodes_in_group("covers"):
+		if cover.global_position.distance_to(global_position) > COVER_RANGE + 2.0:
+			continue
+		var away: Vector3 = (cover.global_position - threat.global_position) * Vector3(1, 0, 1)
+		if away.length() < 4.0:
+			continue
+		var wish: Vector3 = cover.global_position + away.normalized() * 1.7
+		var point: Vector3 = NavigationServer3D.map_get_closest_point(map, wish)
+		var distance: float = point.distance_to(global_position)
+		if distance >= best_distance or point.distance_to(wish) > 1.2:
+			continue
+		# Настоящее ли это укрытие: видно ли оттуда героя на высоте пояса.
+		var query := PhysicsRayQueryParameters3D.create(threat.get_aim_point(), point + Vector3.UP * 0.6, 1)
+		if get_world_3d().direct_space_state.intersect_ray(query):
+			best_distance = distance
+			_cover_point = point
+	if best_distance < COVER_RANGE:
+		state = State.COVER
+		_cover_time = COVER_TIME + best_distance / walk_speed
+		# К укрытию подходим вплотную, а к героям — нет.
+		_agent.target_desired_distance = 0.4
+		_repath_timer = 0.0
+
+
+## От кого прятаться: ближайший чужой герой, даже если робот шёл к базе.
+func _find_threat() -> Player:
+	var best: Player = null
+	var best_distance: float = THREAT_RANGE
+	for hero: Player in get_tree().get_nodes_in_group("player"):
+		var distance: float = hero.global_position.distance_to(global_position)
+		if hero.team != team and hero.health.is_alive() and not hero.is_hidden and distance < best_distance:
+			best = hero
+			best_distance = distance
+	return best
+
+
+## Бежит к укрытию, пережидает и снова идёт в бой.
+func _hide_in_cover(delta: float) -> void:
+	_cover_time -= delta
+	if _cover_time <= 0.0:
+		state = State.CHASE
+		_agent.target_desired_distance = 1.5
+	elif global_position.distance_to(_cover_point) > 0.8:
+		_move(_direction_along_path(delta), delta)
+	else:
+		_move(Vector3.ZERO, delta)
+		_turn_to(_target.global_position - global_position, delta)
 
 
 ## В обороне робот не стоит столбом: перестреливаясь с героем, ходит боком.
@@ -480,6 +691,8 @@ func _direction_along_path(delta: float) -> Vector3:
 
 ## Куда идти: сначала точки пути, потом сама цель.
 func _get_destination() -> Vector3:
+	if state == State.COVER:
+		return _cover_point
 	if _target != goal or route.is_empty():
 		return _target.global_position
 	var flat: Vector3 = (route[0] - global_position) * Vector3(1, 0, 1)
@@ -607,13 +820,30 @@ func _blow_up() -> void:
 
 ## Взрыв и обломки.
 func _show_death() -> void:
+	await _fly_away()
 	_visual.hide()
 	_animation.active = false
 	var wreck: RobotWreck = WRECK.instantiate()
-	wreck.transform = Transform3D(_visual.global_basis, global_position)
+	wreck.transform = Transform3D(Basis(Vector3.UP, _visual.rotation.y).scaled(_visual.scale), _visual.global_position)
 	# Обломки живут отдельно: сам робот сразу исчезает.
 	get_parent().add_child(wreck)
 	wreck.reset_physics_interpolation()
+
+
+## Сбитый взрывом сначала летит кувырком и только потом разваливается.
+func _fly_away() -> void:
+	var push: Vector3 = velocity * Vector3(1, 0, 1)
+	if is_flying or not is_head_deadly or push.length() < 6.5 or Network.mode == Network.Mode.SERVER:
+		return
+	var time: float = 0.42
+	var end: Vector3 = _visual.position + push * time
+	var tween: Tween = create_tween().set_parallel()
+	tween.tween_property(_visual, "position:x", end.x, time)
+	tween.tween_property(_visual, "position:z", end.z, time)
+	tween.tween_property(_visual, "position:y", 1.3, time * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(_visual, "position:y", 0.2, time * 0.5).set_delay(time * 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(_visual, "rotation:x", _visual.rotation.x + 4.0, time)
+	await tween.finished
 
 
 ## Цвет команды: оттенок брони и кольцо под ногами.

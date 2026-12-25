@@ -1,5 +1,8 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scenes/defense/battle_sound.gd" id="battle_sound"]
+[ext_resource type="PackedScene" path="res://scenes/defense/weather.tscn" id="weather"]
+[ext_resource type="Script" path="res://scenes/defense/map_dressing.gd" id="dressing"]
 [ext_resource type="PackedScene" path="res://scenes/covers/cover_low.tscn" id="cov_low"]
 [ext_resource type="PackedScene" path="res://scenes/covers/cover_high.tscn" id="cov_high"]
 [ext_resource type="PackedScene" path="res://scenes/covers/crates.tscn" id="cov_crates"]
@@ -74,26 +77,30 @@ shader = ExtResource("e28")
 sky_material = SubResource("sky_m")
 
 [sub_resource type="Environment" id="env"]
+resource_local_to_scene = true
 background_mode = 2
 sky = SubResource("sky")
 ambient_light_source = 3
 ambient_light_color = Color(0.62, 0.74, 0.95, 1)
 ambient_light_sky_contribution = 0.4
-ambient_light_energy = 0.75
+ambient_light_energy = 0.5
 reflected_light_source = 2
 tonemap_mode = 2
-tonemap_white = 1.6
+tonemap_white = 4.0
 glow_enabled = true
 glow_intensity = 0.6
 glow_hdr_threshold = 1.2
 fog_enabled = true
 fog_light_color = Color(0.66, 0.74, 0.86, 1)
 fog_sun_scatter = 0.25
-fog_density = 0.0055
+fog_density = 0.0075
+fog_height = 1.0
+fog_height_density = 0.09
+fog_aerial_perspective = 0.35
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_contrast = 1.06
-adjustment_saturation = 1.12
+adjustment_contrast = 1.1
+adjustment_saturation = 1.02
 
 [sub_resource type="Gradient" id="fg"]
 offsets = PackedFloat32Array(0, 1)
@@ -401,8 +408,8 @@ environment = SubResource("env")
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-27, -128, 0)
 shadow_enabled = true
-light_color = Color(1, 0.84, 0.68, 1)
-light_energy = 1.5
+light_color = Color(1, 0.76, 0.54, 1)
+light_energy = 2.3
 directional_shadow_mode = 1
 directional_shadow_max_distance = 80.0
 
@@ -2704,7 +2711,9 @@ position = Vector3(0, 0, -38)
 rotation = Vector3(0, 3.14159, 0)
 team = 1
 
-[node name="Music" type="AudioStreamPlayer" parent="."]
+[node name="Music" type="AudioStreamPlayer" parent="." node_paths=PackedStringArray("waves")]
+script = ExtResource("battle_sound")
+waves = NodePath("../WaveManager")
 process_mode = 3
 stream = ExtResource("music")
 volume_db = -17.0
@@ -2965,6 +2974,21 @@ rotation = Vector3(0, 3.0638, 0)
 
 [node name="Target" parent="Gadgets/JumpPad4" index="3"]
 position = Vector3(0, 0, -21.87)
+
+[node name="Dressing" type="Node3D" parent="." node_paths=PackedStringArray("roots", "snowy")]
+script = ExtResource("dressing")
+snowy = [NodePath("../Decor"), NodePath("../Covers")]
+half_size = Vector2(34, 50)
+stones = 240
+roots = [NodePath("../Decor"), NodePath("../Covers"), NodePath("../Gadgets"), NodePath("../Pads"), NodePath("../WaveManager")]
+cables = PackedVector2Array(-6.00, 40.00, -22.00, 24.00, 6.00, 40.00, 20.00, 26.00, -22.00, 24.00, -14.00, 4.00, 20.00, 26.00, 16.00, 6.00, 6.00, -40.00, 22.00, -24.00, -6.00, -40.00, -20.00, -26.00, 22.00, -24.00, 14.00, -4.00, -20.00, -26.00, -16.00, -6.00)
+
+[node name="Weather" parent="." node_paths=PackedStringArray("waves", "environment", "sun", "snowfall", "wind") instance=ExtResource("weather")]
+waves = NodePath("../WaveManager")
+environment = NodePath("../WorldEnvironment")
+sun = NodePath("../Sun")
+snowfall = NodePath("../Snowfall")
+wind = NodePath("../Wind")
 
 [node name="Heroes" type="Node3D" parent="."]
 

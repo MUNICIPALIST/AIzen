@@ -50,6 +50,9 @@ const HERO_LAYER: int = 8
 ## Урон по чужому герою: у него мало здоровья, поэтому бьём слабее.
 const HERO_DAMAGE: Dictionary[Kind, int] = {Kind.GUN: 1, Kind.RAIL: 4, Kind.MORTAR: 2, Kind.CRYO: 0}
 
+## В метель башни видят хуже. Одно число на все башни.
+static var range_factor: float = 1.0
+
 var kind: Kind = Kind.GUN
 var level: int = 1
 var spent: int = 0
@@ -73,6 +76,11 @@ var _publish_time: float = 0.0
 @onready var camera: Camera3D = $Aim/Camera
 ## Куда башня смотрит. Модель повторяет этот поворот.
 @onready var _aim: Node3D = $Aim
+
+
+## Дальность с учётом погоды.
+func get_reach() -> float:
+	return RANGE[kind] * range_factor
 
 
 func _ready() -> void:
@@ -235,7 +243,7 @@ func _is_good_target(body: CharacterBody3D) -> bool:
 		return false
 	var point: Vector3 = body.get_aim_point()
 	var distance: float = _aim.global_position.distance_to(point)
-	if distance > RANGE[kind]:
+	if distance > get_reach():
 		return false
 	if kind == Kind.CRYO:
 		return true
@@ -255,7 +263,7 @@ func _get_barrel_pitch() -> float:
 		return clampf(1.1 + _aim.rotation.x, 0.7, 1.3)
 	if not is_instance_valid(_target):
 		return 0.9
-	return remap(_aim.global_position.distance_to(_target.global_position), 0.0, RANGE[kind], 1.3, 0.8)
+	return remap(_aim.global_position.distance_to(_target.global_position), 0.0, get_reach(), 1.3, 0.8)
 
 
 func _fire() -> void:
@@ -315,7 +323,7 @@ func _launch_shell() -> void:
 	if driver != 0:
 		var from: Vector3 = camera.global_position
 		var hit: Dictionary = _cast_ray(from, from - camera.global_basis.z * 60.0, [get_rid()])
-		point = hit.position if hit else global_position - _aim.global_basis.z * RANGE[kind]
+		point = hit.position if hit else global_position - _aim.global_basis.z * get_reach()
 	else:
 		if not is_instance_valid(_target):
 			return
@@ -336,7 +344,7 @@ func _chill() -> void:
 		if robot == null or robot.team == team or not robot.health.is_alive():
 			continue
 		var offset: Vector3 = robot.get_aim_point() - _aim.global_position
-		if offset.length() > RANGE[kind] * (1.4 if driver != 0 else 1.0):
+		if offset.length() > get_reach() * (1.4 if driver != 0 else 1.0):
 			continue
 		if driver != 0 and (-_aim.global_basis.z).dot(offset.normalized()) < 0.8:
 			continue

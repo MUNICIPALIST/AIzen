@@ -52,7 +52,9 @@ func explode() -> void:
 	var center: Vector3 = global_position + Vector3.UP * 0.6
 	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
 		if robot.health.is_alive() and robot.get_aim_point().distance_to(center) < RADIUS + 0.5:
+			robot.knock_back(global_position)
 			robot.take_damage(damage)
+	Cover.hurt_all(get_tree(), center, RADIUS, 60)
 	for hero: Player in get_tree().get_nodes_in_group("player"):
 		if hero.health.is_alive() and hero.get_aim_point().distance_to(center) < RADIUS:
 			hero.take_damage(hero_damage, Player.Source.SHOT, "Взрывная бочка")
@@ -67,6 +69,7 @@ func _show_blast() -> void:
 	if Network.mode == Network.Mode.SERVER:
 		return
 	Blast.burst(get_parent(), global_position + Vector3.UP * 0.5, 1.4)
+	Debris.throw_plates(get_parent(), global_position + Vector3.UP * 0.6, 6, 1.1, Color(0.75, 0.2, 0.12), Vector3.UP * 3.0)
 
 
 @rpc("authority", "call_local", "reliable")

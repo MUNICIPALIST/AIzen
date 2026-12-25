@@ -29,3 +29,4 @@ shader_parameter/road_orm = ExtResource("6")
 shader_parameter/lanes = ExtResource("7")
 shader_parameter/noise_texture = SubResource("noise")
 shader_parameter/area = Vector4(-60, -60, 120, 120)
+shader_parameter/ring = 10.5

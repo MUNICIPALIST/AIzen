@@ -84,6 +84,7 @@ func _think(delta: float) -> void:
 		if _leap_time < LEAP_TIME - 0.15 and is_on_floor():
 			_leap_time = 0.0
 		if _leap_time <= 0.0 and _target is Player and _target.health.is_alive() and global_position.distance_to(_target.global_position) < 2.0:
+			_target.feel_threat(global_position)
 			_target.take_damage(damage + 1, Player.Source.MELEE, get_title())
 		return
 	super(delta)
@@ -148,7 +149,13 @@ func _stomp(delta: float) -> void:
 	_stomp_time -= delta
 	if _stomp_time <= 0.0 and Vector2(velocity.x, velocity.z).length() > 0.5:
 		_stomp_time = 0.75
+		_side = -_side
+		GroundMarks.add_step(self, global_position + _visual.global_basis.x.normalized() * _side * 2.0, _visual.global_rotation.y, 5.0)
 		CameraShake.add(get_viewport().get_camera_3d(), global_position, 0.38)
+
+
+func _has_shields() -> bool:
+	return false
 
 
 func _can_reach(other: Robot) -> bool:
@@ -167,10 +174,10 @@ func _prepare_model() -> void:
 	for clip: String in LOOPS:
 		if _player.has_animation(clip):
 			_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D"):
+	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_overlay = _flash_material
 		if tint != Color.WHITE or glow != Color.WHITE:
-			var material: StandardMaterial3D = mesh.mesh.surface_get_material(0).duplicate()
+			var material: BaseMaterial3D = mesh.mesh.surface_get_material(0).duplicate()
 			material.albedo_color = tint
 			if glow != Color.WHITE:
 				material.emission_enabled = true
@@ -218,6 +225,7 @@ func _shoot() -> void:
 		if _target is Structure:
 			_target.take_robot_damage(damage)
 		elif _target is Player:
+			_target.feel_threat(global_position)
 			_target.take_damage(damage, Player.Source.MELEE, get_title())
 		elif _target is Robot:
 			_target.take_damage(damage)
@@ -254,7 +262,7 @@ func _animate(is_warning: bool) -> void:
 	# Дрон наклоняется туда, куда летит.
 	if is_flying:
 		var tilt: Vector3 = _visual.global_basis.inverse() * Vector3(velocity.x, 0.0, velocity.z)
-		$Visual/Model.rotation.x = lerpf($Visual/Model.rotation.x, tilt.z * 0.06, 0.1)
+		_model.rotation.x = lerpf(_model.rotation.x, tilt.z * 0.06, 0.1)
 	if _player.is_playing() and not _player.current_animation in LOOPS:
 		return
 	_player.play(walk_clip if is_walking else "Idle", 0.15, speed / walk_clip_speed if is_walking else 1.0)
@@ -267,9 +275,12 @@ func _play_once(clip: String) -> void:
 
 
 func _show_death() -> void:
-	if not is_flying and _player.has_animation("TurnOff"):
+	var is_thrown: bool = Vector2(velocity.x, velocity.z).length() > 6.5
+	await _fly_away()
+	if not is_thrown and not is_flying and _player.has_animation("TurnOff"):
 		# Сначала падает, потом взрывается.
 		_player.play("TurnOff", 0.05, 1.6)
 		await get_tree().create_timer(0.55, false).timeout
 	_visual.hide()
-	Blast.burst(get_parent(), get_aim_point() if is_flying else global_position, blast_size)
+	Debris.throw_plates(get_parent(), _visual.global_position + Vector3.UP * aim_height * 0.7, 4, clampf(aim_height, 0.7, 2.6), tint * Color(0.5, 0.5, 0.55))
+	Blast.burst(get_parent(), _visual.global_position, blast_size)
