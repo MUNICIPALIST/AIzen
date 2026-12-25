@@ -17,12 +17,20 @@ const SIEGE_FACTOR: int = 3
 
 ## Щит и другая защита. Есть только у базы.
 var guard: CoreGuard
+## Уровень базы и исследования. Тоже только у базы.
+var town: CoreTown
 
 
 ## Создаёт защиту базы. Имя у узла одинаковое у всех: по нему сервер находит её по сети.
 func add_guard() -> void:
 	guard = CoreGuard.new()
 	add_child(guard)
+
+
+func add_town(waves: Node) -> void:
+	town = CoreTown.new()
+	town.waves = waves
+	add_child(town)
 
 
 ## Точка, в которую целятся роботы.

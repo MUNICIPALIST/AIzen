@@ -11,23 +11,24 @@ extends CanvasLayer
 const GRENADE_RANGE: float = 24.0
 const STAGE: PackedScene = preload("res://scenes/defense/model_stage.tscn")
 const HERO_MODEL: PackedScene = preload("res://assets/models/hero/hero.glb")
-const CORE_MODEL: PackedScene = preload("res://assets/models/center_base/citadel.glb")
+const CORE_MODEL: PackedScene = preload("res://assets/models/center_base/fort.glb")
 const SKELETON: NodePath = ^"Robot_Skeleton/Skeleton3D"
 ## Порядок карточек в магазине.
-const ITEMS: Array[String] = ["shotgun", "storm", "needle", "pulse", "cannon", "thunder", "judge", "armor", "speed", "regen", "shield", "guards", "wave", "core"]
+const ITEMS: Array[String] = ["shotgun", "storm", "needle", "pulse", "cannon", "thunder", "judge", "jetpack", "armor", "speed", "regen", "shield", "guards", "wave", "core"]
 const TITLES: Dictionary[String, String] = {
-	"armor": "Броня", "speed": "Ускоритель", "regen": "Саморемонт", "core": "Ремонт базы",
+	"armor": "Броня", "speed": "Ускоритель", "regen": "Саморемонт", "jetpack": "Джетпак", "core": "Ремонт базы",
 }
 const HINTS: Dictionary[String, String] = {
 	"armor": "Каждая ступень: +5 здоровья. Герой носит её на себе.",
 	"speed": "Каждая ступень: любое оружие стреляет на 20% быстрее.",
 	"regen": "Ранец лечит, если герой 5 секунд не получал урона.",
+	"jetpack": "Держи пробел в воздухе — летишь. На земле топливо копится само. Вторая ступень: бак и тяга больше.",
 	"core": "Возвращает базе 30 здоровья.",
 }
 ## Как лучше повернуть героя, чтобы покупку было видно.
-const HERO_YAWS: Dictionary[String, float] = {"armor": 0.35, "speed": 0.5, "regen": 2.6, "core": 0.35}
+const HERO_YAWS: Dictionary[String, float] = {"armor": 0.35, "speed": 0.5, "regen": 2.6, "jetpack": 2.6, "core": 0.35}
 
-var levels: Dictionary[String, int] = {"speed": 0, "armor": 0, "regen": 0}
+var levels: Dictionary[String, int] = {"speed": 0, "armor": 0, "regen": 0, "jetpack": 0}
 
 ## Номера купленного оружия по порядку. Нулевое есть сразу.
 var _owned: Array[int] = [0]
@@ -260,9 +261,11 @@ func _on_view_input(event: InputEvent, view: SubViewportContainer) -> void:
 
 func _create_model(item: String) -> Node3D:
 	if item == "core":
-		return CORE_MODEL.instantiate()
+		return _create_core_model()
 	if item in CoreGuard.PRICES:
 		return _create_guard_model(item)
+	if item == "jetpack":
+		return HeroGear.JETPACK.instantiate()
 	var weapon: int = HeroGear.WEAPON_IDS.find(item)
 	if weapon > 0:
 		var gun: Node3D = HeroGear.WEAPONS[weapon].model.instantiate()
@@ -277,11 +280,19 @@ func _create_model(item: String) -> Node3D:
 	return parts
 
 
+## База первого уровня: остальные части крепости в магазине не нужны.
+func _create_core_model() -> Node3D:
+	var model: Node3D = CORE_MODEL.instantiate()
+	for part: String in ["L2", "L3", "L4", "L5", "Halo"]:
+		model.find_child(part).hide()
+	return model
+
+
 func _create_guard_model(item: String) -> Node3D:
 	var color := Color(0.3, 0.75, 1.0)
 	if item == "guards":
 		return CoreGuard.create_orb(color)
-	var model: Node3D = CORE_MODEL.instantiate()
+	var model: Node3D = _create_core_model()
 	var extra := MeshInstance3D.new()
 	if item == "shield":
 		var ball := SphereMesh.new()

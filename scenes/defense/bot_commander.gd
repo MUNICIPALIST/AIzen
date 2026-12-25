@@ -47,6 +47,12 @@ func _choose_plan() -> String:
 		return "upgrade"
 	if game.fight_time > 60.0 and randf() < 0.12:
 		return CoreGuard.PRICES.keys().pick_random()
+	# Базу компьютер прокачивает раз в пару минут.
+	var town: CoreTown = game.get_core(team).town
+	if game.fight_time > 100.0 * town.level and town.level < CoreTown.MAX_LEVEL:
+		return "level"
+	if game.fight_time > 90.0 and randf() < 0.12:
+		return CoreTown.RESEARCH.keys().pick_random()
 	var choices: Array[String] = ["spider", "robot", "robot", "drone"]
 	if game.fight_time > 90.0:
 		choices.append_array(["strider", "strider"])
@@ -64,6 +70,8 @@ func _carry_out() -> bool:
 			return _upgrade()
 		"shield", "guards", "wave":
 			return game.buy_guard(_plan, team)
+		"level", "damage", "fire", "reach", "armor", "income", "walls":
+			return game.get_core(team).town.get_problem(_plan) != "" or game.buy_base(_plan, team)
 	if game.get_army_size(team) + BasesMatch.UNITS[_plan][1] > BasesMatch.ARMY_LIMIT:
 		return true
 	if not game.buy_units(_plan, team, _lane):
@@ -78,6 +86,10 @@ func _carry_out() -> bool:
 
 func _build() -> bool:
 	var kind: Turret.Kind = TOWER_ORDER[game.get_own_towers(team).size() % TOWER_ORDER.size()]
+	if kind == Turret.Kind.GUN and game.get_own_towers(team).size() > 4:
+		kind = [Turret.Kind.TESLA, Turret.Kind.ROCKET, Turret.Kind.LASER].pick_random()
+	if not game.is_tower_open(kind, team):
+		kind = Turret.Kind.GUN
 	if game.get_credits(team) < Turret.COSTS[kind]:
 		return false
 	var side: float = -1.0 if team == Team.RED else 1.0

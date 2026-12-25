@@ -51,6 +51,12 @@ func _ready() -> void:
 	add_child(_sound)
 
 
+func set_radius(value: float) -> void:
+	radius = value
+	_mesh.scale = Vector3.ONE * radius
+	_material.set_shader_parameter("cells", radius * 1.3)
+
+
 func _process(delta: float) -> void:
 	_hit_time += delta
 	var target: float = 1.0 if is_up() else 0.0

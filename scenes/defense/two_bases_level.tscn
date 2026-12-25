@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/defense/base_menu.tscn" id="base_menu"]
 [ext_resource type="Script" path="res://scenes/defense/map_style.gd" id="map_style"]
 [ext_resource type="Script" path="res://scenes/defense/progress_tracker.gd" id="tracker"]
 [ext_resource type="Script" path="res://scenes/defense/battle_sound.gd" id="battle_sound"]
@@ -2787,6 +2788,10 @@ commander = NodePath("../Commander")
 waves = NodePath("../WaveManager")
 commander = NodePath("../Commander")
 
+[node name="BaseMenu" parent="." node_paths=PackedStringArray("waves", "commander") instance=ExtResource("base_menu")]
+waves = NodePath("../WaveManager")
+commander = NodePath("../Commander")
+
 [node name="GameMenu" parent="." instance=ExtResource("menu")]
 
 [node name="Covers" type="Node3D" parent="."]
@@ -3007,7 +3012,7 @@ waves = NodePath("../WaveManager")
 spawn_path = NodePath("../Heroes")
 
 [node name="RobotSpawner" type="MultiplayerSpawner" parent="."]
-_spawnable_scenes = PackedStringArray("res://scenes/enemies/robot.tscn", "res://scenes/enemies/spider.tscn", "res://scenes/enemies/drone.tscn", "res://scenes/enemies/strider.tscn", "res://scenes/enemies/boss.tscn", "res://scenes/enemies/bomber.tscn", "res://scenes/enemies/sniper.tscn", "res://scenes/enemies/charger.tscn", "res://scenes/enemies/phantom.tscn", "res://scenes/enemies/oracle.tscn")
+_spawnable_scenes = PackedStringArray("res://scenes/enemies/robot.tscn", "res://scenes/enemies/spider.tscn", "res://scenes/enemies/drone.tscn", "res://scenes/enemies/strider.tscn", "res://scenes/enemies/boss.tscn", "res://scenes/enemies/bomber.tscn", "res://scenes/enemies/sniper.tscn", "res://scenes/enemies/charger.tscn", "res://scenes/enemies/phantom.tscn", "res://scenes/enemies/oracle.tscn", "res://scenes/enemies/trooper.tscn", "res://scenes/enemies/grenadier.tscn", "res://scenes/enemies/shielder.tscn", "res://scenes/enemies/heavy.tscn", "res://scenes/enemies/siege.tscn", "res://scenes/enemies/jammer.tscn", "res://scenes/enemies/arachna.tscn", "res://scenes/enemies/dread.tscn")
 spawn_path = NodePath("../Enemies")
 
 [node name="Session" type="Node" parent="." node_paths=PackedStringArray("waves", "spawner")]

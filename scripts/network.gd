@@ -62,7 +62,7 @@ static func open_level(tree: SceneTree) -> void:
 		level.get_node("Player").free()
 	if mode == Mode.SERVER:
 		# Картинка и музыка серверу не нужны.
-		for unused: String in ["HUD", "GameMenu", "Decor", "Music", "Wind", "Snowfall", "Commander", "Arsenal", "SkillsMenu", "Workbench", "ArmyPanel", "ProgressTracker"]:
+		for unused: String in ["HUD", "GameMenu", "Decor", "Music", "Wind", "Snowfall", "Commander", "Arsenal", "SkillsMenu", "BaseMenu", "Workbench", "ArmyPanel", "ProgressTracker"]:
 			if level.has_node(unused):
 				level.get_node(unused).free()
 	_replace_scene(tree, level)

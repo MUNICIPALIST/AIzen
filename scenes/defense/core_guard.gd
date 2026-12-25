@@ -40,6 +40,8 @@ const WAVE: PackedScene = preload("res://scenes/player/ability_wave.tscn")
 var levels: Dictionary[String, int] = {"shield": 0, "guards": 0, "wave": 0}
 var dome: EnergyDome
 
+## Дальше от середины, чем стены базы: база растёт, и защита вместе с ней.
+var _orbit: float = ORBIT
 var _core: Structure
 var _orbs: Array[Node3D] = []
 var _quiet_time: float = 0.0
@@ -61,6 +63,12 @@ func _ready() -> void:
 	# Единица, а не ноль: ноль значит «держит всё», а щита ещё нет.
 	dome.max_power = 1
 	add_child(dome)
+
+
+## База стала шире: купол и стражи раздвигаются.
+func fit(radius: float) -> void:
+	_orbit = maxf(ORBIT, radius + 1.8)
+	dome.set_radius(maxf(SHIELD_RADIUS, radius + 4.0))
 
 
 static func get_price(item: String, owned: int) -> int:
@@ -110,7 +118,7 @@ func _process(_delta: float) -> void:
 	var time: float = Time.get_ticks_msec() * 0.001
 	for i in _orbs.size():
 		var angle: float = time * 0.8 + TAU * i / _orbs.size()
-		_orbs[i].position = Vector3(cos(angle) * ORBIT, ORBIT_HEIGHT + sin(time * 1.6 + i * 2.0) * 0.4, sin(angle) * ORBIT)
+		_orbs[i].position = Vector3(cos(angle) * _orbit, ORBIT_HEIGHT + sin(time * 1.6 + i * 2.0) * 0.4, sin(angle) * _orbit)
 		_orbs[i].rotation.y = -angle
 
 
@@ -195,7 +203,7 @@ func _strike_pulse() -> void:
 		add_child(wave)
 		wave.play(global_position, dome.color, PULSE_RADIUS)
 		CameraShake.add(get_viewport().get_camera_3d(), global_position, 0.5)
-	for robot: Robot in _find_foes(PULSE_RADIUS):
+	for robot: Robot in _find_foes(PULSE_RADIUS + _core.radius - 3.4):
 		robot.chill(0.4, 3.0)
 		if Network.is_host():
 			robot.knock_back(global_position)

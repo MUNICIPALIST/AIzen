@@ -1,0 +1,159 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/enemies/dread.gd" id="1_robot"]
+[ext_resource type="Script" path="res://scripts/health.gd" id="2_health"]
+[ext_resource type="PackedScene" path="res://assets/models/monsters/dread.glb" id="3_model"]
+[ext_resource type="AnimationLibrary" path="res://assets/models/monsters/dread_moves.res" id="moves"]
+[ext_resource type="Script" path="res://scenes/enemies/robot_hitbox.gd" id="5_hitbox"]
+[ext_resource type="Script" path="res://scripts/net_motion.gd" id="6_motion"]
+[ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_motion.tres" id="7_motion"]
+[ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_health.tres" id="8_health"]
+[ext_resource type="AudioStream" path="res://assets/audio/robot_walk.wav" id="snd_robot_walk"]
+[ext_resource type="AudioStream" path="res://assets/audio/alarm.wav" id="snd_robot_charge"]
+[ext_resource type="AudioStream" path="res://assets/audio/robot_shoot.wav" id="snd_robot_shoot"]
+[ext_resource type="AudioStream" path="res://assets/audio/robot_hit.wav" id="snd_robot_hit"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_robot"]
+radius = 0.75
+height = 1.6
+
+[sub_resource type="BoxShape3D" id="hit0"]
+size = Vector3(3, 2.8, 9.5)
+
+[sub_resource type="BoxShape3D" id="hit1"]
+size = Vector3(5.4, 0.8, 2.2)
+
+[sub_resource type="BoxShape3D" id="hit2"]
+size = Vector3(1.4, 1.6, 2.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_charge"]
+albedo_color = Color(0, 0, 0, 1)
+emission_enabled = true
+emission = Color(1, 0.3, 0.08, 1)
+emission_energy_multiplier = 6.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_charge"]
+material = SubResource("StandardMaterial3D_charge")
+radius = 0.16
+height = 0.32
+
+[sub_resource type="AudioStreamRandomizer" id="Randomizer_robot_shoot"]
+random_pitch = 1.08
+streams_count = 1
+stream_0/stream = ExtResource("snd_robot_shoot")
+
+[sub_resource type="AudioStreamRandomizer" id="Randomizer_robot_hit"]
+random_pitch = 1.12
+streams_count = 1
+stream_0/stream = ExtResource("snd_robot_hit")
+
+[node name="Dread" type="CharacterBody3D" groups=["enemies"]]
+collision_layer = 2
+collision_mask = 2
+script = ExtResource("1_robot")
+walk_speed = 4.6
+turn_speed = 1.7
+sight_range = 60.0
+attack_range = 24.0
+attack_interval = 1.9
+damage = 3
+bounty = 260
+aim_height = 0.3
+bolts = 4
+bolt_spacing = 1.3
+hover_height = 14.0
+hunt_range = 60.0
+walk_clip_speed = 2.3
+blast_size = 3.0
+head_point = Vector3(0, 0, -5.2)
+head_radius = 0.95
+is_head_deadly = false
+limb_height = -20.0
+body_half_width = 20.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("CapsuleShape3D_robot")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("2_health")
+maximum = 240
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.6
+target_desired_distance = 1.5
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="Model" parent="Visual" instance=ExtResource("3_model")]
+transform = Transform3D(9, 0, 0, 0, 9, 0, 0, 0, 9, 0, 0, 0)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Visual/Model"]
+libraries/ = ExtResource("moves")
+
+[node name="Hitbox" type="AnimatableBody3D" parent="Visual" node_paths=PackedStringArray("robot")]
+collision_layer = 4
+collision_mask = 0
+sync_to_physics = false
+script = ExtResource("5_hitbox")
+robot = NodePath("../..")
+
+[node name="Shape1" type="CollisionShape3D" parent="Visual/Hitbox"]
+position = Vector3(0, 0.2, -0.7)
+shape = SubResource("hit0")
+
+[node name="Shape2" type="CollisionShape3D" parent="Visual/Hitbox"]
+position = Vector3(0, 0.4, 0.7)
+shape = SubResource("hit1")
+
+[node name="Shape3" type="CollisionShape3D" parent="Visual/Hitbox"]
+position = Vector3(0, 2.2, 0)
+shape = SubResource("hit2")
+
+[node name="Muzzle" type="Marker3D" parent="Visual"]
+position = Vector3(0, -2.4, -0.9)
+
+[node name="Charge" type="MeshInstance3D" parent="Visual/Muzzle"]
+visible = false
+cast_shadow = 0
+mesh = SubResource("SphereMesh_charge")
+
+[node name="Motion" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.033
+replication_config = ExtResource("7_motion")
+script = ExtResource("6_motion")
+
+[node name="HealthSync" type="MultiplayerSynchronizer" parent="."]
+replication_config = ExtResource("8_health")
+
+[node name="WalkSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("snd_robot_walk")
+volume_db = -6.0
+pitch_scale = 0.5
+bus = &"SFX"
+unit_size = 5.0
+max_distance = 30.0
+
+[node name="ChargeSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("snd_robot_charge")
+pitch_scale = 0.8
+volume_db = -4.0
+bus = &"SFX"
+unit_size = 10.0
+max_distance = 70.0
+
+[node name="ShotSound" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Randomizer_robot_shoot")
+pitch_scale = 0.6
+volume_db = -6.0
+max_polyphony = 2
+bus = &"SFX"
+unit_size = 10.0
+max_distance = 70.0
+
+[node name="HitSound" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Randomizer_robot_hit")
+volume_db = -8.0
+max_polyphony = 3
+bus = &"SFX"
+unit_size = 10.0
+max_distance = 70.0

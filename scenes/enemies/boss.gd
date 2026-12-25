@@ -7,10 +7,6 @@ extends Monster
 ## Генераторы и обе пушки можно отстрелить.
 
 ## Детали: два генератора щита и две пушки. Место — относительно модели.
-const PARTS: Array[Vector3] = [Vector3(-2.25, 6.9, 0.2), Vector3(2.25, 6.9, 0.2), Vector3(-2.35, 4.1, -1.6), Vector3(2.35, 4.1, -1.6)]
-## Как эти детали называются в модели.
-const PART_NAMES: Array[String] = ["GenL", "GenR", "GunL", "GunR"]
-const PART_RADIUS: float = 0.75
 ## Прочность детали: доля от здоровья титана.
 const PART_SHARE: float = 0.09
 ## Какая часть урона проходит, пока цел хотя бы один генератор.
@@ -31,6 +27,19 @@ const ROAR: AudioStream = preload("res://assets/audio/boss_roar.wav")
 const SHIELD_COLOR := Color(0.3, 0.75, 1.0)
 const GUN_COLOR := Color(1.0, 0.5, 0.12)
 
+## Детали: первые две держат щит, остальные две — пушки. Место — относительно модели.
+## У других боссов всё это своё, см. Arachna и Dreadnought.
+var parts: Array[Vector3] = [Vector3(-2.25, 6.9, 0.2), Vector3(2.25, 6.9, 0.2), Vector3(-2.35, 4.1, -1.6), Vector3(2.35, 4.1, -1.6)]
+## Как эти детали называются в модели.
+var part_names: Array[String] = ["GenL", "GenR", "GunL", "GunR"]
+var part_radius: float = 0.75
+var boss_name: String = "ТИТАН"
+## Как называется то, что держит щит: для подписи и для крика «разбит».
+var shield_word: String = "генераторы"
+var shield_shout: String = "ГЕНЕРАТОР РАЗБИТ"
+var intro_hint: String = "Сначала отстрели два синих генератора на плечах"
+var phase_shouts: Array[String] = ["ФАЗА 2: ПРЫГАЙ ЧЕРЕЗ ВОЛНУ!", "ФАЗА 3: ПРЯЧЬСЯ ОТ ЛАЗЕРА!"]
+
 ## Идёт появление: титан ещё не дерётся, и ранить его нельзя.
 var _intro_time: float = INTRO_TIME
 var _has_shown_intro: bool = false
@@ -44,7 +53,7 @@ var _is_left_step: bool = false
 
 
 func _ready() -> void:
-	for i in PARTS.size():
+	for i in parts.size():
 		_add_part(i)
 	super()
 	health.changed.connect(_check_phase.unbind(2))
@@ -66,8 +75,12 @@ func _physics_process(delta: float) -> void:
 		if _crush_wait <= 0.0:
 			# Титан не обходит укрытия, а давит их.
 			_crush_wait = 0.4
-			Cover.hurt_all(get_tree(), global_position, 2.2, 1000)
+			_crush()
 	super(delta)
+
+
+func _crush() -> void:
+	Cover.hurt_all(get_tree(), global_position, 2.2, 1000)
 
 
 func is_ready_to_fight() -> bool:
@@ -82,8 +95,8 @@ func get_phase() -> int:
 func get_status() -> String:
 	var generators: int = 2 - (broken & 1) - (broken >> 1 & 1)
 	if generators > 0:
-		return "ТИТАН — фаза %d. Щит держат генераторы: %d" % [_phase, generators]
-	return "ТИТАН — фаза %d. Щита нет, бей!" % _phase
+		return "%s — фаза %d. Щит держат %s: %d" % [boss_name, _phase, shield_word, generators]
+	return "%s — фаза %d. Щита нет, бей!" % [boss_name, _phase]
 
 
 func get_armor() -> float:
@@ -108,6 +121,12 @@ func _think(delta: float) -> void:
 	if _intro_time > 0.0:
 		_move(Vector3.ZERO, delta)
 		return
+	_use_powers(delta)
+	super(delta)
+
+
+## Особые удары по фазам. У каждого босса свои.
+func _use_powers(_delta: float) -> void:
 	if _phase >= 2 and _wave_wait <= 0.0:
 		_wave_wait = WAVE_INTERVAL / Difficulty.get_value("rate")
 		if _find_victim(WAVE_RANGE):
@@ -119,7 +138,6 @@ func _think(delta: float) -> void:
 		if victim:
 			_stagger_time = BossLaser.WARNING + BossLaser.SWEEP
 			_launch_laser.rpc(victim.global_position, [-1.0, 1.0].pick_random(), _get_power(2))
-	super(delta)
 
 
 func _get_power(value: int) -> int:
@@ -153,8 +171,8 @@ func _launch_laser(point: Vector3, side: float, power: int) -> void:
 # --- Детали ---
 
 func get_part(point: Vector3) -> int:
-	for i in PARTS.size():
-		if not broken >> i & 1 and point.distance_to(_visual.global_transform * PARTS[i]) < PART_RADIUS + 0.25:
+	for i in parts.size():
+		if not broken >> i & 1 and point.distance_to(_visual.global_transform * parts[i]) < part_radius + 0.25:
 			return Part.BOSS_PARTS + i
 	return super(point)
 
@@ -165,7 +183,7 @@ func get_zone(from: Vector3, direction: Vector3, point: Vector3) -> Blaster.Zone
 
 func _hurt_part(part: int, amount: int) -> void:
 	var index: int = part - Part.BOSS_PARTS
-	if index < 0 or index >= PARTS.size() or broken >> index & 1 or _intro_time > 0.0:
+	if index < 0 or index >= parts.size() or broken >> index & 1 or _intro_time > 0.0:
 		return
 	_parts_damage[part] = _parts_damage.get(part, 0.0) + amount
 	if _parts_damage[part] >= health.maximum * PART_SHARE:
@@ -182,19 +200,19 @@ func _show_broken(bits: int) -> void:
 	var fresh: int = bits & ~broken
 	broken = bits
 	bolts = 4 - 2 * (broken >> 2 & 1) - 2 * (broken >> 3 & 1)
-	for i in PARTS.size():
+	for i in parts.size():
 		if fresh >> i & 1 == 0:
 			continue
 		_part_nodes[i].hide()
 		$Visual/Hitbox.get_node("Part%d" % i).set_deferred("disabled", true)
-		var point: Vector3 = _visual.global_transform * PARTS[i]
+		var point: Vector3 = _visual.global_transform * parts[i]
 		Blast.burst(get_parent(), point, 0.9)
 		Debris.throw_plates(get_parent(), point, 6, 2.0, Color(0.5, 0.5, 0.55), Vector3.UP * 3.0)
 		_play_once("Hit")
 		if broken & 3 == 3 and i < 2:
-			_announce("ЩИТ ТИТАНА СБИТ!")
+			_announce("ЩИТ БОССА СБИТ!")
 		else:
-			_announce("ГЕНЕРАТОР РАЗБИТ" if i < 2 else "ПУШКА СБИТА")
+			_announce(shield_shout if i < 2 else "ПУШКА СБИТА")
 
 
 ## Хитбокс детали. Сама она — часть модели, отстрелили — исчезает.
@@ -202,11 +220,11 @@ func _add_part(index: int) -> void:
 	var shape := CollisionShape3D.new()
 	shape.name = "Part%d" % index
 	var ball := SphereShape3D.new()
-	ball.radius = PART_RADIUS
+	ball.radius = part_radius
 	shape.shape = ball
-	shape.position = PARTS[index]
+	shape.position = parts[index]
 	$Visual/Hitbox.add_child(shape)
-	var node: MeshInstance3D = $Visual/Model.find_child(PART_NAMES[index], true, false)
+	var node: MeshInstance3D = $Visual/Model.find_child(part_names[index], true, false)
 	_part_nodes.append(node)
 	if index < 2:
 		# Генераторы щита светятся голубым: их видно издалека.
@@ -275,7 +293,7 @@ func _check_phase() -> void:
 	_phase = now
 	_roar()
 	Debris.throw_plates(get_parent(), get_aim_point(), 10, 2.4, Color(0.5, 0.2, 0.18), Vector3.UP * 4.0)
-	_announce("ФАЗА 2: ПРЫГАЙ ЧЕРЕЗ ВОЛНУ!" if _phase == 2 else "ФАЗА 3: ПРЯЧЬСЯ ОТ ЛАЗЕРА!")
+	_announce(phase_shouts[_phase - 2])
 	if _phase == 3:
 		_rest_color = Color(1.0, 0.12, 0.02, 0.22)
 		_flash_material.albedo_color = _rest_color

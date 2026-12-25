@@ -22,6 +22,8 @@ var _spread: float = 0.0
 var _shift: Vector2 = Vector2.ZERO
 ## Откуда прилетело и сколько секунд это ещё показывать.
 var _threats: Array[Array] = []
+## Полоска топлива видна, пока джетпак не полон.
+var _fuel_alpha: float = 0.0
 
 @onready var _scope: ColorRect = $Scope
 
@@ -88,6 +90,7 @@ func _draw() -> void:
 		_draw_cross(center)
 	if is_instance_valid(_hero):
 		_draw_reload(center)
+		_draw_fuel(center)
 		_draw_distance(center)
 	for threat: Array in _threats:
 		_draw_threat(center, threat[0], threat[1] / THREAT_TIME)
@@ -114,6 +117,17 @@ func _draw_reload(center: Vector2) -> void:
 		draw_rect(bar, Color(0.0, 0.0, 0.0, 0.5))
 		bar.size.x *= _hero.gun.breath
 		draw_rect(bar, Color(0.6, 0.85, 1.0, 0.9))
+
+
+## Топливо джетпака: дуга справа от прицела.
+func _draw_fuel(center: Vector2) -> void:
+	var share: float = _hero.jet.get_fuel_share()
+	_fuel_alpha = move_toward(_fuel_alpha, 1.0 if _hero.jet.level > 0 and share < 0.99 else 0.0, 0.08)
+	if _fuel_alpha <= 0.0:
+		return
+	draw_arc(center, 46.0, -0.7, 0.7, 24, Color(0.0, 0.0, 0.0, 0.45 * _fuel_alpha), 6.0, true)
+	if share > 0.01:
+		draw_arc(center, 46.0, 0.7 - 1.4 * share, 0.7, 24, Color(1.0, 0.4, 0.2, _fuel_alpha) if share < 0.25 else Color(0.45, 0.8, 1.0, _fuel_alpha), 3.5, true)
 
 
 ## Дальномер: метры до того, что под прицелом.

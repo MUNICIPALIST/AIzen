@@ -50,10 +50,7 @@ var _place_problem: String = ""
 var _return_time: float = 0.0
 
 @onready var _camera: Camera3D = $Camera
-@onready var _build_buttons: Dictionary[Turret.Kind, Button] = {
-	Turret.Kind.GUN: %GunButton, Turret.Kind.RAIL: %RailButton,
-	Turret.Kind.MORTAR: %MortarButton, Turret.Kind.CRYO: %CryoButton,
-}
+var _build_buttons: Dictionary[Turret.Kind, Button] = {}
 ## В сетевой игре герой появляется не сразу.
 @onready var _hero: Player = Player.find_local(get_tree())
 
@@ -65,15 +62,15 @@ func _ready() -> void:
 	HudLayout.bind("tips", [%Hint])
 	add_to_group("commander")
 	add_to_group("player_ui")
-	for kind: Turret.Kind in _build_buttons:
-		_build_buttons[kind].pressed.connect(_start_placing.bind(kind))
-		_add_icon(kind)
+	for kind: Turret.Kind in Turret.NAMES:
+		_add_build_button(kind)
 	waves.boss_appeared.connect(_watch_boss)
 	%UpgradeButton.pressed.connect(_upgrade)
 	%UseButton.pressed.connect(func() -> void: _use_turret(_pad.turret))
 	%SellButton.pressed.connect(_sell)
 	%StrikeButton.pressed.connect(_toggle_strike)
 	%CommandButtons.hide()
+	%BaseButton.hide()
 	waves.credits_changed.connect(func(_credits: int) -> void: _update_panel())
 	_watch_core(waves.get_own_core())
 	if _hero:
@@ -103,9 +100,11 @@ func _watch_core(core: Structure) -> void:
 	if _core:
 		_core.health.changed.disconnect(_on_core_changed)
 		_core.guard.changed.disconnect(_update_core)
+		_core.town.changed.disconnect(_update_all)
 	_core = core
 	_core.health.changed.connect(_on_core_changed)
 	_core.guard.changed.connect(_update_core)
+	_core.town.changed.connect(_update_all)
 	_on_core_changed(_core.health.current, _core.health.maximum)
 
 
@@ -174,9 +173,9 @@ func is_controlled() -> bool:
 	return _is_controlled
 
 
-## Клавиши 1–4 выбирают, что строить. Если выбрана башня, 1 её улучшает.
+## Клавиши 1–7 выбирают, что строить (в «Двух базах» 5–9 заняты бойцами). Если выбрана башня, 1 её улучшает.
 func _press_slot(event: InputEvent) -> void:
-	for i in _build_buttons.size():
+	for i in 4 if Network.is_bases else _build_buttons.size():
 		if not event.is_action_pressed("slot_%d" % (i + 1)):
 			continue
 		if _pad == null:
@@ -188,7 +187,7 @@ func _press_slot(event: InputEvent) -> void:
 # --- Стройка ---
 
 func _start_placing(kind: int) -> void:
-	if waves.credits < Turret.COSTS[kind]:
+	if waves.credits < Turret.COSTS[kind] or not _is_open(kind):
 		%DenySound.play()
 		return
 	_set_striking(false)
@@ -203,12 +202,30 @@ func _start_placing(kind: int) -> void:
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = $GhostBase.get_surface_override_material(0)
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for part: String in ["L2", "L3"]:
-		model.find_child(part).hide()
+	_hide_upgrades(model)
 	add_child(_ghost)
 	$GhostBase.show()
 	_update_ghost()
 	_update_panel()
+
+
+## Открыта ли эта башня уровнем базы.
+func _is_open(kind: int) -> bool:
+	return waves.is_tower_open(kind, waves.get_team())
+
+
+func _add_build_button(kind: Turret.Kind) -> void:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(264, 48)
+	button.toggle_mode = true
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_constant_override("icon_max_width", 40)
+	button.add_theme_font_size_override("font_size", 14)
+	button.pressed.connect(_start_placing.bind(kind))
+	%Builds.add_child(button)
+	_build_buttons[kind] = button
+	_add_icon(kind)
 
 
 func _stop_placing() -> void:
@@ -253,9 +270,14 @@ func _add_icon(kind: Turret.Kind) -> void:
 	var stage: ModelStage = STAGE.instantiate()
 	add_child(stage)
 	var model: Node3D = TurretModel.MODELS[kind].instantiate()
-	for part: String in ["L2", "L3"]:
-		model.find_child(part).hide()
+	_hide_upgrades(model)
 	_build_buttons[kind].icon = stage.take_picture(model, 96)
+
+
+func _hide_upgrades(model: Node3D) -> void:
+	for part: String in ["L2", "L3"]:
+		if model.find_child(part):
+			model.find_child(part).hide()
 
 
 # --- Удар с орбиты ---
@@ -297,7 +319,7 @@ func _update_range() -> void:
 	$RangeRing.visible = kind >= 0
 	if kind >= 0:
 		$RangeRing.global_position = point + Vector3.UP * 0.2
-		$RangeRing.scale = Vector3.ONE * Turret.RANGE[kind] * Turret.range_factor
+		$RangeRing.scale = Vector3.ONE * Turret.RANGE[kind] * Turret.range_factor * float(Turret.boosts[waves.get_team()].get("reach", 1.0))
 
 
 ## Меню паузы забирает управление и возвращает его обратно.
@@ -333,6 +355,7 @@ func _set_mode(value: Mode) -> void:
 	_select(null)
 	%CommandButtons.visible = mode == Mode.COMMAND
 	%StrikeButton.visible = mode == Mode.COMMAND
+	%BaseButton.visible = mode == Mode.COMMAND
 	get_tree().call_group("crosshair", "set_visible", mode != Mode.COMMAND)
 
 
@@ -409,11 +432,15 @@ func _update_panel() -> void:
 	for kind: Turret.Kind in _build_buttons:
 		var button: Button = _build_buttons[kind]
 		button.visible = turret == null
-		button.text = "%d  %s: %d\n%s" % [kind + 1, Turret.NAMES[kind], Turret.COSTS[kind], Turret.HINTS[kind]]
-		button.disabled = waves.credits < Turret.COSTS[kind]
+		var number: String = "%d  " % (kind + 1) if kind < 4 or not Network.is_bases else ""
+		if _is_open(kind):
+			button.text = "%s%s: %d\n%s" % [number, tr(Turret.NAMES[kind]), Turret.COSTS[kind], tr(Turret.HINTS[kind])]
+		else:
+			button.text = "%s%s\n%s" % [number, tr(Turret.NAMES[kind]), tr("нужна база %d уровня") % Turret.BASE_LEVELS[kind]]
+		button.disabled = waves.credits < Turret.COSTS[kind] or not _is_open(kind)
 		button.set_pressed_no_signal(kind == _placing)
 	if turret:
-		%UpgradeButton.text = "1  Улучшить: %d" % turret.get_upgrade_cost() if turret.can_upgrade() else "Лучший уровень"
+		%UpgradeButton.text = "1  Улучшить: %d" % turret.get_upgrade_cost() if turret.can_upgrade() else ("Лучший уровень" if turret.level >= Turret.MAX_LEVEL else "Дальше — с базой %d уровня" % (turret.level + 1))
 		%UpgradeButton.disabled = not turret.can_upgrade() or waves.credits < turret.get_upgrade_cost()
 		%UseButton.disabled = turret.driver != 0
 		%SellButton.text = "X  Продать: +%d" % turret.get_refund()
@@ -435,7 +462,7 @@ func _update_labels() -> void:
 			if not _hero.health.is_alive():
 				text = "Герой вернётся через %d с" % ceili(_return_time) + ("     Tab — командир" if is_full else "")
 		Mode.COMMAND:
-			text = "1–4 — построить     Клик по башне — улучшить\nWASD и колёсико — камера     Tab — герой" if is_full else ""
+			text = "1–7 — построить     Клик по башне — улучшить\nWASD и колёсико — камера     Tab — герой" if is_full else ""
 			if _is_striking:
 				text = "Клик — ударить сюда     Правая кнопка — отмена"
 			elif _placing >= 0:
@@ -488,11 +515,19 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
 
+## Новый уровень базы: открылись башни, выросли дальности.
+func _update_all() -> void:
+	_update_core()
+	_update_panel()
+
+
 func _update_core() -> void:
 	_on_core_changed(_core.health.current, _core.health.maximum)
 
 
 func _on_core_changed(current: int, maximum: int) -> void:
+	if _core.town:
+		%BaseButton.text = "H  База: уровень %d" % _core.town.level
 	%CoreBar.max_value = maximum
 	%CoreBar.value = current
 	%CoreLabel.text = "База: %d%s" % [current, _core.guard.get_shield_text() if _core.guard else ""]

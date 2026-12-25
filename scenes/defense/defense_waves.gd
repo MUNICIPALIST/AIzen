@@ -28,6 +28,14 @@ const SCENES: Dictionary[String, PackedScene] = {
 	"charger": preload("res://scenes/enemies/charger.tscn"),
 	"phantom": preload("res://scenes/enemies/phantom.tscn"),
 	"oracle": preload("res://scenes/enemies/oracle.tscn"),
+	"trooper": preload("res://scenes/enemies/trooper.tscn"),
+	"grenadier": preload("res://scenes/enemies/grenadier.tscn"),
+	"shielder": preload("res://scenes/enemies/shielder.tscn"),
+	"heavy": preload("res://scenes/enemies/heavy.tscn"),
+	"siege": preload("res://scenes/enemies/siege.tscn"),
+	"jammer": preload("res://scenes/enemies/jammer.tscn"),
+	"arachna": preload("res://scenes/enemies/arachna.tscn"),
+	"dread": preload("res://scenes/enemies/dread.tscn"),
 }
 const PAD: PackedScene = preload("res://scenes/defense/tower_pad.tscn")
 const STRIKE: PackedScene = preload("res://scenes/defense/orbital_strike.tscn")
@@ -43,6 +51,8 @@ const POWER_FACTOR: float = 1.5
 const HELP_TIME: float = 60.0
 ## Ближе к порталу башню не поставить.
 const PORTAL_GAP: float = 9.0
+## Место вокруг базы, которое займёт крепость пятого уровня.
+const CORE_GAP: float = 9.0
 ## Сколько места нужно башне: радиус основания.
 const TOWER_RADIUS: float = 1.4
 ## Стены, роботы и герои мешают стройке.
@@ -50,13 +60,24 @@ const BLOCKING_LAYERS: int = 1 | 2 | 8
 const NAMES: Dictionary[String, String] = {
 	"robot": "Робот", "spider": "Паук", "drone": "Дрон", "strider": "Шагатель", "boss": "БОСС", "bomber": "Подрывник",
 	"sniper": "Снайпер", "charger": "Таран", "phantom": "Фантом", "oracle": "Оракул",
+	"squad": "Отряд", "trooper": "Солдат", "grenadier": "Гранатомётчик", "shielder": "Щитоносец", "heavy": "Пулемётчик",
+	"siege": "Осадная пушка", "jammer": "Глушилка", "arachna": "БОСС АРАХНА", "dread": "БОСС ДРЕДНОУТ",
 }
+## Боссы всегда поодиночке и выходят первыми.
+const BOSSES: Array[String] = ["boss", "arachna", "dread"]
+## Отряд солдат: кто за кем вступает. Чем дальше волна, тем отряд больше.
+const SQUAD: Array[String] = ["trooper", "shielder", "trooper", "grenadier", "heavy", "trooper", "shielder"]
 ## Что подсказать, когда такой враг вышел впервые за бой.
 const TIPS: Dictionary[String, String] = {
 	"sniper": "СНАЙПЕР: увидел красный луч — прячься",
 	"charger": "ТАРАН: уйди с красной дорожки, пусть врежется в стену",
 	"phantom": "ФАНТОМ: невидим и нападает со спины",
 	"oracle": "ОРАКУЛ: сбивай его шары, он прикрывает остальных",
+	"trooper": "СОЛДАТЫ: охотятся на тебя и заходят с боков",
+	"shielder": "ЩИТОНОСЕЦ: обойди сбоку или разбей щит",
+	"grenadier": "ГРАНАТОМЁТЧИК: не сиди на одном месте",
+	"siege": "ОСАДНАЯ ПУШКА: бьёт дальше башен, уничтожь её сам",
+	"jammer": "ГЛУШИЛКА: сбей её, пока она не отключила башни",
 }
 
 @export var core: Structure
@@ -67,12 +88,15 @@ const TIPS: Dictionary[String, String] = {
 ## Состав волн: «кто сколько» через запятую. Можно добавить свою строку.
 @export var waves: Array[String] = [
 	"spider 4, robot 2",
-	"robot 4, spider 6",
-	"drone 5, robot 5, bomber 2, sniper 1",
-	"spider 10, robot 4, bomber 3, charger 1, phantom 1",
-	"drone 8, robot 8, strider 2, bomber 3, sniper 2, oracle 1",
-	"spider 14, robot 8, strider 3, drone 6, bomber 4, charger 2, phantom 2",
-	"boss 1, strider 2, robot 8, spider 8, drone 6, bomber 4, sniper 2, charger 2, phantom 2, oracle 1",
+	"robot 4, spider 6, squad 1",
+	"drone 5, robot 5, bomber 2, sniper 1, squad 1",
+	"arachna 1, spider 8, robot 4, bomber 2, charger 1",
+	"drone 8, robot 8, strider 2, bomber 3, sniper 2, oracle 1, squad 1, siege 1",
+	"spider 14, robot 8, strider 3, drone 6, bomber 4, charger 2, phantom 2, jammer 1, squad 1",
+	"dread 1, robot 8, drone 6, bomber 4, sniper 2, phantom 2, squad 1",
+	"spider 12, robot 10, strider 3, charger 3, oracle 2, jammer 2, siege 2, squad 2",
+	"drone 12, robot 10, strider 4, phantom 3, sniper 3, bomber 6, jammer 2, siege 3, squad 2",
+	"boss 1, strider 3, robot 10, spider 10, drone 8, bomber 5, sniper 2, charger 3, phantom 3, oracle 2, jammer 1, siege 2, squad 2",
 ]
 @export var start_credits: int = 250
 @export var credits_per_wave: int = 140
@@ -146,6 +170,7 @@ func _ready() -> void:
 	_count_waves()
 	for home: Structure in get_cores():
 		home.add_guard()
+		home.add_town(self)
 	enemies.child_entered_tree.connect(_on_robot_entered)
 	core.health.died.connect(_blow_up_core.bind(core))
 	if Network.is_host():
@@ -208,6 +233,11 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("start_wave") and is_preparing():
 		request_start()
+
+
+## Бой идёт: база приносит доход и стреляет.
+func is_fighting() -> bool:
+	return _is_running and outcome == Outcome.NONE
 
 
 ## Сейчас передышка: можно строить и начать волну раньше.
@@ -323,15 +353,19 @@ func continue_endless() -> void:
 	_schedule_next_wave()
 
 
-## Чем дальше, тем больше мобов. Каждая пятая волна — с боссом.
+## Чем дальше, тем больше мобов. Каждая третья волна — с боссом, а потом и с двумя.
 func _add_endless_wave() -> void:
-	var extra: int = waves.size() - 6
+	var extra: int = waves.size() - 8
 	var text: String = "spider %d, robot %d, drone %d, strider %d, bomber %d" % [mini(8 + extra * 2, 24), mini(6 + extra, 16), mini(4 + extra, 14), mini(1 + extra / 2, 6), mini(4 + extra, 12)]
 	text += ", sniper %d, charger %d, phantom %d, oracle %d" % [mini(1 + extra / 2, 5), mini(1 + extra / 2, 5), mini(1 + extra / 2, 6), mini(1 + extra / 3, 3)]
-	if waves.size() % 5 == 4:
-		text = "boss 1, " + text
+	text += ", squad %d, siege %d, jammer %d" % [mini(2 + extra / 3, 4), mini(1 + extra / 2, 5), mini(1 + extra / 3, 3)]
+	if waves.size() % 3 == 0:
+		var first: int = waves.size() / 3
+		text = "%s 1, " % BOSSES[first % 3] + text
+		if waves.size() >= 14:
+			text = "%s 1, " % BOSSES[(first + 1) % 3] + text
 	waves.append(text)
-	robots_per_wave.append(_read_wave(text).size())
+	robots_per_wave.append(_count_robots(_read_wave(text), waves.size()))
 
 
 ## База взрывается несколько раз подряд.
@@ -343,8 +377,11 @@ func _blow_up_core(core: Structure) -> void:
 
 ## Чем больше героев, тем больше мобов. Босс всегда один.
 func _scale_count(kind: String, count: int) -> int:
-	if kind == "boss":
+	if kind in BOSSES:
 		return count
+	# Отрядов за каждого товарища на один больше, зато они не раздуваются.
+	if kind == "squad":
+		return count + maxi(get_tree().get_nodes_in_group("player").size() - 1, 0)
 	var teammates: int = maxi(get_tree().get_nodes_in_group("player").size() - 1, 0)
 	count = roundi(count * WaveTwist.get_value(twist, "count", 1.0))
 	return maxi(roundi(count * Difficulty.get_value("count") * (1.0 + mobs_per_teammate * teammates)), 1)
@@ -352,8 +389,18 @@ func _scale_count(kind: String, count: int) -> int:
 
 func _count_waves() -> void:
 	robots_per_wave.clear()
-	for text: String in waves:
-		robots_per_wave.append(_read_wave(text).size())
+	for i in waves.size():
+		robots_per_wave.append(_count_robots(_read_wave(waves[i]), i + 1))
+
+
+## Сколько солдат в отряде волны с этим номером.
+func _get_squad_size(number: int) -> int:
+	return clampi(2 + number / 2, 3, SQUAD.size())
+
+
+## Сколько мобов выйдет: отряд — это сразу несколько.
+func _count_robots(kinds: Array[String], number: int) -> int:
+	return kinds.size() + kinds.count("squad") * (_get_squad_size(number) - 1)
 
 
 ## Превращает строку в список видов: босс первым, остальные вперемешку.
@@ -364,9 +411,10 @@ func _read_wave(text: String) -> Array[String]:
 		for i in _scale_count(kind, part.get_slice(" ", 1).to_int()):
 			kinds.append(kind)
 	kinds.shuffle()
-	if "boss" in kinds:
-		kinds.erase("boss")
-		kinds.push_front("boss")
+	for boss: String in BOSSES:
+		if boss in kinds:
+			kinds.erase(boss)
+			kinds.push_front(boss)
 	return kinds
 
 
@@ -379,7 +427,11 @@ func _schedule_next_wave() -> void:
 
 ## В «Двух базах» волн нет, поэтому и условий нет.
 func _pick_twist() -> int:
-	return WaveTwist.pick(wave + 1, "boss" in waves[wave], twist)
+	return WaveTwist.pick(wave + 1, _has_boss(waves[wave]), twist)
+
+
+func _has_boss(text: String) -> bool:
+	return BOSSES.any(func(kind: String) -> bool: return kind + " " in text)
 
 
 ## Порталы открываются по одному, и открытые уже не закрываются:
@@ -401,8 +453,8 @@ func _start_next_wave() -> void:
 	if outcome != Outcome.NONE:
 		return
 	var kinds: Array[String] = _read_wave(waves[wave])
-	_robots_left = kinds.size()
 	wave += 1
+	_robots_left = _count_robots(kinds, wave)
 	for hero: Player in get_tree().get_nodes_in_group("player"):
 		if hero.health.is_alive():
 			hero.health.restore()
@@ -417,8 +469,29 @@ func _start_next_wave() -> void:
 	_timer = create_tween()
 	for i in kinds.size():
 		var gate: Marker3D = gates.pick_random()
-		_timer.tween_callback(_send_robot.bind(kinds[i], gate.global_position))
+		if kinds[i] == "squad":
+			_timer.tween_callback(_send_squad.bind(gate.global_position, _get_squad_size(wave)))
+		else:
+			_timer.tween_callback(_send_robot.bind(kinds[i], gate.global_position))
 		_timer.tween_interval(spawn_interval)
+
+
+## Отряд выходит весь сразу, тесной группой, и дальше действует сообща.
+func _send_squad(point: Vector3, size: int) -> void:
+	var squad := Squad.new()
+	for i in size:
+		var place: Vector3 = point + Vector3(1.3 * (i % 3 - 1), 0.0, 1.3 * (i / 3 - 0.5))
+		var trooper: Robot = _send_robot(SQUAD[i], place)
+		if trooper is Trooper:
+			squad.add(trooper)
+
+
+## Дредноут высадил десант: солдаты сверх волны, но дождаться их надо.
+func _drop_squad(point: Vector3) -> void:
+	if outcome != Outcome.NONE or get_tree().get_nodes_in_group("enemies").size() > 60:
+		return
+	_robots_left += 3
+	_send_squad(NavigationServer3D.map_get_closest_point(get_viewport().find_world_3d().navigation_map, point * Vector3(1, 0, 1)), 3)
 
 
 func _send_robot(kind: String, point: Vector3) -> Robot:
@@ -429,12 +502,14 @@ func _send_robot(kind: String, point: Vector3) -> Robot:
 	Difficulty.apply(robot)
 	# Элитные появляются со второй волны, и чем дальше, тем чаще.
 	var chance: float = minf(0.025 * (wave - 1) * Difficulty.get_value("elite"), 0.4) + WaveTwist.get_value(twist, "elite", 0.0)
-	if kind not in ["boss", "bomber"] and randf() < chance:
+	if kind not in BOSSES and kind != "bomber" and randf() < chance:
 		robot.make_elite(randi_range(1, 3) as Robot.Elite)
 	robot.health.restore()
 	robot.health.died.connect(_pay_bounty.bind(robot))
-	if kind == "boss":
+	if kind in BOSSES:
 		robot.called_help.connect(_send_help)
+	if robot is Dreadnought:
+		robot.dropped_squad.connect(_drop_squad)
 	return robot
 
 
@@ -691,8 +766,9 @@ func stop_match() -> void:
 	get_tree().call_group("supplies", "queue_free")
 	get_tree().call_group("missions", "queue_free")
 	for home: Structure in get_cores():
-		home.health.restore()
 		home.guard.reset()
+		home.town.reset()
+		home.health.restore()
 	super()
 
 
@@ -730,6 +806,11 @@ func request_strike(point: Vector3) -> void:
 
 func request_buy(item: String) -> void:
 	_ask_buy.rpc_id(1, item)
+
+
+## Уровень базы («level») или исследование, см. CoreTown.
+func request_base(item: String) -> void:
+	_ask_base.rpc_id(1, item)
 
 
 func request_skill(id: String) -> void:
@@ -795,11 +876,18 @@ func _ask_tower(kind: int, point: Vector3) -> void:
 
 ## Строит, если место хорошее и хватает кредитов.
 func _build_tower(kind: int, point: Vector3, team: int) -> bool:
+	if not is_tower_open(kind, team):
+		return false
 	if outcome != Outcome.NONE or get_place_problem(point, team) or not pay(Turret.COSTS[kind], team):
 		return false
 	_last_tower_id += 1
 	_add_tower.rpc(_last_tower_id, kind, point, 1, Turret.COSTS[kind], -1, 0, team)
 	return true
+
+
+## Новые башни открывает уровень базы.
+func is_tower_open(kind: int, team: int) -> bool:
+	return get_core(team).town.level >= Turret.BASE_LEVELS.get(kind, 1)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -882,6 +970,24 @@ func _ask_buy(item: String) -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
+func _ask_base(item: String) -> void:
+	var peer: int = _get_asker()
+	if peer == 0 or not (item == "level" or CoreTown.RESEARCH.has(item)):
+		return
+	if not buy_base(item, _get_team_of(peer)):
+		_answer_buy.rpc_id(peer, item, -1)
+
+
+## Прокачка базы за кредиты команды.
+func buy_base(item: String, team: int) -> bool:
+	var town: CoreTown = get_core(team).town
+	if outcome != Outcome.NONE or town.get_problem(item) or not pay(town.get_price(item), team):
+		return false
+	town.set_rank.rpc(item, (town.level if item == "level" else town.ranks[item]) + 1)
+	return true
+
+
+@rpc("any_peer", "call_local", "reliable")
 func _ask_skill(id: String) -> void:
 	var hero: Player = _find_hero(_get_asker())
 	if hero == null or not HeroSkills.SKILLS.has(id) or get_free_points(hero) <= 0:
@@ -918,6 +1024,9 @@ func get_place_problem(point: Vector3, _team: int = Team.BLUE) -> String:
 	for portal: Marker3D in get_portals():
 		if portal.global_position.distance_to(point) < PORTAL_GAP:
 			return "Слишком близко к порталу"
+	for home: Structure in get_cores():
+		if home.global_position.distance_to(point) < CORE_GAP * home.town.get_scale_factor():
+			return "Здесь вырастет база"
 	for gadget: Node3D in get_tree().get_nodes_in_group("gadgets"):
 		if gadget.global_position.distance_to(point) < TOWER_RADIUS + 1.2:
 			return "Место занято"
@@ -1031,6 +1140,7 @@ func _receive_state(cores: Array, list: Array, extra: Dictionary) -> void:
 	_count_waves()
 	for home: Structure in get_cores():
 		home.guard.restore(extra.guards[home.team])
+		home.town.restore(extra.towns[home.team])
 	for team in cores.size():
 		get_core(team).health.current = cores[team]
 	for tower: Array in list:
@@ -1047,10 +1157,12 @@ func _describe_cores() -> Array:
 ## Сложность и защита баз.
 func _describe_extra() -> Dictionary:
 	var guards: Dictionary = {}
+	var towns: Dictionary = {}
 	for home: Structure in get_cores():
 		guards[home.team] = home.guard.describe()
+		towns[home.team] = home.town.describe()
 	var mission: Mission = get_mission()
-	return {"difficulty": Difficulty.level, "guards": guards, "mission": mission.describe() if mission else []}
+	return {"difficulty": Difficulty.level, "guards": guards, "towns": towns, "mission": mission.describe() if mission else []}
 
 
 func get_progress_text() -> String:

@@ -220,49 +220,10 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 20
 horizontal_alignment = 1
 
-[node name="GunButton" type="Button" parent="UI/Panel/Box"]
+[node name="Builds" type="VBoxContainer" parent="UI/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(264, 72)
-toggle_mode = true
-alignment = 0
-theme_override_constants/icon_max_width = 64
-theme_override_font_sizes/font_size = 15
 layout_mode = 2
-focus_mode = 0
-text = "Пулемёт"
-
-[node name="RailButton" type="Button" parent="UI/Panel/Box"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(264, 72)
-toggle_mode = true
-alignment = 0
-theme_override_constants/icon_max_width = 64
-theme_override_font_sizes/font_size = 15
-layout_mode = 2
-focus_mode = 0
-text = "Рельса"
-
-[node name="MortarButton" type="Button" parent="UI/Panel/Box"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(264, 72)
-toggle_mode = true
-alignment = 0
-theme_override_constants/icon_max_width = 64
-theme_override_font_sizes/font_size = 15
-layout_mode = 2
-focus_mode = 0
-text = "Мортира"
-
-[node name="CryoButton" type="Button" parent="UI/Panel/Box"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(264, 72)
-toggle_mode = true
-alignment = 0
-theme_override_constants/icon_max_width = 64
-theme_override_font_sizes/font_size = 15
-layout_mode = 2
-focus_mode = 0
-text = "Крио"
+theme_override_constants/separation = 5
 
 [node name="UpgradeButton" type="Button" parent="UI/Panel/Box"]
 unique_name_in_owner = true
@@ -312,6 +273,20 @@ size_flags_horizontal = 3
 focus_mode = 0
 theme_override_font_sizes/font_size = 14
 text = "B  Магазин"
+
+[node name="BaseButton" type="Button" parent="UI"]
+unique_name_in_owner = true
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -290.0
+offset_top = -166.0
+offset_right = -26.0
+offset_bottom = -130.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 15
+text = "H  База"
 
 [node name="StrikeButton" type="Button" parent="UI"]
 unique_name_in_owner = true

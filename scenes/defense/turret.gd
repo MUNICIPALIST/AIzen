@@ -9,22 +9,41 @@ enum Kind {
 	RAIL, ## Рельса: долго заряжается, пробивает всех на линии.
 	MORTAR, ## Мортира: взрыв по площади, но дронов не достаёт.
 	CRYO, ## Крио: замораживает всех вокруг, почти не ранит.
+	LASER, ## Лазер: непрерывный луч, который разогревается на одной цели.
+	TESLA, ## Тесла: молния перескакивает с врага на врага.
+	ROCKET, ## Ракеты: сами догоняют цель, летающих тоже.
 }
 
 const NAMES: Dictionary[Kind, String] = {
 	Kind.GUN: "Пулемёт", Kind.RAIL: "Рельса", Kind.MORTAR: "Мортира", Kind.CRYO: "Крио",
+	Kind.LASER: "Лазер", Kind.TESLA: "Тесла", Kind.ROCKET: "Ракетница",
 }
 const HINTS: Dictionary[Kind, String] = {
 	Kind.GUN: "толпа и дроны", Kind.RAIL: "пробивает насквозь",
 	Kind.MORTAR: "взрыв, не бьёт дронов", Kind.CRYO: "замедляет всех рядом",
+	Kind.LASER: "прожигает великанов", Kind.TESLA: "молния по толпе", Kind.ROCKET: "догоняет цель, бьёт далеко",
 }
-const COSTS: Dictionary[Kind, int] = {Kind.GUN: 100, Kind.RAIL: 175, Kind.MORTAR: 200, Kind.CRYO: 125}
-const DAMAGE: Dictionary[Kind, int] = {Kind.GUN: 1, Kind.RAIL: 8, Kind.MORTAR: 5, Kind.CRYO: 1}
-const INTERVAL: Dictionary[Kind, float] = {Kind.GUN: 0.35, Kind.RAIL: 2.6, Kind.MORTAR: 3.0, Kind.CRYO: 0.8}
-const RANGE: Dictionary[Kind, float] = {Kind.GUN: 18.0, Kind.RAIL: 32.0, Kind.MORTAR: 28.0, Kind.CRYO: 10.0}
-const MAX_LEVEL: int = 3
-## Каждый уровень ускоряет стрельбу во столько раз.
-const LEVEL_SPEED: float = 1.45
+const COSTS: Dictionary[Kind, int] = {Kind.GUN: 100, Kind.RAIL: 175, Kind.MORTAR: 200, Kind.CRYO: 125, Kind.LASER: 260, Kind.TESLA: 220, Kind.ROCKET: 320}
+## С какого уровня базы башню можно строить.
+const BASE_LEVELS: Dictionary[Kind, int] = {Kind.TESLA: 2, Kind.ROCKET: 2, Kind.LASER: 3}
+const DAMAGE: Dictionary[Kind, int] = {Kind.GUN: 1, Kind.RAIL: 8, Kind.MORTAR: 5, Kind.CRYO: 1, Kind.LASER: 1, Kind.TESLA: 3, Kind.ROCKET: 5}
+const INTERVAL: Dictionary[Kind, float] = {Kind.GUN: 0.35, Kind.RAIL: 2.6, Kind.MORTAR: 3.0, Kind.CRYO: 0.8, Kind.LASER: 0.2, Kind.TESLA: 1.2, Kind.ROCKET: 2.8}
+const RANGE: Dictionary[Kind, float] = {Kind.GUN: 18.0, Kind.RAIL: 32.0, Kind.MORTAR: 28.0, Kind.CRYO: 10.0, Kind.LASER: 24.0, Kind.TESLA: 13.0, Kind.ROCKET: 38.0}
+## Три уровня доступны сразу, четвёртый и пятый открывает уровень базы.
+const FREE_LEVELS: int = 3
+const MAX_LEVEL: int = 5
+## Во сколько раз быстрее стреляет башня каждого уровня.
+const LEVEL_SPEED: Array[float] = [1.0, 1.45, 2.1, 2.7, 3.4]
+const BASE_HEALTH: int = 30
+## Каждый уровень прибавляет такую долю прочности.
+const LEVEL_HEALTH: float = 0.25
+## Лазер разогревается за столько секунд и тогда бьёт во столько раз сильнее.
+const HEAT_TIME: float = 3.0
+const HEAT_POWER: float = 3.0
+## Молния перескакивает не дальше этого, у башни первого уровня — четыре раза.
+const TESLA_JUMP: float = 7.0
+const TESLA_TARGETS: int = 4
+const TESLA_COLOR := Color(0.55, 0.75, 1.0)
 ## Под управлением игрока башня стреляет быстрее: есть смысл вселяться.
 const MANUAL_SPEED: float = 1.6
 const TURN_SPEED: float = 6.0
@@ -38,8 +57,10 @@ const CHILL_TIME: float = 1.3
 const SOUNDS: Dictionary[Kind, AudioStream] = {
 	Kind.GUN: preload("res://assets/audio/turret_gun.wav"), Kind.RAIL: preload("res://assets/audio/turret_rail.wav"),
 	Kind.MORTAR: preload("res://assets/audio/turret_mortar.wav"), Kind.CRYO: preload("res://assets/audio/turret_cryo.wav"),
+	Kind.LASER: preload("res://assets/audio/turret_laser.wav"), Kind.TESLA: preload("res://assets/audio/turret_tesla.wav"),
+	Kind.ROCKET: preload("res://assets/audio/turret_rocket.wav"),
 }
-const VOLUMES: Dictionary[Kind, float] = {Kind.GUN: -13.0, Kind.RAIL: -7.0, Kind.MORTAR: -7.0, Kind.CRYO: -15.0}
+const VOLUMES: Dictionary[Kind, float] = {Kind.GUN: -13.0, Kind.RAIL: -7.0, Kind.MORTAR: -7.0, Kind.CRYO: -15.0, Kind.LASER: -14.0, Kind.TESLA: -10.0, Kind.ROCKET: -8.0}
 const LASER_BEAM: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
 const RAIL_BEAM: Material = preload("res://scenes/defense/rail_beam.tres")
 const TRACER: Material = preload("res://scenes/defense/tracer.tres")
@@ -47,14 +68,19 @@ const TRACER: Material = preload("res://scenes/defense/tracer.tres")
 const HIT_LAYERS: int = 1 | 4
 const HERO_LAYER: int = 8
 ## Урон по чужому герою: у него мало здоровья, поэтому бьём слабее.
-const HERO_DAMAGE: Dictionary[Kind, int] = {Kind.GUN: 1, Kind.RAIL: 4, Kind.MORTAR: 2, Kind.CRYO: 0}
+const HERO_DAMAGE: Dictionary[Kind, int] = {Kind.GUN: 1, Kind.RAIL: 4, Kind.MORTAR: 2, Kind.CRYO: 0, Kind.LASER: 1, Kind.TESLA: 1, Kind.ROCKET: 2}
 
 ## В метель башни видят хуже. Одно число на все башни.
 static var range_factor: float = 1.0
 ## Электростанция запущена: башни стреляют быстрее.
 static var speed_factor: float = 1.0
 
+## Что башням каждой команды дают исследования базы, см. CoreTown.
+static var boosts: Array[Dictionary] = [{}, {}]
+
 var kind: Kind = Kind.GUN
+## Своя башня базы: она стоит на крепости, её нельзя ни сломать, ни продать.
+var is_fixed: bool = false
 var level: int = 1
 var spent: int = 0
 ## Башней управляет игрок за этим компьютером.
@@ -73,6 +99,13 @@ var _idle_time: float = randf() * 10.0
 var _driver_aim: Vector2 = Vector2.ZERO
 var _driver_fires: bool = false
 var _publish_time: float = 0.0
+## Насколько разогрет лазер, от 0 до 1.
+var _heat: float = 0.0
+var _heat_target: Object
+## Дробная часть урона переходит на следующий выстрел.
+var _damage_rest: float = 0.0
+## Башня оглушена глушителем и не стреляет.
+var _stun_time: float = 0.0
 
 @onready var camera: Camera3D = $Aim/Camera
 ## Куда башня смотрит. Модель повторяет этот поворот.
@@ -81,17 +114,29 @@ var _publish_time: float = 0.0
 
 ## Дальность с учётом погоды.
 func get_reach() -> float:
-	return RANGE[kind] * range_factor
+	return RANGE[kind] * range_factor * get_boost("reach")
+
+
+## Во сколько раз исследование базы усиливает эту башню.
+func get_boost(id: String) -> float:
+	return boosts[team].get(id, 1.0)
 
 
 func _ready() -> void:
-	add_to_group("turrets")
+	if not is_fixed:
+		add_to_group("turrets")
 	_model = TurretModel.new()
 	add_child(_model)
 	_model.setup(kind)
 	_model.set_level(level)
 	$ShotSound.stream = SOUNDS[kind]
 	$ShotSound.volume_db = VOLUMES[kind]
+	refresh_health()
+	health.restore()
+	if is_fixed:
+		add_to_group("fixed_turrets")
+		$Shape.disabled = true
+		return
 	$BuildSound.play()
 	HealthBar.attach(self, health, 2.9, 1.8, Team.COLORS[team] if Network.is_bases else Color(0.35, 0.9, 1.0))
 	if Network.is_bases:
@@ -107,8 +152,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var interval: float = INTERVAL[kind] / pow(LEVEL_SPEED, level - 1) / speed_factor / (MANUAL_SPEED if driver != 0 else 1.0)
+	_stun_time -= delta
+	_model.is_stunned = _stun_time > 0.0
+	if _stun_time > 0.0:
+		_model.is_active = false
+		return
+	var interval: float = INTERVAL[kind] / LEVEL_SPEED[level - 1] / speed_factor / get_boost("fire") / (MANUAL_SPEED if driver != 0 else 1.0)
 	_cooldown -= delta
+	_heat = maxf(_heat - delta * 0.6, 0.0)
 	var wants_fire: bool
 	if is_manual:
 		wants_fire = _control_by_player()
@@ -139,14 +190,35 @@ func get_upgrade_cost() -> int:
 
 
 func can_upgrade() -> bool:
-	return level < MAX_LEVEL
+	return level < get_max_level()
+
+
+## Выше третьего уровня башню пускает только прокачанная база.
+func get_max_level() -> int:
+	return clampi(roundi(get_boost("base_level")), FREE_LEVELS, MAX_LEVEL)
+
+
+## Прочность зависит от уровня башни и от исследования «Броня башен».
+func refresh_health() -> void:
+	var full: int = roundi(BASE_HEALTH * (1.0 + LEVEL_HEALTH * (level - 1)) * get_boost("armor"))
+	var gain: int = full - health.maximum
+	health.maximum = full
+	if health.is_alive():
+		health.current = clampi(health.current + maxi(gain, 0), 1, full)
+
+
+## Глушитель врага выключает башню на несколько секунд. Зовут у всех игроков.
+func stun(time: float) -> void:
+	_stun_time = maxf(_stun_time, time)
 
 
 func upgrade() -> void:
 	spent += get_upgrade_cost()
 	level += 1
-	$UpgradeSound.play()
 	_model.set_level(level)
+	refresh_health()
+	if not is_fixed:
+		$UpgradeSound.play()
 
 
 func get_refund() -> int:
@@ -254,12 +326,16 @@ func _is_good_target(body: CharacterBody3D) -> bool:
 		# Снаряд перелетает стены, но в воздухе никого не догонит.
 		return not (body is Robot and body.is_flying) and distance > MORTAR_MIN_RANGE
 	# Стена между башней и роботом мешает стрелять.
-	var hit: Dictionary = _cast_ray(_aim.global_position, point, [get_rid()])
+	var hit: Dictionary = _cast_ray(_aim.global_position, point, _get_own_bodies())
 	return hit.is_empty() or hit.collider.has_method("take_damage")
 
 
 ## Мортира всегда задирает ствол, остальные целятся прямо.
 func _get_barrel_pitch() -> float:
+	if kind == Kind.TESLA:
+		return 0.0
+	if kind == Kind.ROCKET:
+		return _aim.rotation.x + 0.35
 	if kind != Kind.MORTAR:
 		return _aim.rotation.x
 	if driver != 0:
@@ -280,6 +356,13 @@ func _fire() -> void:
 			_launch_shell()
 		Kind.CRYO:
 			_chill()
+		Kind.LASER:
+			_burn()
+			return
+		Kind.TESLA:
+			_strike_chain()
+		Kind.ROCKET:
+			_launch_rockets()
 	$ShotSound.pitch_scale = randf_range(0.94, 1.06)
 	$ShotSound.play()
 
@@ -290,7 +373,8 @@ func _shoot_ray(pierce: int, material: Material, width: float) -> void:
 	var end: Vector3 = from - _aim.global_basis.z * 90.0
 	if is_instance_valid(_target) and driver == 0:
 		end = from + from.direction_to(_target.get_aim_point()) * 90.0
-	var exclude: Array[RID] = [get_rid()]
+	var exclude: Array[RID] = _get_own_bodies()
+	var power: int = _get_damage(DAMAGE[kind])
 	for i in pierce:
 		var hit: Dictionary = _cast_ray(from, end, exclude)
 		if hit.is_empty():
@@ -300,14 +384,14 @@ func _shoot_ray(pierce: int, material: Material, width: float) -> void:
 		if not hit.collider.has_method("take_damage"):
 			# Сидя в башне, можно бить и по чужим постройкам.
 			if hit.collider is Structure and is_manual and Network.is_bases:
-				hit.collider.hit_by_player(DAMAGE[kind])
+				hit.collider.hit_by_player(power)
 			end = hit.position
 			break
 		if _is_real():
 			if hit.collider is Player:
 				hit.collider.take_damage(HERO_DAMAGE[kind], Player.Source.SHOT, "Башня «%s»" % NAMES[kind])
 			else:
-				hit.collider.take_damage(DAMAGE[kind])
+				hit.collider.take_damage(power)
 		exclude.append(hit.rid)
 		if i == pierce - 1:
 			end = hit.position
@@ -334,7 +418,114 @@ func _launch_shell() -> void:
 	shell.is_real = _is_real()
 	shell.team = team
 	get_parent().add_child(shell)
-	shell.launch(_model.get_muzzle(), point, DAMAGE[kind])
+	shell.launch(_model.get_muzzle(), point, _get_damage(DAMAGE[kind]))
+
+
+## Урон с исследованием базы. Лишняя доля копится до следующего выстрела.
+func _get_damage(value: float) -> int:
+	_damage_rest += value * get_boost("damage")
+	var whole: int = maxi(floori(_damage_rest), 0)
+	_damage_rest -= whole
+	return whole
+
+
+## Себя и базу, на которой стоит, башня не задевает.
+func _get_own_bodies() -> Array[RID]:
+	var bodies: Array[RID] = [get_rid()]
+	if is_fixed:
+		bodies.append((_find_home() as CollisionObject3D).get_rid())
+	return bodies
+
+
+## Куда упирается прямой выстрел: сам удар и точка, где луч кончается.
+func _trace(length: float) -> Array:
+	var from: Vector3 = _aim.global_position
+	var way: Vector3 = -_aim.global_basis.z
+	if is_instance_valid(_target) and driver == 0:
+		way = from.direction_to(_target.get_aim_point())
+	var hit: Dictionary = _cast_ray(from, from + way * length, _get_own_bodies())
+	return [hit, hit.position if hit else from + way * length]
+
+
+## Лазер: чем дольше держит одну цель, тем больнее жжёт.
+func _burn() -> void:
+	var trace: Array = _trace(get_reach() + 8.0)
+	var victim: Object = trace[0].collider if trace[0] else null
+	if victim != _heat_target:
+		_heat_target = victim
+		_heat *= 0.4
+	_heat = minf(_heat + INTERVAL[kind] / LEVEL_SPEED[level - 1] / HEAT_TIME + 0.02, 1.0)
+	_model.show_beam(trace[1], _heat)
+	if not $ShotSound.playing:
+		$ShotSound.play()
+	$ShotSound.pitch_scale = lerpf(0.85, 1.25, _heat)
+	if trace[0].is_empty() or not _is_real():
+		return
+	_hurt(victim, _get_damage(DAMAGE[kind] * lerpf(1.0, HEAT_POWER, _heat)))
+
+
+func _hurt(victim: Object, power: int) -> void:
+	if victim is Player:
+		victim.take_damage(HERO_DAMAGE[kind], Player.Source.SHOT, "Башня «%s»" % NAMES[kind])
+	elif victim.has_method("take_damage"):
+		victim.take_damage(power)
+	elif victim is Structure and is_manual and Network.is_bases:
+		victim.hit_by_player(power)
+
+
+## Тесла: молния бьёт ближнего и перескакивает на соседей.
+func _strike_chain() -> void:
+	var from: Vector3 = _model.get_muzzle()
+	var struck: Array = []
+	var victim: CharacterBody3D = _target if driver == 0 else _find_chain_target(_aim.global_position - _aim.global_basis.z * get_reach() * 0.6, get_reach() * 0.7, struck)
+	var power: int = _get_damage(DAMAGE[kind])
+	for i in TESLA_TARGETS + level - 1:
+		if not is_instance_valid(victim):
+			break
+		struck.append(victim)
+		var point: Vector3 = victim.get_aim_point()
+		Lightning.strike(get_parent(), from, point, TESLA_COLOR)
+		if victim is Robot:
+			victim.chill(0.75, 0.5)
+		if _is_real():
+			_hurt(victim, power)
+		from = point
+		victim = _find_chain_target(point, TESLA_JUMP, struck)
+
+
+func _find_chain_target(point: Vector3, reach: float, struck: Array) -> CharacterBody3D:
+	var best: CharacterBody3D = null
+	for node: Node in get_tree().get_nodes_in_group("enemies") + (get_tree().get_nodes_in_group("player") if Network.is_bases else []):
+		var body := node as CharacterBody3D
+		if body == null or body.team == team or body in struck or not body.health.is_alive():
+			continue
+		var distance: float = body.get_aim_point().distance_to(point)
+		if distance < reach:
+			reach = distance
+			best = body
+	return best
+
+
+## Залп ракет: каждая сама выбирает цель поближе к той, что в прицеле.
+func _launch_rockets() -> void:
+	var victims: Array[Node3D] = []
+	if is_instance_valid(_target) and driver == 0:
+		victims.append(_target)
+	var point: Vector3 = _trace(60.0)[1]
+	for i in 1 + level:
+		var victim: CharacterBody3D = _find_chain_target(point if driver != 0 else _target.get_aim_point() if is_instance_valid(_target) else point, 9.0, victims)
+		if victim:
+			victims.append(victim)
+	for i in 1 + level:
+		var rocket := HomingRocket.new()
+		rocket.is_real = _is_real()
+		rocket.team = team
+		rocket.damage = _get_damage(DAMAGE[kind])
+		rocket.target = victims[i % victims.size()] if victims else null
+		rocket.point = point
+		get_parent().add_child(rocket)
+		var side: Vector3 = _aim.global_basis.x * (0.22 if i % 2 else -0.22) + _aim.global_basis.y * 0.12 * (i / 2)
+		rocket.launch(_model.get_muzzle() + side, (-_aim.global_basis.z + Vector3.UP * 0.7).normalized(), i * 0.09)
 
 
 ## Замораживает всех вокруг. Под управлением игрока — только впереди,
@@ -351,7 +542,7 @@ func _chill() -> void:
 			continue
 		robot.chill(0.6 - 0.1 * level, CHILL_TIME)
 		if _is_real():
-			robot.take_damage(DAMAGE[kind] * (3 if is_manual else 1))
+			robot.take_damage(_get_damage(DAMAGE[kind] * (3 if is_manual else 1)))
 
 
 func _cast_ray(from: Vector3, to: Vector3, exclude: Array[RID]) -> Dictionary:

@@ -105,6 +105,9 @@ const FLAG_CLIMB: int = 32
 ## Три бита: какой приём сейчас делает, см. HeroMoves.Kind.
 const MOVE_SHIFT: int = 6
 const GEAR_SHIFT: int = 9
+## Снаряжение занимает 29 бит, дальше — «сопла джетпака горят».
+const GEAR_MASK: int = 0x1FFFFFFF
+const FLAG_JET: int = 1 << 40
 
 ## Чем ранили: от выстрелов и от ударов вблизи защищают разные навыки.
 enum Source { OTHER, SHOT, MELEE }
@@ -192,6 +195,7 @@ var _burst_left: int = 0
 @onready var _motion: NetMotion = $Motion
 @onready var gun: GunHandling = $Gun
 @onready var climb: HeroClimb = $Climb
+@onready var jet: HeroJet = $Jet
 @onready var moves: HeroMoves = $Moves
 @onready var boons: HeroBoons = $Boons
 @onready var _sounds: HeroSounds = $Sounds
@@ -307,6 +311,7 @@ func _physics_process(delta: float) -> void:
 	_measure_shoulder_space()
 	_update_stance()
 
+	jet.is_burning = false
 	if _update_climb(delta):
 		_update_animation(delta)
 		_publish()
@@ -324,6 +329,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_apply_gravity_and_jump(delta)
 		_apply_movement(delta)
+		jet.advance(delta)
 	# Двигает тело по velocity и само обрабатывает стены, пол и склоны.
 	move_and_slide()
 	_update_weapon(delta)
@@ -383,8 +389,10 @@ func _follow_network(delta: float) -> void:
 		moves.kind = move
 		play_move_sound(move)
 	moves.show(delta)
-	if _motion.net_flags >> GEAR_SHIFT != _gear:
-		_apply_gear(_motion.net_flags >> GEAR_SHIFT)
+	var gear: int = _motion.net_flags >> GEAR_SHIFT & GEAR_MASK
+	if gear != _gear:
+		_apply_gear(gear)
+	jet.is_burning = bool(_motion.net_flags & FLAG_JET)
 	_animation.update(local_velocity, on_floor, in_combat, _motion.net_pitch, delta, is_crouching, is_prone, _get_grip())
 	_sounds.update(velocity, on_floor)
 
@@ -406,6 +414,8 @@ func _publish() -> void:
 		flags |= FLAG_CLIMB
 	flags |= moves.kind << MOVE_SHIFT
 	flags |= _gear << GEAR_SHIFT
+	if jet.is_burning:
+		flags |= FLAG_JET
 	_motion.publish(self, _visual.rotation.y, _spring_arm.rotation.x, flags)
 
 
@@ -806,6 +816,10 @@ func _apply_gear(value: int) -> void:
 	var levels: Dictionary[String, int] = HeroGear.unpack_levels(value)
 	if levels != HeroGear.unpack_levels(_gear):
 		_animation.wear(levels)
+		jet.set_level(levels.jetpack)
+		var pack: Node3D = _animation.hero_aim.get_skeleton().get_node_or_null("Gear_jetpack/Jetpack")
+		if pack:
+			jet.attach_flames(pack)
 	_gear = value
 	_update_fire_speed()
 	if is_hidden:
@@ -1096,6 +1110,7 @@ func _slide_fallen(delta: float) -> void:
 
 ## Герой падает. Меню поражения откроет GameMenu.
 func _die() -> void:
+	jet.stop()
 	moves.stop()
 	_hook_time = 0.0
 	climb.stop()

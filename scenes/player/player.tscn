@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scenes/player/hero_jet.gd" id="jet"]
 [ext_resource type="Script" path="res://scenes/player/hero_fall.gd" id="fall"]
 [ext_resource type="Script" path="res://scenes/player/hero_boons.gd" id="boons"]
 [ext_resource type="Script" path="res://scenes/player/player.gd" id="1_player"]
@@ -124,6 +125,9 @@ script = ExtResource("moves")
 
 [node name="Boons" type="Node" parent="."]
 script = ExtResource("boons")
+
+[node name="Jet" type="Node3D" parent="."]
+script = ExtResource("jet")
 
 [node name="Climb" type="Node" parent="."]
 script = ExtResource("16_climb")

@@ -32,8 +32,8 @@ func _ready() -> void:
 		add_child(bar)
 		var tween: Tween = create_tween()
 		tween.tween_property(bar, "offset_bottom" if is_top else "offset_top", BAR if is_top else -BAR, 0.3)
-	_add_text("ТИТАН", 54, -190.0, Color(1.0, 0.35, 0.25))
-	_add_text("Сначала отстрели два синих генератора на плечах", 20, -118.0, Color.WHITE)
+	_add_text(_boss.boss_name, 54, -190.0, Color(1.0, 0.35, 0.25))
+	_add_text(_boss.intro_hint, 20, -118.0, Color.WHITE)
 
 	_hide_screen(true)
 	add_child(_camera)

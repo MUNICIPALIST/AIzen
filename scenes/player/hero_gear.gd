@@ -20,6 +20,7 @@ const PRICES: Dictionary[String, Array] = {
 	"armor": [100, 175, 250],
 	"regen": [150],
 	"speed": [120, 200, 300],
+	"jetpack": [280, 360],
 }
 const CORE_PRICE: int = 100
 const CORE_REPAIR: int = 30
@@ -27,6 +28,9 @@ const CORE_REPAIR: int = 30
 const ARMOR_STEP: int = 5
 const FIRE_SPEED_STEP: float = 0.2
 
+## Джетпак — отдельная модель: он висит за спиной, пока ничего не мешает.
+const JETPACK: PackedScene = preload("res://assets/models/hero_gear/jetpack.glb")
+const JETPACK_POINT := Vector3(0, 1.28, -0.17)
 const PARTS: PackedScene = preload("res://assets/models/hero_gear/armor.glb")
 ## Какая деталь на какой кости и с какой ступени видна.
 const PLACES: Dictionary[String, Array] = {
@@ -66,7 +70,7 @@ static func get_price(item: String, owned: int) -> int:
 
 ## Упаковывает снаряжение в одно число, чтобы передать по сети.
 static func pack(weapon: int, levels: Dictionary[String, int], parts: int = 0, paint: int = 0) -> int:
-	return weapon | levels.armor << 4 | levels.speed << 6 | levels.regen << 8 | parts << 9 | paint << 23
+	return weapon | levels.armor << 4 | levels.speed << 6 | levels.regen << 8 | parts << 9 | paint << 23 | levels.get("jetpack", 0) << 27
 
 
 ## Обвесы оружия, которое сейчас в руках.
@@ -84,7 +88,7 @@ static func unpack_weapon(value: int) -> int:
 
 
 static func unpack_levels(value: int) -> Dictionary[String, int]:
-	return {"armor": value >> 4 & 3, "speed": value >> 6 & 3, "regen": value >> 8 & 1}
+	return {"armor": value >> 4 & 3, "speed": value >> 6 & 3, "regen": value >> 8 & 1, "jetpack": value >> 27 & 3}
 
 
 ## Надевает детали нужных ступеней и снимает лишние.
@@ -93,6 +97,9 @@ static func wear(skeleton: Skeleton3D, levels: Dictionary[String, int]) -> void:
 	for part: String in PLACES:
 		var place: Array = PLACES[part]
 		var is_needed: bool = levels[place[0]] >= place[1]
+		# Джетпак занимает место ранца и пластины на спине.
+		if levels.get("jetpack", 0) > 0 and part in ["back2", "regen1"]:
+			is_needed = false
 		var mount: Node = skeleton.get_node_or_null("Gear_" + part)
 		if mount and not is_needed:
 			mount.name = "Old"
@@ -103,6 +110,26 @@ static func wear(skeleton: Skeleton3D, levels: Dictionary[String, int]) -> void:
 			_attach(skeleton, part, place[2], parts.find_child(part))
 	if parts:
 		parts.free()
+	_wear_jetpack(skeleton, levels.get("jetpack", 0) > 0)
+
+
+## Место на спине считаем от позы, в которой герой стоит с разведёнными
+## руками: там же сделаны и остальные детали.
+static func _wear_jetpack(skeleton: Skeleton3D, is_needed: bool) -> void:
+	var mount: Node = skeleton.get_node_or_null("Gear_jetpack")
+	if mount and not is_needed:
+		mount.name = "Old"
+		mount.queue_free()
+	elif is_needed and mount == null:
+		mount = BoneAttachment3D.new()
+		mount.name = "Gear_jetpack"
+		mount.bone_name = "chest"
+		var model: Node3D = JETPACK.instantiate()
+		model.name = "Jetpack"
+		mount.add_child(model)
+		skeleton.add_child(mount)
+		var pose: Transform3D = get_bind_pose(skeleton, "chest")
+		model.transform = pose.scaled_local(Vector3.ONE / pose.basis.get_scale().x) * Transform3D(Basis(Vector3.UP, PI), JETPACK_POINT)
 
 
 ## Пушка в руках. Держит её HeroAim: он же ставит на неё левую ладонь.
