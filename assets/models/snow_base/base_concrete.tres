@@ -1,14 +1,16 @@
 [gd_resource type="ShaderMaterial" format=3]
 
-[ext_resource type="Shader" path="res://scenes/levels/arena_surface.gdshader" id="1"]
-[ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/concrete_floor_worn_001_albedo.jpg" id="2"]
-[ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/concrete_floor_worn_001_normal.jpg" id="3"]
-[ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/concrete_floor_worn_001_orm.jpg" id="4"]
+[ext_resource type="Shader" path="res://scenes/defense/concrete.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete_wall_008_albedo.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete_wall_008_normal.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete_wall_008_arh.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/models/shared/worn_mask.png" id="5"]
 
 [resource]
 shader = ExtResource("1")
 shader_parameter/albedo_texture = ExtResource("2")
 shader_parameter/normal_texture = ExtResource("3")
-shader_parameter/orm_texture = ExtResource("4")
-shader_parameter/tint = Vector3(0.85, 0.9, 1.0)
-shader_parameter/tile_size = 4.0
+shader_parameter/arh_texture = ExtResource("4")
+shader_parameter/mask_texture = ExtResource("5")
+shader_parameter/tint = Vector3(0.86, 0.9, 0.98)
+shader_parameter/tile_size = 3.0

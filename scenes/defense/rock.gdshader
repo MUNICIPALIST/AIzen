@@ -1,0 +1,57 @@
+// Скала: своя текстура модели, поверх неё мелкие трещины и сразу снег.
+// Без мелких трещин большая скала вблизи выглядит размытой.
+shader_type spatial;
+// У моделей скал часть граней вывернута, рисуем обе стороны.
+render_mode cull_disabled;
+
+uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D arm_texture : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D detail_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D detail_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D snow_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D snow_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 tint = vec3(0.92, 0.98, 1.08);
+uniform float detail_size = 3.5;
+uniform float snow : hint_range(0.0, 1.0) = 1.0;
+
+varying vec3 world_point;
+
+void vertex() {
+	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 side = abs(world_normal);
+	// Самая близкая сторона: одной выборки хватает, стык прячут трещины.
+	vec2 uv = side.y > max(side.x, side.z) ? world_point.xz : side.x > side.z ? world_point.zy : world_point.xy;
+	uv /= detail_size;
+	vec3 base = texture(albedo_texture, UV).rgb;
+	vec3 fine = texture(detail_albedo, uv).rgb;
+	float light = dot(fine, vec3(0.35, 0.5, 0.15));
+	// Холодный серый камень вместо рыжего.
+	vec3 color = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.4) * tint;
+	color *= clamp(0.35 + light * 4.2, 0.35, 1.6);
+	color *= 0.8 + 0.4 * texture(snow_normal, world_point.xz * 0.03 + world_point.y * 0.05).x;
+	vec3 arm = texture(arm_texture, UV).rgb;
+
+	vec2 crack = texture(detail_normal, uv).xy * 2.0 - 1.0;
+	vec3 own = texture(normal_texture, UV).rgb;
+	own.xy = clamp(own.xy + crack * 0.42, 0.0, 1.0);
+
+	// Снег лежит на уступах, в трещинах его больше.
+	vec3 lumps = texture(snow_normal, world_point.xz * 0.19 + world_point.y * 0.07).xyz * 2.0 - 1.0;
+	float height = world_normal.y + (own.y - 0.5) * 0.55;
+	float cover = smoothstep(0.42, 0.56, height + lumps.x * 0.35 - light * 0.25) * snow;
+	vec3 white = texture(snow_albedo, world_point.xz / 5.0).rgb * vec3(0.96, 1.02, 1.12);
+
+	ALBEDO = mix(color, white, cover);
+	own.xy = mix(own.xy, texture(snow_normal, world_point.xz / 3.0).xy, cover * 0.8);
+	NORMAL_MAP = own;
+	NORMAL_MAP_DEPTH = 1.35;
+	AO = mix(arm.r, 1.0, cover * 0.6);
+	AO_LIGHT_AFFECT = 0.5;
+	ROUGHNESS = mix(clamp(arm.g * 0.95, 0.3, 1.0), 0.8, cover);
+	SPECULAR = 0.35;
+}

@@ -2,17 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cq267skmjtre7"
-path.s3tc="res://.godot/imported/concrete_floor_worn_001_orm.jpg-957643d785805b8e88f38dce29783ec8.s3tc.ctex"
+uid="uid://b3d1w0nmsyvcx"
+path.s3tc="res://.godot/imported/props_metal_jerrycan_nor_gl_1k.jpg-433d69a6449ed41922cfe95847ebc61e.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
+generator_parameters={
+"md5": "a87b2a555f43c8b4af2821d16018b85b"
+}
 
 [deps]
 
-source_file="res://assets/models/snow_base/textures/concrete_floor_worn_001_orm.jpg"
-dest_files=["res://.godot/imported/concrete_floor_worn_001_orm.jpg-957643d785805b8e88f38dce29783ec8.s3tc.ctex"]
+source_file="res://assets/models/props/props_metal_jerrycan_nor_gl_1k.jpg"
+dest_files=["res://.godot/imported/props_metal_jerrycan_nor_gl_1k.jpg-433d69a6449ed41922cfe95847ebc61e.s3tc.ctex"]
 
 [params]
 
@@ -23,7 +26,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

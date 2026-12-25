@@ -1,37 +1,47 @@
-// Лёд: тёмная глубина, белые трещины внутри и яркая кромка.
+// Лёд: тёмный в глубине, светлый по краям, внутри видны трещины и пузыри.
+// Трещины сдвигаются вслед за взглядом, поэтому кажутся внутри кристалла.
 shader_type spatial;
 
-uniform vec3 deep : source_color = vec3(0.02, 0.13, 0.24);
-uniform vec3 shallow : source_color = vec3(0.3, 0.68, 0.9);
-uniform float glow = 0.5;
-uniform sampler2D noise_texture : filter_linear_mipmap, repeat_enable;
+uniform vec3 deep : source_color = vec3(0.03, 0.24, 0.42);
+uniform vec3 pale : source_color = vec3(0.55, 0.82, 0.95);
+uniform float glow = 0.6;
+uniform sampler2D detail_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D detail_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D snow_normal : filter_linear_mipmap, repeat_enable;
 
 varying vec3 world_point;
-varying vec3 local_view;
+varying float height;
 
 void vertex() {
 	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-float vein(vec3 p) {
-	float a = texture(noise_texture, p.xy * 0.22 + p.z * 0.13).r;
-	float b = texture(noise_texture, p.zy * 0.31 - p.x * 0.09).r;
-	return smoothstep(0.035, 0.0, abs(a - b));
+	height = world_point.y;
 }
 
 void fragment() {
-	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world_point);
 	vec3 normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	float rim = pow(1.0 - max(dot(normal, to_eye), 0.0), 2.5);
-	// Трещины на поверхности и в глубине: вторые смещаются, когда идёшь мимо.
-	float near = vein(world_point);
-	float inner = vein(world_point - to_eye * 0.5 + 3.7);
-	float cloud = texture(noise_texture, (world_point.xz + world_point.y) * 0.17).r;
-	vec3 color = mix(deep, shallow, cloud * 0.55 + rim * 0.6);
-	color += vec3(0.45, 0.6, 0.7) * (near * 0.8 + inner * 0.35);
-	float frost = smoothstep(0.35, 0.8, normal.y + (cloud - 0.5) * 0.8);
-	ALBEDO = mix(color, vec3(0.82, 0.88, 0.96), frost);
-	ROUGHNESS = mix(0.08 + near * 0.4, 0.8, frost);
-	SPECULAR = 0.8;
-	EMISSION = shallow * (rim * 0.7 + inner * 0.5 + 0.1) * glow * (1.0 - frost);
+	vec3 look = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	vec3 side = abs(normal);
+	float facing = clamp(dot(normal, look), 0.0, 1.0);
+	// Три слоя в глубину.
+	float veins = 0.0;
+	for (int i = 0; i < 3; i++) {
+		float depth = 0.12 + float(i) * 0.22;
+		vec3 inside = world_point - look * depth / max(facing, 0.35);
+		vec2 uv = side.x > side.z ? inside.zy : inside.xy;
+		float light = texture(detail_albedo, uv * 0.19 + float(i) * 0.37).g;
+		veins += smoothstep(0.24, 0.42, light) * (0.42 - float(i) * 0.1);
+	}
+	vec2 flat_uv = side.x > side.z ? world_point.zy : world_point.xy;
+	vec2 bump = texture(detail_normal, flat_uv * 0.23).xy * 2.0 - 1.0;
+	vec3 bent = normalize(normal + vec3(bump.x, bump.y, bump.x) * 0.1);
+	float rim = pow(1.0 - facing, 2.5);
+	vec3 color = mix(deep, pale, clamp(veins * 0.55 + rim * 0.75, 0.0, 1.0));
+	// Иней снизу и на верхних гранях.
+	float frost = texture(snow_normal, world_point.xz * 0.4 + world_point.y * 0.3).x;
+	float cover = max(smoothstep(0.55, 0.15, height + (frost - 0.5) * 1.2), smoothstep(0.45, 0.75, normal.y + (frost - 0.5)));
+	ALBEDO = mix(color, vec3(0.8, 0.87, 0.95), cover);
+	NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
+	ROUGHNESS = mix(0.09 + veins * 0.18, 0.8, cover);
+	SPECULAR = 0.6;
+	EMISSION = (deep * 1.3 + pale * (veins * 0.3 + rim * 0.5)) * glow * (1.0 - cover);
 }

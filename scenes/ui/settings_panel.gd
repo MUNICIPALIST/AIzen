@@ -3,6 +3,10 @@ extends Control
 ## Экран настроек. Один и тот же в главном меню и в меню паузы.
 ## Изменения видны и слышны сразу, в файл пишутся при закрытии.
 
+## Списки качества картинки: сначала общий, потом по одному на каждую часть.
+var _level: OptionButton
+var _options: Dictionary[String, OptionButton] = {}
+
 @onready var _fullscreen: CheckButton = %Fullscreen
 @onready var _vsync: CheckButton = %Vsync
 @onready var _show_fps: CheckButton = %ShowFps
@@ -20,12 +24,46 @@ extends Control
 
 func _ready() -> void:
 	hide()
+	_level = _add_row("Качество", Graphics.LEVEL_NAMES)
+	_level.item_selected.connect(_choose_level)
+	for id: String in Graphics.OPTIONS:
+		_options[id] = _add_row(Graphics.OPTIONS[id][0], Graphics.OPTIONS[id][1])
+		_options[id].item_selected.connect(_choose_option.bind(id))
 	refresh()
 	for button: CheckButton in [_fullscreen, _vsync, _show_fps, _shake, _voice]:
 		button.toggled.connect(func(_is_on: bool) -> void: _change())
 	for slider: HSlider in [_sharpness, _volume, _music, _mouse]:
 		slider.value_changed.connect(func(_value: float) -> void: _change())
 	%BackButton.pressed.connect(close)
+
+
+func _add_row(title: String, choices: Array) -> OptionButton:
+	var label := Label.new()
+	label.text = title
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	%Rows.add_child(label)
+	var list := OptionButton.new()
+	list.focus_mode = Control.FOCUS_NONE
+	list.custom_minimum_size = Vector2(170, 0)
+	for choice: String in choices:
+		list.add_item(choice)
+	%Rows.add_child(list)
+	return list
+
+
+func _choose_level(index: int) -> void:
+	Graphics.set_level(index)
+	_apply_graphics()
+
+
+func _choose_option(index: int, id: String) -> void:
+	Graphics.set_option(id, index)
+	_apply_graphics()
+
+
+func _apply_graphics() -> void:
+	GameSettings.apply(get_window())
+	refresh()
 
 
 ## Esc закрывает настройки, а не меню под ними.
@@ -56,6 +94,9 @@ func refresh() -> void:
 	_volume.set_value_no_signal(GameSettings.volume)
 	_music.set_value_no_signal(GameSettings.music_volume)
 	_mouse.set_value_no_signal(GameSettings.mouse_speed)
+	_level.select(Graphics.get_level())
+	for id: String in _options:
+		_options[id].select(Graphics.values[id])
 	_update_labels()
 
 
@@ -74,7 +115,7 @@ func _change() -> void:
 
 
 func _update_labels() -> void:
-	_sharpness_label.text = "Чёткость картинки: %d%% (меньше — выше FPS)" % roundi(_sharpness.value * 100.0)
+	_sharpness_label.text = "Чёткость: %d%% (меньше — выше FPS)" % roundi(_sharpness.value * 100.0)
 	_volume_label.text = "Громкость: %d%%" % roundi(_volume.value * 100.0)
 	_music_label.text = "Музыка: %d%%" % roundi(_music.value * 100.0)
 	_mouse_label.text = "Скорость мыши: %d%%" % roundi(_mouse.value * 100.0)

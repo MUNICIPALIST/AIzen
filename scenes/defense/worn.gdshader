@@ -61,8 +61,10 @@ void fragment() {
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float uneven = texture(snow_normal, world_point.xz * 0.23 + world_point.y * 0.11).x;
 	float cap = smoothstep(0.62, 0.8, world_normal.y + (uneven - 0.5) * 0.7);
-	float lumps = texture(snow_normal, vec2(world_point.x + world_point.z, world_point.y) * 0.5).x;
-	float foot = smoothstep(0.12, 0.04, height + (lumps - 0.5) * 0.5);
+	// Намело неровно: где-то по щиколотку, где-то ничего.
+	float bank = texture(mask_texture, (world_point.xz + world_point.zx * 0.31) * 0.13).b;
+	float crumbs = texture(snow_normal, vec2(world_point.x + world_point.z, world_point.y * 1.3) * 0.9).x;
+	float foot = smoothstep(0.05, -0.03, height - (bank - 0.38) * 0.42 + (crumbs - 0.5) * 0.09);
 	float cover = max(cap, foot * 0.9) * snow;
 
 	ALBEDO = mix(color, vec3(0.8, 0.86, 0.95), cover);

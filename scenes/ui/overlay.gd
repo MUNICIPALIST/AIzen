@@ -18,6 +18,13 @@ func _ready() -> void:
 		return
 	GameSettings.load_file()
 	GameSettings.apply(get_window())
+	get_tree().node_added.connect(_on_node_added)
+
+
+## У каждого уровня свой свет: настраиваем его, как только он появился.
+func _on_node_added(node: Node) -> void:
+	if node is WorldEnvironment and node.get_viewport() == get_window():
+		Graphics.apply_world(node)
 
 
 func _process(delta: float) -> void:

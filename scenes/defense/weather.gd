@@ -18,8 +18,8 @@ const LOOKS: Dictionary[String, Dictionary] = {
 		"zenith": Color(0.11, 0.3, 0.62), "middle": Color(0.5, 0.69, 0.88), "glow": Color(0.86, 0.9, 0.96), "snow": 0.25, "gale": 0.0,
 	},
 	"sunset": {
-		"sun": Color(1.0, 0.5, 0.24), "power": 2.4, "ambient": 0.42, "fog": Color(0.72, 0.52, 0.5), "mist": 0.009,
-		"zenith": Color(0.13, 0.13, 0.36), "middle": Color(0.55, 0.36, 0.5), "glow": Color(1.0, 0.4, 0.16), "snow": 0.4, "gale": 0.0,
+		"sun": Color(1.0, 0.6, 0.34), "power": 2.5, "ambient": 0.46, "fog": Color(0.6, 0.5, 0.54), "mist": 0.009,
+		"zenith": Color(0.1, 0.15, 0.34), "middle": Color(0.42, 0.38, 0.5), "glow": Color(1.0, 0.46, 0.2), "snow": 0.4, "gale": 0.0,
 	},
 	"dusk": {
 		"sun": Color(0.55, 0.62, 1.0), "power": 1.1, "ambient": 0.42, "fog": Color(0.28, 0.34, 0.52), "mist": 0.011,
@@ -64,6 +64,20 @@ func _ready() -> void:
 		return
 	if wind:
 		_wind_volume = wind.volume_db
+	add_to_group("graphics_listener")
+	Graphics.apply_world(environment)
+	# Плёночные цвета: яркое не выгорает в белое пятно, тени глубже.
+	var world: Environment = environment.environment
+	world.tonemap_mode = Environment.TONE_MAPPER_AGX
+	world.tonemap_exposure = 1.25
+	world.adjustment_enabled = true
+	world.adjustment_contrast = 1.18
+	world.adjustment_saturation = 1.12
+	_apply()
+
+
+## Игрок сменил качество картинки.
+func refresh_graphics() -> void:
 	_apply()
 
 
@@ -101,10 +115,19 @@ func _choose() -> String:
 func _apply() -> void:
 	var world: Environment = environment.environment
 	sun.light_color = _now.sun
-	sun.light_energy = _now.power
-	world.ambient_light_energy = _now.ambient
+	sun.light_energy = _now.power * 1.2
+	world.ambient_light_energy = _now.ambient * 0.85
 	world.fog_light_color = _now.fog
-	world.fog_density = _now.mist
+	# С лучами света часть дымки становится объёмной: обычной нужно меньше.
+	var has_shafts: bool = world.volumetric_fog_enabled
+	world.fog_density = _now.mist * (lerpf(0.55, 1.0, _now.gale) if has_shafts else 1.0)
+	world.volumetric_fog_density = 0.004 + _now.mist * 0.4
+	world.volumetric_fog_albedo = (_now.fog as Color).lightened(0.4)
+	world.volumetric_fog_anisotropy = 0.62
+	world.volumetric_fog_length = 80.0
+	world.volumetric_fog_ambient_inject = 0.35
+	world.volumetric_fog_sky_affect = 0.25
+	sun.light_volumetric_fog_energy = 1.3
 	# В метель небо тоже тонет в снегу.
 	world.fog_sky_affect = _now.gale * 0.85
 	for id: String in ["zenith", "middle", "glow"]:

@@ -2,17 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0ljpckfs5y0x"
-path.s3tc="res://.godot/imported/concrete_floor_worn_001_normal.jpg-bf6bebcf59a8a0550cd84b2931388689.s3tc.ctex"
+uid="uid://3trex2hddq6c"
+path.s3tc="res://.godot/imported/props_barrel_03_diff_1k.jpg-2a6d38f927a5460c6032ac2c5993ae01.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
+generator_parameters={
+"md5": "bd5f7acc536b5264e46f0b1ec25227fc"
+}
 
 [deps]
 
-source_file="res://assets/models/snow_base/textures/concrete_floor_worn_001_normal.jpg"
-dest_files=["res://.godot/imported/concrete_floor_worn_001_normal.jpg-bf6bebcf59a8a0550cd84b2931388689.s3tc.ctex"]
+source_file="res://assets/models/props/props_barrel_03_diff_1k.jpg"
+dest_files=["res://.godot/imported/props_barrel_03_diff_1k.jpg-2a6d38f927a5460c6032ac2c5993ae01.s3tc.ctex"]
 
 [params]
 
@@ -23,7 +26,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

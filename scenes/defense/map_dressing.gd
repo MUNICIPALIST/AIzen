@@ -10,7 +10,16 @@ const NORMAL: Texture2D = preload("res://assets/models/shared/worn_normal.png")
 const SNOW_NORMAL: Texture2D = preload("res://assets/models/snow_base/textures/snow_02_normal.jpg")
 const CLUTTER: PackedScene = preload("res://assets/models/shared/clutter.glb")
 const SNOW: Material = preload("res://scenes/defense/snow_drift.tres")
-const STONE: Material = preload("res://scenes/defense/stone.tres")
+const PROPS: PackedScene = preload("res://assets/models/props/props.glb")
+## Скалам и валунам — свой материал: трещины вблизи и снег на уступах.
+const ROCKS: Dictionary[String, Material] = {
+	"drone_rock_02": preload("res://scenes/defense/rock_cliff.tres"),
+	"namaqualand_rocks_02": preload("res://scenes/defense/rock_small.tres"),
+	"boulder_02": preload("res://scenes/defense/rock_rocks.tres"),
+	"boulder_03": preload("res://scenes/defense/rock_boulder.tres"),
+}
+const CAP: Material = preload("res://scenes/defense/snow_cap.tres")
+const CONCRETE: Material = preload("res://assets/models/snow_base/base_concrete.tres")
 ## Цвет, металл, шероховатость, потёртость по имени материала модели.
 const LOOKS: Dictionary[String, Array] = {
 	"t_paint": [Color(0.5, 0.53, 0.55), 0.1, 0.55, 1.0],
@@ -47,11 +56,16 @@ var _meshes: Dictionary = {}
 func _ready() -> void:
 	if Network.mode == Network.Mode.SERVER:
 		return
+	add_to_group("graphics_listener")
 	_random.seed = seed_value
 	var clutter: Node = CLUTTER.instantiate()
 	for mesh: MeshInstance3D in clutter.find_children("*", "MeshInstance3D", true, false):
 		_meshes[String(mesh.name)] = mesh.mesh
 	clutter.free()
+	var props: Node = PROPS.instantiate()
+	for mesh: MeshInstance3D in props.find_children("*", "MeshInstance3D", true, false):
+		_meshes[String(mesh.name)] = mesh.mesh
+	props.free()
 	for root in roots:
 		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			_wear(mesh)
@@ -63,10 +77,20 @@ func _ready() -> void:
 	for root in snowy:
 		for child in root.get_children():
 			_pile_snow(child as Node3D)
+	_place_barriers()
 	_scatter_stones()
 	for i in range(0, cables.size() - 1, 2):
 		_lay_cable(cables[i], cables[i + 1])
 	_flush()
+	refresh_graphics()
+
+
+## Дальше или ближе видно мелочи: зависит от качества картинки.
+func refresh_graphics() -> void:
+	for thing: GeometryInstance3D in find_children("*", "GeometryInstance3D", false, false):
+		if not thing.has_meta("range"):
+			thing.set_meta("range", thing.visibility_range_end)
+		thing.visibility_range_end = thing.get_meta("range") * Graphics.get_detail_range()
 
 
 ## Меняет гладкую краску на потёртую.
@@ -84,7 +108,10 @@ func _wear(mesh: MeshInstance3D) -> void:
 		var kind: String = material.resource_name
 		if kind.is_empty():
 			kind = material.resource_path.get_file().get_basename()
-		if LOOKS.has(kind):
+		if ROCKS.has(kind):
+			mesh.set_surface_override_material(i, ROCKS[kind])
+			is_changed = true
+		elif LOOKS.has(kind):
 			var own := material as StandardMaterial3D
 			var tint: Color = own.albedo_color if own and kind in ["t_accent", "t_orange"] else Color.BLACK
 			mesh.set_surface_override_material(i, _get_worn(kind, paint, tint))
@@ -153,8 +180,26 @@ func _pile_snow(thing: Node3D) -> void:
 			var out: Vector3 = basis * Vector3(_random.randf_range(-0.6, 0.6) * size.x, 0, signf(_random.randf() - 0.5) * (size.z * 0.5 + _random.randf_range(0.4, 1.0)))
 			var spot: Vector3 = Vector3(bottom.x, 0, bottom.z) + out
 			if _is_free(spot, 0.5):
-				var kind: String = ["Pallet", "Cans", "Toolbox", "Scrap", "Panel", "Pipes", "Scrap", "Beacon"][_random.randi_range(0, 7)]
+				var kind: String = ["Pallet", "Barrel", "Crate", "Scrap", "Jerrycan", "Barrel", "Crate", "Pipes", "Toolbox", "Compressor"][_random.randi_range(0, 9)]
 				_add(kind, spot, _random.randf() * TAU, Vector3.ONE)
+
+
+## Вместо гладких бетонных кубиков на дорогах ставит побитые блоки.
+## Столкновения остаются от кубика: его только перестают рисовать.
+func _place_barriers() -> void:
+	for block: CSGBox3D in get_parent().get_node("Geometry").find_children("*", "CSGBox3D", false):
+		if not block.visible or block.material != CONCRETE or block.position.y > 0.8 or block.size.y > 1.35 or minf(block.size.x, block.size.z) > 1.1:
+			continue
+		var is_turned: bool = block.size.z > block.size.x
+		var length: float = maxf(block.size.x, block.size.z)
+		var count: int = maxi(roundi(length / 1.8), 1)
+		var stretch := Vector3(length / count / 1.55, block.size.y / 0.83, minf(block.size.x, block.size.z) / 0.64)
+		var along: Vector3 = block.global_basis * (Vector3.BACK if is_turned else Vector3.RIGHT)
+		var bottom: Vector3 = block.global_position - Vector3.UP * block.size.y * 0.5
+		for i in count:
+			var turn: float = block.global_rotation.y + (PI / 2.0 if is_turned else 0.0) + (PI if _random.randf() < 0.5 else 0.0) + _random.randf_range(-0.03, 0.03)
+			_add("Barrier", bottom + along * (i + 0.5 - count * 0.5) * length / count, turn, stretch)
+		block.visible = false
 
 
 func _scatter_stones() -> void:
@@ -168,7 +213,7 @@ func _scatter_stones() -> void:
 		for k in _random.randi_range(1, 4):
 			var away := Vector3(_random.randfn(0, 0.5), 0, _random.randfn(0, 0.5)) * float(k > 0)
 			var size: float = big if k == 0 else big * _random.randf_range(0.25, 0.8)
-			_add("Stone%d" % _random.randi_range(0, 3), spot + away, _random.randf() * TAU, Vector3.ONE * size)
+			_add("Rock%d" % _random.randi_range(0, 3), spot + away, _random.randf() * TAU, Vector3.ONE * size * 1.4)
 		if _random.randf() < 0.35:
 			_add("Drift%d" % _random.randi_range(0, 2), spot, _random.randf() * TAU, Vector3(big * 3.4, big * 0.32, big * 2.6))
 
@@ -241,8 +286,10 @@ func _flush() -> void:
 			multi.set_instance_transform(i, places[i])
 		var instance := MultiMeshInstance3D.new()
 		instance.multimesh = multi
-		instance.visibility_range_end = 90.0 if kind.begins_with("Drift") else FAR
-		if kind.begins_with("Drift") or kind.begins_with("Stone"):
+		if kind == "Barrier":
+			instance.material_overlay = CAP
+		instance.visibility_range_end = 90.0 if kind.begins_with("Drift") or kind == "Barrier" else FAR
+		if kind.begins_with("Drift") or kind.begins_with("Rock"):
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(instance)
 	_batches.clear()
@@ -252,11 +299,11 @@ func _dress_mesh(kind: String) -> Mesh:
 	var mesh: Mesh = _meshes[kind]
 	if kind.begins_with("Drift"):
 		mesh.surface_set_material(0, SNOW)
-	elif kind.begins_with("Stone"):
-		mesh.surface_set_material(0, STONE)
 	else:
 		for i in mesh.get_surface_count():
 			var name_of: String = mesh.surface_get_material(i).resource_name
-			if LOOKS.has(name_of):
+			if ROCKS.has(name_of):
+				mesh.surface_set_material(i, ROCKS[name_of])
+			elif LOOKS.has(name_of):
 				mesh.surface_set_material(i, _get_worn(name_of, i % PAINTS.size(), Color.BLACK, 0.0))
 	return mesh

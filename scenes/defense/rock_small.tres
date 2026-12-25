@@ -1,0 +1,23 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/defense/rock.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/models/props/props_namaqualand_rocks_01_diff_1k.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/models/props/props_namaqualand_rocks_01_nor_gl_1k.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/models/props/props_namaqualand_rocks_01_arm_1k.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/rock_face_03_albedo.jpg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/textures/rock_face_03_normal.jpg" id="6"]
+[ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/snow_02_albedo.jpg" id="7"]
+[ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/snow_02_normal.jpg" id="8"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/tint = Vector3(0.62, 0.68, 0.76)
+shader_parameter/detail_size = 0.9
+shader_parameter/snow = 0.7
+shader_parameter/albedo_texture = ExtResource("2")
+shader_parameter/normal_texture = ExtResource("3")
+shader_parameter/arm_texture = ExtResource("4")
+shader_parameter/detail_albedo = ExtResource("5")
+shader_parameter/detail_normal = ExtResource("6")
+shader_parameter/snow_albedo = ExtResource("7")
+shader_parameter/snow_normal = ExtResource("8")

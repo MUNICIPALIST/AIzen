@@ -2,17 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://1qd8abyf5wjc"
-path.s3tc="res://.godot/imported/concrete_floor_worn_001_albedo.jpg-864ed0f5c9e1730cb533e5d5b6e0dddf.s3tc.ctex"
+uid="uid://2b4ptyje81od"
+path.s3tc="res://.godot/imported/props_old_military_compressor_nor_gl_1k.jpg-ebdf09ccb2ba91915246dfc30d337bab.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
+generator_parameters={
+"md5": "fa0eded9718d4ff77874641f8b5d2a06"
+}
 
 [deps]
 
-source_file="res://assets/models/snow_base/textures/concrete_floor_worn_001_albedo.jpg"
-dest_files=["res://.godot/imported/concrete_floor_worn_001_albedo.jpg-864ed0f5c9e1730cb533e5d5b6e0dddf.s3tc.ctex"]
+source_file="res://assets/models/props/props_old_military_compressor_nor_gl_1k.jpg"
+dest_files=["res://.godot/imported/props_old_military_compressor_nor_gl_1k.jpg-ebdf09ccb2ba91915246dfc30d337bab.s3tc.ctex"]
 
 [params]
 
@@ -23,7 +26,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

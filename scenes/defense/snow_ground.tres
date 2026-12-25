@@ -3,10 +3,11 @@
 [ext_resource type="Shader" path="res://scenes/defense/snow_ground.gdshader" id="1"]
 [ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/snow_02_albedo.jpg" id="2"]
 [ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/snow_02_normal.jpg" id="3"]
-[ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/concrete_floor_worn_001_albedo.jpg" id="4"]
-[ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/concrete_floor_worn_001_normal.jpg" id="5"]
-[ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/concrete_floor_worn_001_orm.jpg" id="6"]
+[ext_resource type="Texture2D" path="res://assets/textures/gravel_concrete_03_albedo.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/gravel_concrete_03_normal.jpg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/textures/gravel_concrete_03_arh.jpg" id="6"]
 [ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/lanes.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/textures/snow_field_aerial_albedo.jpg" id="8"]
 
 [sub_resource type="FastNoiseLite" id="fn"]
 noise_type = 3
@@ -23,8 +24,9 @@ noise = SubResource("fn")
 shader = ExtResource("1")
 shader_parameter/snow_albedo = ExtResource("2")
 shader_parameter/snow_normal = ExtResource("3")
+shader_parameter/snow_field = ExtResource("8")
 shader_parameter/road_albedo = ExtResource("4")
 shader_parameter/road_normal = ExtResource("5")
-shader_parameter/road_orm = ExtResource("6")
+shader_parameter/road_arh = ExtResource("6")
 shader_parameter/lanes = ExtResource("7")
 shader_parameter/noise_texture = SubResource("noise")

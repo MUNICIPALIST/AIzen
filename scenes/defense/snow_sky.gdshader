@@ -25,6 +25,18 @@ float fbm(vec2 p) {
 	return noise(p) * 0.5 + noise(p * 2.07) * 0.26 + noise(p * 4.3) * 0.15 + noise(p * 8.9) * 0.09;
 }
 
+// Острые гребни вместо круглых холмов.
+float peaks(vec2 p) {
+	float sum = 0.0;
+	float size = 0.55;
+	for (int i = 0; i < 4; i++) {
+		sum += (1.0 - abs(noise(p) * 2.0 - 1.0)) * size;
+		p = p * 2.13 + 7.1;
+		size *= 0.48;
+	}
+	return sum;
+}
+
 void sky() {
 	vec3 d = EYEDIR;
 	float h = max(d.y, 0.0);
@@ -50,13 +62,28 @@ void sky() {
 		color = mix(color, mix(clouds, glow * 1.15, exp(-h * 4.0) * 0.6), cloud * 0.6 * smoothstep(0.02, 0.2, d.y));
 	}
 
-	// Два ряда гор.
-	float angle = atan(d.z, d.x);
-	vec2 ring = vec2(cos(angle), sin(angle));
-	float far = 0.05 + 0.15 * fbm(ring * 5.0 + 7.0);
-	float near = 0.02 + 0.12 * fbm(ring * 9.0 + 31.0);
-	color = mix(color, mix(mountains, middle, 0.45), smoothstep(far + 0.004, far, d.y));
-	float ridge = fbm(vec2(angle * 14.0, d.y * 30.0));
-	color = mix(color, mix(mountains * 0.75, clouds * 1.05, smoothstep(0.45, 0.6, ridge)), smoothstep(near + 0.003, near, d.y) * 0.8);
+	// Три ряда гор: дальние тонут в дымке, на ближних виден снег и скалы.
+	if (d.y < 0.24) {
+		float angle = atan(d.z, d.x);
+		vec2 ring = vec2(cos(angle), sin(angle));
+		for (int i = 0; i < 3; i++) {
+			float row = float(i);
+			float top = 0.05 - row * 0.014 + (0.15 - row * 0.025) * peaks(ring * (3.2 + row * 2.3) + row * 13.7);
+			float mask = smoothstep(top + 0.0025, top, d.y);
+			if (mask <= 0.0) {
+				continue;
+			}
+			// Склон светлый с той стороны, где солнце: сравниваем высоту рядом.
+			vec2 aside = vec2(cos(angle + 0.012), sin(angle + 0.012));
+			float next = 0.05 - row * 0.014 + (0.15 - row * 0.025) * peaks(aside * (3.2 + row * 2.3) + row * 13.7);
+			float grain = peaks(vec2(angle * 26.0 + row * 5.0, d.y * 55.0 + peaks(ring * 9.0) * 3.0));
+			float lit = clamp(0.5 + (top - next) * 12.0 * sign(dot(LIGHT0_DIRECTION.xz, vec2(-ring.y, ring.x))) + (grain - 0.5) * 1.5, 0.0, 1.0);
+			float bare = smoothstep(0.5, 0.72, grain + (top - d.y) * 2.2);
+			vec3 white = mix(mountains * 0.72, mix(clouds, LIGHT0_COLOR, 0.25) * 0.95, lit);
+			vec3 slope = mix(white, mountains * (0.3 + 0.35 * lit), bare * 0.75);
+			float haze = 0.72 - row * 0.2 + smoothstep(0.06, 0.0, d.y) * 0.25;
+			color = mix(color, mix(slope, mix(middle, glow, 0.3 * to_sun), clamp(haze, 0.0, 1.0)), mask);
+		}
+	}
 	COLOR = color;
 }
