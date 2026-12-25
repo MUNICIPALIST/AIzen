@@ -41,6 +41,9 @@ const HURRY_FROM: float = 50.0
 ## На какую высоту целиться, чтобы попасть в середину.
 @export var aim_height: float = 0.9
 
+## Та же модель, разрезанная на жёсткие куски: рисуется намного быстрее.
+@export var rigid: RigidParts
+
 @export_group("Куда попали")
 ## Голова: где она относительно модели (вперёд — минус Z) и её размер.
 @export var head_point: Vector3 = Vector3(0.0, 0.7, -0.5)
@@ -197,6 +200,8 @@ var _plates_left: int = 2
 func _ready() -> void:
 	if Network.is_bases:
 		_paint_team()
+	if rigid:
+		rigid.apply(_model)
 	_prepare_model()
 	_lighten_model()
 	_last_health = health.current

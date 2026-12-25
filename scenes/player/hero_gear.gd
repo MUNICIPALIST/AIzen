@@ -168,8 +168,8 @@ static func _attach(skeleton: Skeleton3D, part: String, bone: String, source: Me
 
 
 static func get_bind_pose(skeleton: Skeleton3D, bone: String) -> Transform3D:
-	for mesh: Node in skeleton.get_children():
-		if not mesh is MeshInstance3D or mesh.skin == null:
+	for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		if mesh.skin == null:
 			continue
 		var skin: Skin = mesh.skin
 		for i in skin.get_bind_count():

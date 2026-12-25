@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Resource" path="res://assets/models/monsters/strider_parts.res" id="90_parts"]
 [ext_resource type="Script" path="res://scenes/enemies/monster.gd" id="1_robot"]
 [ext_resource type="Script" path="res://scripts/health.gd" id="2_health"]
 [ext_resource type="PackedScene" path="res://assets/models/monsters/strider.gltf" id="3_model"]
@@ -67,6 +68,7 @@ head_radius = 0.55
 is_head_deadly = false
 limb_height = 2.1
 body_half_width = 1.6
+rigid = ExtResource("90_parts")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, 1.3, 0)

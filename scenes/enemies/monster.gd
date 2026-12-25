@@ -174,15 +174,24 @@ func _prepare_model() -> void:
 	for clip: String in LOOPS:
 		if _player.has_animation(clip):
 			_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	# Одна копия материала на все куски модели.
+	var looks: Dictionary[BaseMaterial3D, BaseMaterial3D] = {}
 	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D", true, false):
 		if tint != Color.WHITE or glow != Color.WHITE:
-			var material: BaseMaterial3D = mesh.mesh.surface_get_material(0).duplicate()
-			material.albedo_color = tint
-			if glow != Color.WHITE:
-				material.emission_enabled = true
-				material.emission = glow
-				material.emission_energy_multiplier = 0.5
-			mesh.set_surface_override_material(0, material)
+			var source: BaseMaterial3D = mesh.mesh.surface_get_material(0)
+			if source not in looks:
+				looks[source] = _paint(source)
+			mesh.set_surface_override_material(0, looks[source])
+
+
+func _paint(source: BaseMaterial3D) -> BaseMaterial3D:
+	var material: BaseMaterial3D = source.duplicate()
+	material.albedo_color = tint
+	if glow != Color.WHITE:
+		material.emission_enabled = true
+		material.emission = glow
+		material.emission_energy_multiplier = 0.5
+	return material
 
 
 func _choose_target() -> void:

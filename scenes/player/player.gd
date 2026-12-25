@@ -93,6 +93,7 @@ const WORLD_LAYER: int = 1
 const HERO_LAYER: int = 8
 ## Цвет брони у каждого из четырёх игроков.
 const SLOT_COLORS: Array[Color] = [Color.WHITE, Color(1.0, 0.62, 0.3), Color(0.5, 1.0, 0.5), Color(0.8, 0.55, 1.0)]
+const PARTS: RigidParts = preload("res://assets/models/hero/hero_parts.res")
 const ARMOR: StandardMaterial3D = preload("res://assets/models/hero/hero_material.tres")
 ## Признаки, которые передаём по сети одним числом.
 const FLAG_ON_FLOOR: int = 1
@@ -208,6 +209,7 @@ var _burst_left: int = 0
 ## Вызывается один раз, когда герой появился в игре.
 func _ready() -> void:
 	is_local = not Network.is_online() or peer_id == multiplayer.get_unique_id()
+	PARTS.apply($Visual/Model)
 	_pointer.hide()
 	_spawn_transform = global_transform
 	# У каждого героя своя форма тела: иначе присели бы сразу все.

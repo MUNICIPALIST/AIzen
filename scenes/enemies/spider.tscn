@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Resource" path="res://assets/models/monsters/spider_parts.res" id="90_parts"]
 [ext_resource type="Script" path="res://scenes/enemies/monster.gd" id="1_robot"]
 [ext_resource type="Script" path="res://scripts/health.gd" id="2_health"]
 [ext_resource type="PackedScene" path="res://assets/models/monsters/spider.gltf" id="3_model"]
@@ -60,6 +61,7 @@ head_point = Vector3(0, 0.72, -0.4)
 head_radius = 0.3
 limb_height = 0.42
 body_half_width = 0.5
+rigid = ExtResource("90_parts")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.65, 0)

@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Resource" path="res://assets/models/robot/robot_parts.res" id="90_parts"]
 [ext_resource type="Script" path="res://scenes/enemies/robot.gd" id="1_robot"]
 [ext_resource type="Script" path="res://scripts/health.gd" id="2_health"]
 [ext_resource type="PackedScene" path="res://assets/models/robot/robot.glb" id="3_model"]
@@ -51,6 +52,7 @@ stream_0/stream = ExtResource("snd_robot_hit")
 collision_layer = 2
 collision_mask = 11
 script = ExtResource("1_robot")
+rigid = ExtResource("90_parts")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 position = Vector3(0, 0.95, 0)
