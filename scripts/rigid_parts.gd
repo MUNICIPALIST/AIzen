@@ -25,6 +25,8 @@ func apply(model: Node3D) -> void:
 		var holder := Node3D.new()
 		old.name = title + "_soft"
 		holder.name = title
+		# Куски и так едут за моделью, сглаживать каждый отдельно дорого.
+		holder.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		skeleton.add_child(holder)
 		var soft: ArrayMesh = null
 		for i in nodes.size():

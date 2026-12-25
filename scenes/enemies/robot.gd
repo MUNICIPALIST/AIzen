@@ -61,6 +61,11 @@ const MATERIAL: StandardMaterial3D = preload("res://assets/models/robot/robot_ma
 const WARNING_TIME: float = 0.45
 ## Как часто прокладывать путь заново. Каждый кадр не нужно, это дорого.
 const REPATH_INTERVAL: float = 0.2
+## База и башни стоят на месте: дорогу к ним так часто искать незачем.
+const STILL_REPATH: float = 2.5
+## Поиск дороги по большой карте — около миллисекунды. Больше стольких
+## поисков за шаг физики не делаем, остальные мобы ждут следующего шага.
+const PATHS_PER_STEP: int = 2
 const WAKE_UP_FRAMES: int = 4
 const EYE_HEIGHT: float = 1.6
 const EYE_GLOW: float = 2.0
@@ -120,6 +125,8 @@ const ROUTE_REACH: float = 6.0
 ## Не через preload: скрипты ссылаются друг на друга, и сцена бывала пустой.
 static var _bolt_scene: PackedScene
 var state: State = State.IDLE
+## Как часто двигается модель.
+var _pace := AnimationPace.new()
 ## Летает: стены и земля ему не мешают.
 var is_flying: bool = false
 
@@ -139,6 +146,10 @@ var route: Array[Vector3] = []
 var _target: PhysicsBody3D
 var _attack_timer: float = 0.0
 var _repath_timer: float = 0.0
+## К кому ведёт найденная дорога.
+var _path_target: Node3D
+static var _path_frame: int = 0
+static var _path_count: int = 0
 var _flash_tween: Tween
 var _meshes: Array[MeshInstance3D] = []
 var _overlay_now: Material = null
@@ -208,6 +219,7 @@ func _ready() -> void:
 		rigid.apply(_model)
 	_prepare_model()
 	_lighten_model()
+	_pace.take(_animation if _animation else _model.find_child("AnimationPlayer") as AnimationMixer)
 	_last_health = health.current
 	health.changed.connect(_on_health_changed)
 	health.died.connect(_die)
@@ -228,8 +240,9 @@ func _ready() -> void:
 	set_physics_process(true)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_show_overlay()
+	_pace.advance(self, delta)
 
 
 ## Плёнка для вспышки видна доли секунды. Если держать её на модели всегда,
@@ -788,10 +801,15 @@ func _direction_along_path(delta: float) -> Vector3:
 	if NavigationServer3D.map_get_iteration_id(_agent.get_navigation_map()) == 0:
 		return Vector3.ZERO
 	_repath_timer -= delta
-	if _repath_timer <= 0.0:
-		_repath_timer = REPATH_INTERVAL
+	if goal and (not is_same(_path_target, _target) or _has_reached_route()):
+		_repath_timer = 0.0
+	if _repath_timer <= 0.0 and _may_search():
+		_repath_timer = _get_repath_time()
+		_path_target = _target
 		_agent.target_position = _get_destination()
 	if _agent.is_navigation_finished():
+		# Дорога кончилась раньше цели: следующую ищем скоро.
+		_repath_timer = minf(_repath_timer, REPATH_INTERVAL)
 		return Vector3.ZERO
 	var direction: Vector3 = _agent.get_next_path_position() - global_position
 	direction.y = 0.0
@@ -799,6 +817,28 @@ func _direction_along_path(delta: float) -> Vector3:
 
 
 ## Куда идти: сначала точки пути, потом сама цель.
+func _may_search() -> bool:
+	var frame: int = Engine.get_physics_frames()
+	if frame != _path_frame:
+		_path_frame = frame
+		_path_count = 0
+	_path_count += 1
+	return _path_count <= PATHS_PER_STEP
+
+
+## Чем дальше герой, тем реже нужна новая дорога к нему.
+func _get_repath_time() -> float:
+	if goal == null:
+		return REPATH_INTERVAL
+	if _target is Structure and state != State.COVER:
+		return STILL_REPATH * randf_range(0.8, 1.2)
+	return clampf(global_position.distance_to(_target.global_position) * 0.02, REPATH_INTERVAL, 1.0)
+
+
+func _has_reached_route() -> bool:
+	return _target == goal and not route.is_empty() and ((route[0] - global_position) * Vector3(1, 0, 1)).length() < ROUTE_REACH
+
+
 func _get_destination() -> Vector3:
 	if state == State.COVER:
 		return _cover_point
