@@ -82,6 +82,7 @@ theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 15
 
 [node name="LaneButton" type="Button" parent="Box"]
+theme_type_variation = &"Chip"
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0

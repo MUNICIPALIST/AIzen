@@ -38,6 +38,7 @@ enabled=PackedStringArray("res://addons/godot_vim/plugin.cfg")
 [gui]
 
 common/auto_focus_strategy=1
+theme/custom="res://scenes/ui/menu_theme.tres"
 
 [input]
 

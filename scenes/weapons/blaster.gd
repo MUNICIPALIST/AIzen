@@ -61,6 +61,8 @@ var _hits: Dictionary[Object, Hit] = {}
 ## Усиления героя. У башен и роботов их нет.
 var boons: HeroBoons
 var is_last_shot: bool = false
+## Стреляет игрок за этим компьютером: попадания считаем точно по моделям врагов.
+var is_precise: bool = false
 var _rest: float = 0.0
 var _rest_owner: int = 0
 var _flash_tween: Tween
@@ -367,7 +369,18 @@ func show_shot(from: Vector3, to: Vector3, has_hit: bool, normal: Vector3, with_
 ## Невидимый луч: что первым встретится на пути? Пустой словарь — ничего.
 func _cast_ray(from: Vector3, to: Vector3, exclude: Array[RID]) -> Dictionary:
 	# Свои бойцы и башни не мешают, а в товарища по-прежнему можно попасть.
-	return Team.cast_ray(get_world_3d(), from, to, HIT_LAYERS, exclude, team, false)
+	return cast_precise(get_world_3d(), from, to, exclude, team) if is_precise else Team.cast_ray(get_world_3d(), from, to, HIT_LAYERS, exclude, team, false)
+
+
+## Стены, купола и герои — как обычно, а враги — по видимой модели.
+static func cast_precise(world: World3D, from: Vector3, to: Vector3, exclude: Array[RID], team_of_shot: int) -> Dictionary:
+	var skipped: Array[RID] = exclude.duplicate()
+	var hit: Dictionary = Team.cast_ray(world, from, to, HIT_LAYERS, skipped, team_of_shot, false)
+	while hit and "robot" in hit.collider:
+		skipped.append(hit.rid)
+		hit = Team.cast_ray(world, from, to, HIT_LAYERS, skipped, team_of_shot, false)
+	var foe: Dictionary = ModelRay.find(Engine.get_main_loop(), from, hit.position if hit else to, team_of_shot, exclude)
+	return foe if foe else hit
 
 
 func _spawn_beam(from: Vector3, to: Vector3) -> void:

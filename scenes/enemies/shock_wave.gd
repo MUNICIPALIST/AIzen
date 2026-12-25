@@ -55,6 +55,6 @@ func _physics_process(delta: float) -> void:
 		return
 	var way: Vector3 = hero.global_position - global_position
 	var height: float = way.y + 0.45
-	if absf(Vector2(way.x, way.z).length() - _radius) < WIDTH and height > -1.0 and height < SAFE_HEIGHT:
+	if absf(Vector2(way.x, way.z).length() - _radius) < WIDTH and height > -1.0 and height < SAFE_HEIGHT and not EnergyDome.is_covered(get_tree(), global_position, hero.get_aim_point(), _team):
 		_has_hit = true
 		hero.take_damage(_power, Player.Source.OTHER, _title)

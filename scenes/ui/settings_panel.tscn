@@ -40,6 +40,7 @@ theme_override_constants/separation = 9
 
 [node name="Title" type="Label" parent="Center/Panel/Box"]
 layout_mode = 2
+theme_type_variation = &"Head"
 theme_override_font_sizes/font_size = 32
 text = "Настройки"
 horizontal_alignment = 1

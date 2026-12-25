@@ -106,6 +106,9 @@ func _physics_process(delta: float) -> void:
 	if _way.length() > 0.1:
 		look_at(global_position + _way, Vector3.RIGHT if absf(_way.y) > 0.99 else Vector3.UP)
 	if hit or to.length() < _speed * delta + 0.6 or _time > LIFE_TIME:
+		if hit and hit.collider is EnergyDome:
+			hit.collider.show_hit(hit.position)
+			hit.position += hit.normal * 0.2
 		_explode(hit.position if hit else global_position)
 
 
@@ -114,7 +117,7 @@ func _explode(place: Vector3) -> void:
 	if is_real:
 		for node: Node in get_tree().get_nodes_in_group("enemies"):
 			var robot := node as Robot
-			if robot and robot.team != team and robot.health.is_alive() and robot.get_aim_point().distance_to(place) < radius + (1.5 if not robot.is_head_deadly else 0.0):
+			if robot and robot.team != team and robot.health.is_alive() and not EnergyDome.is_covered(get_tree(), place, robot.get_aim_point(), team) and robot.get_aim_point().distance_to(place) < radius + (1.5 if not robot.is_head_deadly else 0.0):
 				robot.take_damage(damage)
 		if hero_damage > 0:
 			Team.hurt_by_mob(get_tree(), place, radius, team, hero_damage, shooter_title)

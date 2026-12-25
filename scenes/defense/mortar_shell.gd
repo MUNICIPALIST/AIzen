@@ -52,6 +52,14 @@ func _physics_process(delta: float) -> void:
 	_time += delta / flight_time
 	var previous: Vector3 = global_position
 	global_position = _from.lerp(_to, _time) + Vector3.UP * arc_height * 4.0 * _time * (1.0 - _time)
+	# Чужой купол снаряд не пробивает: он взрывается на его поверхности.
+	var dome: Dictionary = EnergyDome.find_hit(get_tree(), previous, global_position, team)
+	if dome:
+		_to = dome.position + dome.normal * 0.2
+		global_position = _to
+		dome.collider.show_hit(_to)
+		_explode()
+		return
 	if global_position.distance_to(previous) > 0.01:
 		var direction: Vector3 = previous.direction_to(global_position)
 		var size: Vector3 = scale
@@ -66,7 +74,7 @@ func _explode() -> void:
 		var robot := node as Robot
 		if robot == null or robot.team == team or not robot.health.is_alive() or (robot.is_flying and not is_nuke):
 			continue
-		if robot.global_position.distance_to(_to) < radius:
+		if robot.global_position.distance_to(_to) < radius and not EnergyDome.is_covered(get_tree(), _to, robot.get_aim_point(), team):
 			if has_push:
 				robot.feel_hit(Robot.Part.BLAST, _to.direction_to(robot.get_aim_point()), _damage)
 			robot.take_damage(_damage)

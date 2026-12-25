@@ -45,6 +45,7 @@ theme_override_constants/separation = 10
 [node name="Title" type="Label" parent="Center/Panel/Box/Head"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"Head"
 theme_override_font_sizes/font_size = 28
 text = "Серверы"
 

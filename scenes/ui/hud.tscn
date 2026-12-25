@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scenes/ui/bar_marks.gd" id="marks"]
 [ext_resource type="Script" path="res://scenes/ui/angled_panel.gd" id="angled"]
 [ext_resource type="Shader" path="res://scenes/ui/hurt.gdshader" id="hurt"]
 [ext_resource type="Script" path="res://scenes/ui/crosshair.gd" id="1_crosshair"]
@@ -120,6 +121,7 @@ anchor_bottom = 1.0
 mouse_filter = 2
 
 [node name="AmmoLabel" type="Label" parent="Crosshair"]
+theme_type_variation = &"Head"
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
@@ -132,7 +134,7 @@ offset_bottom = -170.0
 horizontal_alignment = 2
 vertical_alignment = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
-theme_override_constants/outline_size = 8
+theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 34
 
 [node name="DeathScreen" parent="." instance=ExtResource("death")]
@@ -149,6 +151,7 @@ mouse_filter = 2
 script = ExtResource("angled")
 
 [node name="HealthLabel" type="Label" parent="HealthPanel"]
+theme_type_variation = &"Head"
 offset_left = 14.0
 offset_top = 4.0
 offset_right = 254.0
@@ -172,7 +175,15 @@ max_value = 10.0
 value = 10.0
 show_percentage = false
 
+[node name="Marks" type="Control" parent="HealthBar"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("marks")
+
 [node name="WaveLabel" type="Label" parent="."]
+theme_type_variation = &"Head"
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
@@ -183,9 +194,9 @@ offset_bottom = 48.0
 grow_horizontal = 2
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.7)
-theme_override_constants/outline_size = 6
+theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 22
-text = ""
+text = "Подготовка"
 horizontal_alignment = 1
 
 [node name="ScoreLabel" type="Label" parent="."]
@@ -199,7 +210,7 @@ offset_bottom = 48.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.7)
-theme_override_constants/outline_size = 6
+theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 22
 text = "Очки: 0"
 horizontal_alignment = 2
@@ -234,7 +245,7 @@ offset_right = 292.0
 offset_bottom = 30.0
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.7)
-theme_override_constants/outline_size = 5
+theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 17
 
 [node name="Info" type="Label" parent="MissionView/Panel"]
@@ -261,6 +272,7 @@ step = 0.01
 show_percentage = false
 
 [node name="Announcement" type="Label" parent="."]
+theme_type_variation = &"Head"
 anchors_preset = 10
 anchor_right = 1.0
 offset_top = 138.0
@@ -268,7 +280,7 @@ offset_bottom = 208.0
 grow_horizontal = 2
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.7)
-theme_override_constants/outline_size = 6
+theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 34
 text = ""
 horizontal_alignment = 1
@@ -284,7 +296,7 @@ offset_right = 300.0
 offset_bottom = 112.0
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.75)
-theme_override_constants/outline_size = 7
+theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 24
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -300,7 +312,7 @@ grow_horizontal = 2
 modulate = Color(1, 0.84, 0.45, 0)
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
-theme_override_constants/outline_size = 7
+theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 19
 horizontal_alignment = 1
 

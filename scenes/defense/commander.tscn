@@ -199,6 +199,7 @@ vertical_alignment = 2
 autowrap_mode = 2
 
 [node name="Panel" type="PanelContainer" parent="UI"]
+theme_type_variation = &"SidePanel"
 unique_name_in_owner = true
 visible = false
 anchor_left = 1.0
@@ -267,6 +268,7 @@ offset_bottom = -84.0
 theme_override_constants/separation = 8
 
 [node name="SkillsButton" type="Button" parent="UI/CommandButtons"]
+theme_type_variation = &"Chip"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -275,6 +277,7 @@ theme_override_font_sizes/font_size = 14
 text = "T  Прокачка"
 
 [node name="ShopButton" type="Button" parent="UI/CommandButtons"]
+theme_type_variation = &"Chip"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -283,6 +286,7 @@ theme_override_font_sizes/font_size = 14
 text = "B  Магазин"
 
 [node name="BaseButton" type="Button" parent="UI"]
+theme_type_variation = &"Chip"
 unique_name_in_owner = true
 anchor_left = 1.0
 anchor_top = 1.0
@@ -297,6 +301,7 @@ theme_override_font_sizes/font_size = 15
 text = "H  База"
 
 [node name="StrikeButton" type="Button" parent="UI"]
+theme_type_variation = &"Chip"
 unique_name_in_owner = true
 anchor_left = 1.0
 anchor_top = 1.0

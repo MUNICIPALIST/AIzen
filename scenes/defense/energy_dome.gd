@@ -22,6 +22,8 @@ var power: int = 0:
 ## Через сколько секунд исчезнет. Ноль — не исчезает.
 var life_time: float = 0.0
 
+static var _shells: Dictionary[int, ArrayMesh] = {}
+
 var _material := ShaderMaterial.new()
 var _mesh := MeshInstance3D.new()
 var _sound := AudioStreamPlayer3D.new()
@@ -31,18 +33,12 @@ var _hit_time: float = 10.0
 
 func _ready() -> void:
 	add_to_group("domes")
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.0
-	sphere.height = 1.0
-	sphere.is_hemisphere = true
-	sphere.radial_segments = 48
-	sphere.rings = 20
-	_mesh.mesh = sphere
+	if Network.mode != Network.Mode.SERVER:
+		_mesh.mesh = _get_shell(8 if radius < 8.0 else 13)
 	_mesh.scale = Vector3.ONE * radius
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_material.shader = SHADER
 	_material.set_shader_parameter("color", color)
-	_material.set_shader_parameter("cells", radius * 1.3)
 	_mesh.material_override = _material
 	add_child(_mesh)
 	_sound.bus = &"SFX"
@@ -54,7 +50,6 @@ func _ready() -> void:
 func set_radius(value: float) -> void:
 	radius = value
 	_mesh.scale = Vector3.ONE * radius
-	_material.set_shader_parameter("cells", radius * 1.3)
 
 
 func _process(delta: float) -> void:
@@ -118,6 +113,64 @@ func _show_state() -> void:
 	if not is_up():
 		_sound.stream = BREAK_SOUND
 		_sound.play()
+
+
+## Закрывает ли чужой купол цель от удара из точки from.
+static func is_covered(world_tree: SceneTree, from: Vector3, to: Vector3, team_of_shot: int) -> bool:
+	return not find_hit(world_tree, from, to, team_of_shot).is_empty()
+
+
+## Взрыв снаружи: купол, до которого он достал, тратит энергию один раз.
+static func take_blast(world_tree: SceneTree, point: Vector3, reach: float, team_of_shot: int, amount: int) -> void:
+	for dome: EnergyDome in world_tree.get_nodes_in_group("domes"):
+		var gap: float = dome.global_position.distance_to(point) - dome.radius
+		if dome.team != team_of_shot and dome.is_up() and gap > 0.0 and gap < reach:
+			dome.absorb(amount)
+
+
+## Шар из ровных шестиугольных сот. Каждый угол треугольника помнит свой цвет:
+## где два цвета поровну, там проходит граница соты. Нижняя половина не нужна.
+static func _get_shell(parts: int) -> ArrayMesh:
+	if _shells.has(parts):
+		return _shells[parts]
+	var t: float = (1.0 + sqrt(5.0)) / 2.0
+	var corners: Array[Vector3] = [
+		Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t), Vector3(0, 1, t),
+		Vector3(0, -1, -t), Vector3(0, 1, -t), Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1),
+	]
+	var faces: Array[int] = [
+		0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+		3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
+	]
+	var points := PackedVector3Array()
+	var colors := PackedColorArray()
+	for f in range(0, faces.size(), 3):
+		var a: Vector3 = corners[faces[f]].normalized()
+		var right: Vector3 = (corners[faces[f + 1]].normalized() - a) / parts
+		var down: Vector3 = (corners[faces[f + 2]].normalized() - a) / parts
+		for i in parts:
+			for j in parts - i:
+				var at: Vector3 = a + right * i + down * j
+				_add_triangle(points, colors, [at, at + right, at + down])
+				if j < parts - i - 1:
+					_add_triangle(points, colors, [at + right, at + right + down, at + down])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = points
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var shell := ArrayMesh.new()
+	shell.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_shells[parts] = shell
+	return shell
+
+
+static func _add_triangle(points: PackedVector3Array, colors: PackedColorArray, corners: Array[Vector3]) -> void:
+	if corners.all(func(corner: Vector3) -> bool: return corner.y < 0.0):
+		return
+	for i in 3:
+		points.append(corners[i].normalized())
+		colors.append([Color(1, 0, 0), Color(0, 1, 0), Color(0, 0, 1)][i])
 
 
 ## Первый чужой купол, в который отрезок входит снаружи. Пусто — таких нет.

@@ -84,6 +84,8 @@ func _physics_process(delta: float) -> void:
 	if Impact.is_visible_here() and hit and not hit.collider is EnergyDome:
 		Impact.leave_mark(get_tree().current_scene, end, hit.normal, 2.2)
 		CameraShake.add(get_viewport().get_camera_3d(), end, 0.15)
+	if hit and hit.collider is EnergyDome:
+		hit.collider.show_hit(end)
 	if hit and Network.is_host():
 		if hit.collider is EnergyDome:
 			hit.collider.absorb(_power)
@@ -103,6 +105,6 @@ func _burn_hero(from: Vector3, end: Vector3, delta: float) -> void:
 	if hero == null or _hero_wait > 0.0 or hero.team == _boss.team or not hero.health.is_alive():
 		return
 	var chest: Vector3 = hero.get_aim_point()
-	if Geometry3D.get_closest_point_to_segment(chest, from, end).distance_to(chest) < RADIUS:
+	if Geometry3D.get_closest_point_to_segment(chest, from, end).distance_to(chest) < RADIUS and not EnergyDome.is_covered(get_tree(), from, chest, _boss.team):
 		hero.take_damage(_power, Player.Source.SHOT, _boss.get_title())
 		_hero_wait = TICK * 2.0

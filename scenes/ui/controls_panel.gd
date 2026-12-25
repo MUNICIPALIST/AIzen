@@ -31,10 +31,11 @@ func _ready() -> void:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 10)
 			var key: Label = _make_label(line[0], 15, Color(0.5, 0.86, 1.0))
-			key.custom_minimum_size.x = 88.0
+			key.custom_minimum_size.x = 96.0
+			key.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			row.add_child(key)
 			var text: Label = _make_label(line[1], 15, Color.WHITE)
-			text.custom_minimum_size.x = 185.0
+			text.custom_minimum_size.x = 196.0
 			text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			row.add_child(text)
 			column.add_child(row)

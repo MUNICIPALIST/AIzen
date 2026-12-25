@@ -242,6 +242,7 @@ func _add_build_button(kind: Turret.Kind) -> void:
 	button.toggle_mode = true
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.focus_mode = Control.FOCUS_NONE
+	button.theme_type_variation = &"Slot"
 	button.add_theme_constant_override("icon_max_width", 40)
 	button.add_theme_font_size_override("font_size", 14)
 	button.pressed.connect(_start_placing.bind(kind))

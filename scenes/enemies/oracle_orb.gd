@@ -89,7 +89,7 @@ func _physics_process(delta: float) -> void:
 			_way = _way.slerp(wish, minf(TURN * delta / angle, 1.0)).normalized()
 	var next: Vector3 = global_position + _way * SPEED * delta
 	var hero: Player = Player.find_local(get_tree())
-	if hero and hero.team != _oracle_team and hero.health.is_alive() and hero.get_aim_point().distance_to(next) < HIT_RADIUS and not hero.moves.is_dodging():
+	if hero and hero.team != _oracle_team and hero.health.is_alive() and hero.get_aim_point().distance_to(next) < HIT_RADIUS and not hero.moves.is_dodging() and not EnergyDome.is_covered(get_tree(), global_position, hero.get_aim_point(), _oracle_team):
 		hero.feel_threat(global_position)
 		hero.take_damage(_power, Player.Source.SHOT, _title)
 		take_damage(1)
@@ -97,6 +97,8 @@ func _physics_process(delta: float) -> void:
 	var hit: Dictionary = Team.cast_ray(get_world_3d(), global_position, next, 1, [], _oracle_team)
 	if hit:
 		global_position = hit.position
+		if hit.collider is EnergyDome:
+			hit.collider.show_hit(hit.position)
 		if Network.is_host():
 			if hit.collider is EnergyDome:
 				hit.collider.absorb(_power)

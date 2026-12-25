@@ -65,7 +65,7 @@ func _ready() -> void:
 		core.guard.changed.connect(_update_shop)
 	for item: String in ITEMS:
 		_add_card(item)
-	%BuyButton.pressed.connect(func() -> void: waves.request_buy(_selected))
+	%BuyButton.pressed.connect(_buy)
 	%CloseButton.pressed.connect(close_shop)
 	commander.get_node("%ShopButton").pressed.connect(open_shop)
 
@@ -231,15 +231,32 @@ func _add_card(item: String) -> void:
 	card.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	card.focus_mode = Control.FOCUS_NONE
 	card.toggle_mode = true
-	card.add_theme_constant_override("icon_max_width", 38)
+	card.theme_type_variation = &"Slot"
+	card.add_theme_constant_override("icon_max_width", 40)
 	card.add_theme_font_size_override("font_size", 13)
 	card.add_theme_constant_override("h_separation", 8)
 	card.pressed.connect(show_item.bind(item))
+	card.gui_input.connect(_on_card_input.bind(item))
 	%Cards.add_child(card)
 	_cards[item] = card
 	var stage: ModelStage = STAGE.instantiate()
 	add_child(stage)
 	card.icon = stage.take_picture(_create_model(item), 128)
+
+
+## Двойной клик по карточке покупает сразу.
+func _on_card_input(event: InputEvent, item: String) -> void:
+	if event is InputEventMouseButton and event.double_click and event.button_index == MOUSE_BUTTON_LEFT:
+		show_item(item)
+		_buy()
+
+
+func _buy() -> void:
+	# Нажатие на недоступный товар до сервера не доходит, только звук отказа.
+	if %BuyButton.disabled:
+		%DenySound.play()
+	else:
+		waves.request_buy(_selected)
 
 
 func _open_stages() -> void:

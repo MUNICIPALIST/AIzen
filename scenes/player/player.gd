@@ -234,6 +234,7 @@ func _ready() -> void:
 	_collision.shape = _collision.shape.duplicate()
 	_blaster.team = team
 	_blaster.owner_title = get_title()
+	_blaster.is_precise = is_local
 	if Network.is_bases:
 		# Сразу смотрим на поле боя, где бы ни стояла своя база.
 		_camera_pivot.rotation.y = Team.get_turn(team)
@@ -1146,8 +1147,7 @@ func _find_aim_point() -> Vector3:
 	# в предмет, который стоит между камерой и героем.
 	var from: Vector3 = _spring_arm.global_position
 	var to: Vector3 = from - _camera.global_basis.z * AIM_RANGE
-	var query := PhysicsRayQueryParameters3D.create(from, to, Blaster.HIT_LAYERS, [get_rid()])
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	var hit: Dictionary = Blaster.cast_precise(get_world_3d(), from, to, [get_rid()], team)
 	return hit.position if hit else to
 
 

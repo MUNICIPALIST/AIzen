@@ -47,7 +47,8 @@ func _on_node_added(node: Node) -> void:
 
 
 func _process(delta: float) -> void:
-	_fps_label.visible = GameSettings.stats > 0
+	# В главном меню на этом месте название игры.
+	_fps_label.visible = GameSettings.stats > 0 and get_tree().get_first_node_in_group("main_menu") == null
 	_debug.add_frame(delta * 1000.0)
 	_time_left -= delta
 	if _time_left <= 0.0:

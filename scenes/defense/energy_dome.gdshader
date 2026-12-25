@@ -3,7 +3,6 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 // Купол: светится у края, по нему идут соты, от попадания бежит волна.
 
 uniform vec3 color : source_color = vec3(0.3, 0.75, 1.0);
-uniform float cells = 7.0;
 uniform float strength = 1.0;
 uniform float charge = 1.0;
 uniform float hit_time = 10.0;
@@ -11,17 +10,11 @@ uniform vec3 hit_point = vec3(0.0, 1.0, 0.0);
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest;
 
 varying vec3 place;
+varying vec3 corner;
 
 void vertex() {
 	place = VERTEX;
-}
-
-float hex_edge(vec2 p) {
-	const vec2 s = vec2(1.0, 1.7320508);
-	vec4 center = floor(vec4(p, p - vec2(0.5, 1.0)) / s.xyxy) + 0.5;
-	vec4 h = vec4(p - center.xy * s, p - (center.zw + 0.5) * s);
-	vec2 q = abs(dot(h.xy, h.xy) < dot(h.zw, h.zw) ? h.xy : h.zw);
-	return 0.5 - max(dot(q, s * 0.5), q.x);
+	corner = COLOR.rgb;
 }
 
 void fragment() {
@@ -31,9 +24,12 @@ void fragment() {
 	}
 	vec3 n = normalize(place);
 	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.5);
-	// Соты натянуты по широте и долготе.
-	vec2 grid = vec2(atan(n.x, n.z) * cells * 0.62, asin(clamp(n.y, -1.0, 1.0)) * cells);
-	float line = 1.0 - smoothstep(0.0, 0.07, hex_edge(grid));
+	// Граница соты там, где два самых близких угла треугольника одинаково далеко.
+	float most = max(corner.r, max(corner.g, corner.b));
+	float least = min(corner.r, min(corner.g, corner.b));
+	float edge = most - (1.0 - most - least);
+	float soft = fwidth(edge);
+	float line = 1.0 - smoothstep(0.035, 0.05 + soft * 1.5, edge);
 	float pulse = 0.6 + 0.4 * sin(TIME * 1.7 + n.y * 9.0);
 	float ring = abs(distance(n, normalize(hit_point)) - hit_time * 1.8);
 	float hit = (1.0 - smoothstep(0.0, 0.22, ring)) * exp(-hit_time * 3.5);

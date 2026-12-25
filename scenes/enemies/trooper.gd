@@ -301,6 +301,14 @@ func _animate(_is_warning: bool) -> void:
 
 # --- Щит ---
 
+## Щит — отдельное тело: попадание в него не считается попаданием в солдата.
+func get_solid_parts() -> Array[MeshInstance3D]:
+	if _solid_parts.is_empty():
+		var plate: Node = $Visual/Model.find_child("Shield", true, false)
+		_solid_parts = super().filter(func(part: Node) -> bool: return plate == null or not (part == plate or plate.is_ancestor_of(part)))
+	return _solid_parts
+
+
 func _has_shields() -> bool:
 	return false
 

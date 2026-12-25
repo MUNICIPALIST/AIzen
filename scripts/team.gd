@@ -62,22 +62,24 @@ static func _stop_at_dome(from: Vector3, to: Vector3, team: int, hit: Dictionary
 static func hurt_others(tree: SceneTree, point: Vector3, radius: float, team: int, hero_damage: int, tower_damage: int, core_damage: int) -> void:
 	if not Network.is_bases:
 		return
+	EnergyDome.take_blast(tree, point, radius, team, maxi(tower_damage, core_damage))
 	for hero: Player in tree.get_nodes_in_group("player"):
-		if hero.team != team and hero.health.is_alive() and hero.get_aim_point().distance_to(point) < radius:
+		if hero.team != team and hero.health.is_alive() and hero.get_aim_point().distance_to(point) < radius and not EnergyDome.is_covered(tree, point, hero.get_aim_point(), team):
 			hero.take_damage(mini(hero_damage, MAX_HERO_HIT), Player.Source.SHOT, "Взрыв")
 	for structure: Structure in tree.get_nodes_in_group("turrets") + tree.get_nodes_in_group("core"):
 		var damage: int = core_damage if structure.is_in_group("core") else tower_damage
-		if damage > 0 and structure.team != team and structure.health.is_alive() and structure.global_position.distance_to(point) < radius + structure.radius:
+		if damage > 0 and structure.team != team and structure.health.is_alive() and structure.global_position.distance_to(point) < radius + structure.radius and not EnergyDome.is_covered(tree, point, structure.get_aim_point(), team):
 			structure.hit_by_player(damage)
 
 
 ## Взрыв от моба: ранит чужих героев и башни в любом режиме. Зовёт сервер.
 static func hurt_by_mob(tree: SceneTree, point: Vector3, radius: float, team: int, damage: int, title: String) -> void:
+	EnergyDome.take_blast(tree, point, radius, team, damage)
 	for hero: Player in tree.get_nodes_in_group("player"):
-		if hero.team != team and hero.health.is_alive() and hero.global_position.distance_to(point) < radius:
+		if hero.team != team and hero.health.is_alive() and hero.global_position.distance_to(point) < radius and not EnergyDome.is_covered(tree, point, hero.get_aim_point(), team):
 			hero.take_damage(damage, Player.Source.SHOT, title)
 	for structure: Structure in tree.get_nodes_in_group("turrets") + tree.get_nodes_in_group("core"):
-		if structure.team != team and structure.health.is_alive() and structure.global_position.distance_to(point) < radius + structure.radius:
+		if structure.team != team and structure.health.is_alive() and structure.global_position.distance_to(point) < radius + structure.radius and not EnergyDome.is_covered(tree, point, structure.get_aim_point(), team):
 			structure.take_robot_damage(damage)
 
 

@@ -156,6 +156,7 @@ static var _path_count: int = 0
 var _flash_tween: Tween
 var _meshes: Array[MeshInstance3D] = []
 var _overlay_now: Material = null
+var _solid_parts: Array[MeshInstance3D] = []
 var _last_health: int
 var _charge_time: float = 0.0
 ## Замороженный робот медленнее: 1 — обычная скорость, 0.5 — вдвое ниже.
@@ -228,6 +229,8 @@ func _ready() -> void:
 		rigid.apply(_model)
 	_prepare_model()
 	_lighten_model()
+	if Network.mode != Network.Mode.SERVER:
+		_prepare_parts()
 	_pace.take(_animation if _animation else _model.find_child("AnimationPlayer") as AnimationMixer)
 	_last_health = health.current
 	health.changed.connect(_on_health_changed)
@@ -450,6 +453,26 @@ func get_zone(from: Vector3, direction: Vector3, point: Vector3) -> Blaster.Zone
 	if local.y < limb_height or absf(local.x) > body_half_width:
 		return Blaster.Zone.LIMB
 	return Blaster.Zone.BODY
+
+
+## Готовит сетки для точных попаданий по куску за кадр: у великана все сразу — это рывок.
+func _prepare_parts() -> void:
+	for part: MeshInstance3D in get_solid_parts():
+		if not is_instance_valid(part):
+			return
+		part.mesh.generate_triangle_mesh()
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+
+
+## Видимые куски модели: по ним ModelRay проверяет выстрелы игрока.
+func get_solid_parts() -> Array[MeshInstance3D]:
+	if _solid_parts.is_empty():
+		for part: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+			if part.mesh:
+				_solid_parts.append(part)
+	return _solid_parts
 
 
 ## Точка, в которую целятся башни.

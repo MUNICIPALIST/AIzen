@@ -84,7 +84,7 @@ func _process(_delta: float) -> void:
 	var arsenal: Arsenal = get_tree().get_first_node_in_group("arsenal")
 	$Back/WeaponPanel.visible = arsenal != null and arsenal.is_bar_visible() and _hero.vehicle == null
 	var ammo: int = _hero.gun.get_ammo()
-	var magazine: int = _hero.get_weapon().magazine
+	var magazine: int = _hero.gun.get_magazine()
 	var label: Label = $Crosshair/AmmoLabel
 	label.visible = _hero.health.is_alive() and _hero.vehicle == null and _hero.is_controlled()
 	# Подробный экран выше: в нём ещё и клавиши.
@@ -256,7 +256,7 @@ func _on_match_restarted() -> void:
 	if waves.is_endless:
 		_announce("Бесконечные волны!")
 		return
-	_wave_label.text = ""
+	_wave_label.text = "Подготовка"
 	_announce("Новый бой!")
 
 

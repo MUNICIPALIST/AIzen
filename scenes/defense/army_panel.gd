@@ -23,6 +23,7 @@ func _ready() -> void:
 	HudLayout.bind("army", [$Box])
 	for kind: String in BasesMatch.UNITS:
 		var button := Button.new()
+		button.theme_type_variation = &"Chip"
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.focus_mode = Control.FOCUS_NONE
 		button.add_theme_font_size_override("font_size", 14)
