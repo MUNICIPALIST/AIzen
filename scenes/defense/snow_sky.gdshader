@@ -74,8 +74,12 @@ void sky() {
 		vec3 face = vec3(0.72, 0.8, 0.95) * (0.75 + 0.25 * noise(vec2(d.y * 40.0, 3.0)));
 		color = mix(color, face, lit * smoothstep(1.0, 0.97, r) * 0.55);
 	}
-	color += LIGHT0_COLOR * pow(max(dot(d, LIGHT0_DIRECTION), 0.0), 900.0) * 6.0;
-	color += glow * pow(max(dot(d, LIGHT0_DIRECTION), 0.0), 12.0) * 0.35;
+	// Солнце: небольшой диск и мягкий ореол. Ярче белого почти не бывает,
+	// иначе свечение заливает пол-экрана.
+	float to_disc = max(dot(d, LIGHT0_DIRECTION), 0.0);
+	vec3 sun_color = LIGHT0_COLOR / max(max(LIGHT0_COLOR.r, LIGHT0_COLOR.g), max(LIGHT0_COLOR.b, 0.001));
+	color += sun_color * (smoothstep(0.99972, 0.99984, to_disc) * 1.5 + pow(to_disc, 1400.0) * 0.45);
+	color += glow * pow(to_disc, 24.0) * 0.12;
 
 	if (d.y > 0.02) {
 		vec2 c = d.xz / (d.y + 0.12);

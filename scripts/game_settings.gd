@@ -13,6 +13,8 @@ static var show_fps: bool = false
 static var shake: bool = true
 ## Голос, который предупреждает о волнах и беде на базе.
 static var voice: bool = true
+## Насколько яркое светится вокруг себя: 0 — нет, 1 — сильно.
+static var glow: float = 0.35
 ## Чёткость трёхмерной картинки: 0.5 — считаем вдвое меньше точек по ширине
 ## и высоте, FPS выше. Надписи и меню остаются чёткими.
 static var render_scale: float = 1.0
@@ -42,6 +44,8 @@ static func load_file() -> void:
 	shake = bool(file.get_value(SECTION, "shake", shake))
 	voice = bool(file.get_value(SECTION, "voice", voice))
 	render_scale = clampf(float(file.get_value(SECTION, "render_scale", render_scale)), 0.5, 1.0)
+	glow = clampf(float(file.get_value(SECTION, "glow", glow)), 0.0, 1.0)
+	HudLayout.load_from(file)
 	volume = clampf(float(file.get_value(SECTION, "volume", volume)), 0.0, 1.0)
 	music_volume = clampf(float(file.get_value(SECTION, "music_volume", music_volume)), 0.0, 1.0)
 	mouse_speed = clampf(float(file.get_value(SECTION, "mouse_speed", mouse_speed)), 0.2, 3.0)
@@ -68,6 +72,8 @@ static func save_file() -> void:
 	file.set_value(SECTION, "shake", shake)
 	file.set_value(SECTION, "voice", voice)
 	file.set_value(SECTION, "render_scale", render_scale)
+	file.set_value(SECTION, "glow", glow)
+	HudLayout.save(file)
 	file.set_value(SECTION, "volume", volume)
 	file.set_value(SECTION, "music_volume", music_volume)
 	file.set_value(SECTION, "mouse_speed", mouse_speed)

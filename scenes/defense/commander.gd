@@ -59,6 +59,10 @@ var _return_time: float = 0.0
 
 
 func _ready() -> void:
+	HudLayout.bind("base", [%CoreLabel, %CoreBar])
+	HudLayout.bind("money", [%Credits])
+	HudLayout.bind("map", [$UI/Minimap])
+	HudLayout.bind("tips", [%Hint])
 	add_to_group("commander")
 	add_to_group("player_ui")
 	for kind: Turret.Kind in _build_buttons:
@@ -417,16 +421,21 @@ func _update_panel() -> void:
 
 func _update_labels() -> void:
 	%Credits.text = "Кредиты: %d" % waves.credits
+	# Подсказки с клавишами видны, только если игрок включил подробный экран.
+	var is_full: bool = HudLayout.is_full
+	var is_low: bool = is_full or Network.is_bases
+	%Credits.offset_top = 52.0 if is_low else 17.0
+	%Credits.offset_bottom = 82.0 if is_low else 47.0
 	var text: String = ""
 	match mode:
 		Mode.HERO:
-			text = "Tab — командир    V — вид    Ctrl — сесть    Z — лечь"
+			text = "Tab — командир    V — вид    Ctrl — сесть    Z — лечь" if is_full else ""
 			if _find_near_turret():
 				text = "E — сесть за башню     " + text
 			if not _hero.health.is_alive():
-				text = "Герой вернётся через %d с     Tab — командир" % ceili(_return_time)
+				text = "Герой вернётся через %d с" % ceili(_return_time) + ("     Tab — командир" if is_full else "")
 		Mode.COMMAND:
-			text = "1–4 — построить     Клик по башне — улучшить\nWASD и колёсико — камера     Tab — герой"
+			text = "1–4 — построить     Клик по башне — улучшить\nWASD и колёсико — камера     Tab — герой" if is_full else ""
 			if _is_striking:
 				text = "Клик — ударить сюда     Правая кнопка — отмена"
 			elif _placing >= 0:
@@ -435,13 +444,16 @@ func _update_labels() -> void:
 			%StrikeButton.text = "R  Удар с орбиты: %d" % DefenseWaves.STRIKE_COST if wait <= 0.0 else "Удар с орбиты через %d с" % ceili(wait)
 			%StrikeButton.disabled = wait > 0.0 or waves.credits < DefenseWaves.STRIKE_COST
 		Mode.TURRET:
-			text = "ЛКМ — огонь     E — выйти     Tab — командир"
+			text = "ЛКМ — огонь     E — выйти     Tab — командир" if is_full else "E — выйти"
 	if waves.is_preparing():
 		var from: String = waves.get_portals_text()
 		var twist: Dictionary = WaveTwist.KINDS[waves.twist]
 		var rule: String = "%s: %s\n" % [twist.title.to_upper(), twist.hint] if twist.title else ""
 		if rule and mode == Mode.HERO:
-			text = "Tab — командир"
+			text = "Tab — командир" if is_full else ""
+		if not is_full:
+			%Hint.text = "%sВолна через %d с: %s%s" % [text + "\n" if text else "", waves.get_seconds_to_wave(), waves.get_next_wave_text(), "  ·  " + from if from else ""]
+			return
 		text = "%sЧерез %d с: %s     Enter — начать сейчас\n%s%s" % [rule, waves.get_seconds_to_wave(), waves.get_next_wave_text(), "Порталы: %s     " % from if from else "", text]
 	%Hint.text = text
 

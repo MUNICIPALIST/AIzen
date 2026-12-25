@@ -18,6 +18,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	show_behind_parent = true
 	resized.connect(queue_redraw)
+	add_to_group("hud_plate")
+
+
+## Насколько тёмные подложки выбрал игрок.
+func _get_plate() -> float:
+	return 0.55 if Engine.is_editor_hint() else HudLayout.plate
 
 
 func _draw() -> void:
@@ -30,10 +36,10 @@ func _draw() -> void:
 	var colors := PackedColorArray()
 	for point: Vector2 in shape:
 		var part: float = point.x / w if not is_right else 1.0 - point.x / w
-		colors.append(Color(back, back.a * lerpf(1.0, 0.45, part)))
+		colors.append(Color(back, minf(back.a * _get_plate() / 0.55, 1.0) * lerpf(1.0, 0.45, part)))
 	draw_polygon(shape, colors)
 	var edge := shape.duplicate()
 	edge.append(shape[0])
-	draw_polyline(edge, Color(accent, 0.28), 1.0, true)
+	draw_polyline(edge, Color(accent, 0.28 * minf(_get_plate() * 2.0, 1.0)), 1.0, true)
 	var side: float = w - 1.5 if is_right else 1.5
 	draw_line(Vector2(side, 0.0), Vector2(side, h - cut), accent, 3.0)

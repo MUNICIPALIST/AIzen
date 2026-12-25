@@ -44,6 +44,7 @@ var _doll: Skeleton3D
 
 
 func _ready() -> void:
+	HudLayout.bind("weapon", [%Weapons])
 	add_to_group("player_ui")
 	add_to_group("arsenal")
 	%Shop.hide()
@@ -373,6 +374,11 @@ func _show_stats(weapon: WeaponData) -> void:
 
 
 func _update_bar() -> void:
+	%Weapons.offset_top = -164.0 if HudLayout.is_full else -72.0
+	%Weapons.offset_bottom = -44.0 if HudLayout.is_full else -18.0
+	if not HudLayout.is_full:
+		_show_short_bar()
+		return
 	var parts: PackedStringArray = []
 	for i in _owned:
 		var text: String = "%d %s" % [i + 1, HeroGear.WEAPONS[i].title] if _owned.size() < 5 or i == _owned[_index] else str(i + 1)
@@ -383,3 +389,16 @@ func _update_bar() -> void:
 	var points: int = waves.get_free_points(_hero)
 	var skills: String = "[color=%s]T Прокачка%s[/color]" % ["#ffd24d" if points > 0 else "#7de0ff", " (%d)" % points if points > 0 else ""]
 	%Weapons.text = "[right]%s\n%s     %s\n[color=#7de0ff]R Перезарядка     F Верстак[/color]\n%s     [color=#7de0ff]B Магазин[/color][/right]" % ["   ".join(parts), ability, grenade, skills]
+
+
+## Короткая строка: чем стреляем, готовы ли способность и граната.
+func _show_short_bar() -> void:
+	const READY: String = "#dfe9f2"
+	const WAITS: String = "#77828e"
+	var ability: String = _hero.abilities.get_status()
+	var points: int = waves.get_free_points(_hero)
+	var lines: PackedStringArray = ["[color=%s]%s[/color]" % [READY if _hero.abilities.cooldown <= 0.0 else WAITS, ability]]
+	lines.append("[color=%s]Граната%s[/color]" % ([READY, ""] if _grenade_time <= 0.0 else [WAITS, " %d" % ceili(_grenade_time)]))
+	if points > 0:
+		lines.append("[color=#ffd24d]Очки: %d[/color]" % points)
+	%Weapons.text = "[right][b][color=#ffd24d]%s[/color][/b]\n[font_size=15]%s[/font_size][/right]" % [HeroGear.WEAPONS[_owned[_index]].title, "  ·  ".join(lines)]

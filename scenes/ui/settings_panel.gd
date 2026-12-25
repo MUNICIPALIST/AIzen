@@ -7,6 +7,8 @@ extends Control
 var _level: OptionButton
 var _target: OptionButton
 var _options: Dictionary[String, OptionButton] = {}
+var _glow: HSlider
+var _glow_label: Label
 
 @onready var _fullscreen: CheckButton = %Fullscreen
 @onready var _vsync: CheckButton = %Vsync
@@ -32,10 +34,25 @@ func _ready() -> void:
 		_options[id].item_selected.connect(_choose_option.bind(id))
 	_target = _add_row("Держать FPS", Graphics.TARGETS.map(func(fps: int) -> String: return "Не следить" if fps == 0 else str(fps)))
 	_target.item_selected.connect(_choose_target)
+	_glow_label = Label.new()
+	%Graphics.add_child(_glow_label)
+	# Слева и так много строк, переключатель окна живёт справа.
+	_fullscreen.reparent(%ShowFps.get_parent(), false)
+	_glow = HSlider.new()
+	_glow.custom_minimum_size = Vector2(0, 24)
+	_glow.focus_mode = Control.FOCUS_NONE
+	_glow.max_value = 1.0
+	_glow.step = 0.05
+	%Graphics.add_child(_glow)
+	var screen_button := Button.new()
+	screen_button.text = "Настроить экран боя"
+	screen_button.focus_mode = Control.FOCUS_NONE
+	screen_button.pressed.connect(func() -> void: add_child(HudEditor.new()))
+	%ShowFps.get_parent().add_child(screen_button)
 	refresh()
 	for button: CheckButton in [_fullscreen, _vsync, _show_fps, _shake, _voice]:
 		button.toggled.connect(func(_is_on: bool) -> void: _change())
-	for slider: HSlider in [_sharpness, _volume, _music, _mouse]:
+	for slider: HSlider in [_sharpness, _volume, _music, _mouse, _glow]:
 		slider.value_changed.connect(func(_value: float) -> void: _change())
 	%BackButton.pressed.connect(close)
 
@@ -78,7 +95,7 @@ func _apply_graphics() -> void:
 
 ## Esc закрывает настройки, а не меню под ними.
 func _input(event: InputEvent) -> void:
-	if is_visible_in_tree() and event.is_action_pressed("ui_cancel"):
+	if is_visible_in_tree() and event.is_action_pressed("ui_cancel") and find_children("*", "HudEditor", false, false).is_empty():
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -102,6 +119,7 @@ func refresh() -> void:
 	_voice.set_pressed_no_signal(GameSettings.voice)
 	_sharpness.set_value_no_signal(GameSettings.render_scale)
 	_volume.set_value_no_signal(GameSettings.volume)
+	_glow.set_value_no_signal(GameSettings.glow)
 	_music.set_value_no_signal(GameSettings.music_volume)
 	_mouse.set_value_no_signal(GameSettings.mouse_speed)
 	_level.select(Graphics.get_level())
@@ -121,6 +139,7 @@ func _change() -> void:
 		GameSettings.render_scale = _sharpness.value
 		Graphics.auto_part = 1.0
 	GameSettings.volume = _volume.value
+	GameSettings.glow = _glow.value
 	GameSettings.music_volume = _music.value
 	GameSettings.mouse_speed = _mouse.value
 	GameSettings.apply(get_window())
@@ -129,6 +148,7 @@ func _change() -> void:
 
 func _update_labels() -> void:
 	_sharpness_label.text = "Чёткость: %d%% (меньше — выше FPS)" % roundi(_sharpness.value * 100.0)
+	_glow_label.text = "Свечение ярких вещей: %d%%" % roundi(_glow.value * 100.0)
 	_volume_label.text = "Громкость: %d%%" % roundi(_volume.value * 100.0)
 	_music_label.text = "Музыка: %d%%" % roundi(_music.value * 100.0)
 	_mouse_label.text = "Скорость мыши: %d%%" % roundi(_mouse.value * 100.0)

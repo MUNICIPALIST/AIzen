@@ -60,10 +60,10 @@ const LOOKS: Dictionary[int, Dictionary] = {
 	},
 	DESERT: {
 		"calm": [{
-			"sun": Color(1.0, 0.86, 0.66), "power": 3.0, "ambient": 0.5, "fog": Color(0.78, 0.5, 0.33), "mist": 0.0055,
+			"sun": Color(1.0, 0.86, 0.66), "power": 2.3, "ambient": 0.5, "fog": Color(0.78, 0.5, 0.33), "mist": 0.0055,
 			"zenith": Color(0.2, 0.26, 0.38), "middle": Color(0.66, 0.48, 0.38), "glow": Color(1.0, 0.72, 0.45), "snow": 0.12, "gale": 0.0,
 		}, {
-			"sun": Color(1.0, 0.52, 0.26), "power": 2.7, "ambient": 0.42, "fog": Color(0.62, 0.32, 0.22), "mist": 0.008,
+			"sun": Color(1.0, 0.52, 0.26), "power": 2.1, "ambient": 0.42, "fog": Color(0.62, 0.32, 0.22), "mist": 0.008,
 			"zenith": Color(0.14, 0.12, 0.26), "middle": Color(0.52, 0.27, 0.25), "glow": Color(1.0, 0.42, 0.14), "snow": 0.18, "gale": 0.0,
 		}],
 		"storm": {"sun": Color(1.0, 0.6, 0.3), "fog": Color(0.6, 0.33, 0.17), "zenith": Color(0.36, 0.2, 0.12), "middle": Color(0.52, 0.29, 0.16), "glow": Color(0.66, 0.38, 0.2)},

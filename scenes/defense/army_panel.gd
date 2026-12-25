@@ -15,6 +15,9 @@ var _foe_core: Structure
 
 func _ready() -> void:
 	add_to_group("player_ui")
+	HudLayout.bind("base", [%FoeLabel, %FoeBar])
+	HudLayout.bind("money", [%Clock])
+	HudLayout.bind("army", [$Box])
 	for kind: String in BasesMatch.UNITS:
 		var button := Button.new()
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -58,6 +61,14 @@ func _process(_delta: float) -> void:
 	var size: int = waves.get_army_size(_hero.team)
 	%Army.text = "Армия: %d из %d" % [size, BasesMatch.ARMY_LIMIT]
 	%Free.text = "Свой отряд через %d с" % waves.get_seconds_to_wave()
+	# Кнопки бойцов нужны командиру, а герою — пока он держит Alt.
+	var is_buying: bool = commander.mode == Commander.Mode.COMMAND or Input.is_key_pressed(KEY_ALT) or HudLayout.is_full
+	%LaneButton.visible = is_buying
+	%Units.visible = is_buying
+	%TeamLabel.visible = HudLayout.is_full
+	%Free.visible = HudLayout.is_full
+	if not HudLayout.is_full:
+		%Army.text = "Армия %d/%d  ·  отряд через %d с" % [size, BasesMatch.ARMY_LIMIT, waves.get_seconds_to_wave()]
 	var prefix: String = "" if commander.mode == Commander.Mode.COMMAND else "Alt+"
 	%LaneButton.text = "%sC  Путь: %s" % [prefix, BasesMatch.LANE_NAMES[_lane]]
 	var number: int = 5

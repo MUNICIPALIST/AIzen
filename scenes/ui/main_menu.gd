@@ -26,6 +26,10 @@ const TIPS: Array[String] = [
 ]
 ## Насколько картинка больше экрана: запас, чтобы она могла плавно двигаться.
 const PICTURE_ZOOM: float = 1.07
+## Вид карты в каждом стиле, снят в самой игре.
+const VIEWS: String = "res://assets/menu/%s_%d.jpg"
+## Стиль «Меняется в бою»: виды сменяют друг друга через столько секунд.
+const VIEW_TIME: float = 4.0
 
 @onready var _address: LineEdit = %Address
 @onready var _message: Label = %Message
@@ -50,6 +54,9 @@ var _updater: Updater
 var _card: Button
 var _time: float = 0.0
 var _fade: Tween
+## Какой вид показан и сколько он ещё продержится.
+var _view: int = 0
+var _view_left: float = VIEW_TIME
 ## Какой уровень сейчас загружается. Пусто — никакой.
 var _loading_path: String = ""
 
@@ -113,6 +120,11 @@ func _process(delta: float) -> void:
 		picture.pivot_offset = size * 0.5
 		picture.scale = Vector2.ONE * PICTURE_ZOOM
 		picture.position = picture.position.lerp((drift - mouse * 0.03) * size, 1.0 - exp(-4.0 * delta))
+	if GameSettings.map_style == StyleList.CHANGING and _card.mode != "arena":
+		_view_left -= delta
+		if _view_left <= 0.0:
+			_view = (_view + 1) % StyleList.CHANGING
+			_show_picture()
 	if _updater and %UpdatePanel.visible:
 		_update_bar.value = _updater.get_progress()
 	if _loading_path:
@@ -136,16 +148,27 @@ func _choose(card: Button, is_instant: bool = false) -> void:
 	%TeamRow.visible = card.mode == "bases"
 	%LevelRow.modulate.a = 1.0 if card.mode != "arena" else 0.0
 	%StyleRow.modulate.a = 1.0 if card.mode != "arena" else 0.0
-	%Snow.visible = card.mode != "arena"
+	_show_picture(is_instant)
+
+
+## Фон меню — выбранная карта в выбранном стиле. Плавно сменяет прежний.
+func _show_picture(is_instant: bool = false) -> void:
+	_view_left = VIEW_TIME
+	var picture: Texture2D = _card.picture
+	if _card.mode != "arena":
+		if GameSettings.map_style != StyleList.CHANGING:
+			_view = GameSettings.map_style
+		picture = load(VIEWS % [_card.mode, _view])
+	%Snow.visible = _card.mode != "arena" and _view == StyleList.SNOW
 	if _fade:
 		_fade.kill()
 	if is_instant:
-		_picture.texture = card.picture
+		_picture.texture = picture
 		_next_picture.modulate.a = 0.0
 		return
 	if _next_picture.modulate.a > 0.5:
 		_picture.texture = _next_picture.texture
-	_next_picture.texture = card.picture
+	_next_picture.texture = picture
 	_next_picture.modulate.a = 0.0
 	_fade = create_tween()
 	_fade.tween_property(_next_picture, "modulate:a", 1.0, 0.45)
@@ -178,7 +201,9 @@ func _add_styles() -> void:
 		button.button_group = group
 		button.button_pressed = style == GameSettings.map_style
 		button.add_theme_font_size_override("font_size", 14)
-		button.pressed.connect(func() -> void: GameSettings.map_style = style)
+		button.pressed.connect(func() -> void:
+			GameSettings.map_style = style
+			_show_picture())
 		%StyleRow.add_child(button)
 
 

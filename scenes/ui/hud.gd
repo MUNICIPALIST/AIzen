@@ -9,7 +9,7 @@ extends CanvasLayer
 
 ## Столько секунд между убийствами, чтобы они считались подряд.
 const CHAIN_TIME: float = 2.5
-const CHAIN_WORDS: Array[String] = ["", "", "Двойное!", "Тройное!", "Мясорубка!", "Неудержимый!"]
+const CHAIN_WORDS: Array[String] = ["", "", "Двойное убийство", "Тройное убийство", "Серия", "Серия"]
 
 var _hero: Player
 var _chain: int = 0
@@ -23,6 +23,13 @@ var _announce_tween: Tween
 
 
 func _ready() -> void:
+	HudLayout.bind("base", [$Back/WavePanel, $WaveLabel])
+	HudLayout.bind("money", [$Back/ScorePanel, $ScoreLabel])
+	HudLayout.bind("weapon", [$Back/WeaponPanel, $Crosshair/AmmoLabel])
+	HudLayout.bind("health", [$HealthPanel, $HealthBar])
+	# В «Двух базах» под нашей базой ещё и чужая.
+	if Network.is_bases:
+		$Back/WavePanel.offset_bottom = 130.0
 	var player: Player = Player.find_local(get_tree())
 	if player:
 		watch(player)
@@ -70,6 +77,15 @@ func _process(_delta: float) -> void:
 	var magazine: int = _hero.get_weapon().magazine
 	var label: Label = $Crosshair/AmmoLabel
 	label.visible = _hero.health.is_alive()
+	# Подробный экран выше: в нём ещё и клавиши.
+	var top: float = -226.0 if HudLayout.is_full else -124.0
+	label.offset_top = top
+	label.offset_bottom = top + 56.0
+	$Back/WeaponPanel.offset_top = top
+	$Back/WeaponPanel.offset_left = -330.0 if HudLayout.is_full else -260.0
+	if arsenal:
+		_score_label.visible = HudLayout.is_full and not Network.is_bases
+		$Back/ScorePanel.offset_bottom = 90.0 if _score_label.visible or Network.is_bases else 54.0
 	label.text = "Перезарядка" if _hero.gun.is_reloading() else "%d / %d" % [ammo, magazine]
 	label.modulate = Color(1.0, 0.4, 0.3) if ammo <= magazine / 4 and not _hero.gun.is_reloading() else Color.WHITE
 

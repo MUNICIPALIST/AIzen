@@ -110,6 +110,11 @@ static func apply_world(world: WorldEnvironment) -> void:
 	environment.ssr_max_steps = 48
 	environment.ssr_fade_in = 0.1
 	environment.ssr_fade_out = 1.5
+	# Светится только по-настоящему яркое: лампы, лазеры, но не снег и не песок.
+	environment.glow_enabled = GameSettings.glow > 0.01
+	environment.glow_intensity = GameSettings.glow * 0.9
+	environment.glow_hdr_threshold = 1.6
+	environment.glow_hdr_luminance_cap = 5.0
 	environment.volumetric_fog_enabled = values.shafts > 0
 	# Густоту в обороне потом уточняет погода.
 	environment.volumetric_fog_density = 0.008

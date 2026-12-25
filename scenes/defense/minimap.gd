@@ -51,7 +51,7 @@ func _get_structures() -> Array[Node]:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.07, 0.11, 0.62))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.07, 0.11, minf(HudLayout.plate * 1.1, 1.0)))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.6, 0.8, 1.0, 0.35), false, 1.5)
 	# Открытые порталы мигают: оттуда придёт волна.
 	for portal: EnemyPortal in get_tree().get_nodes_in_group("enemy_portals"):

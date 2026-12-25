@@ -77,7 +77,7 @@ func _ready() -> void:
 	# Плёночные цвета: яркое не выгорает в белое пятно, тени глубже.
 	var world: Environment = environment.environment
 	world.tonemap_mode = Environment.TONE_MAPPER_AGX
-	world.tonemap_exposure = 1.25
+	world.tonemap_exposure = 1.18
 	world.adjustment_enabled = true
 	world.adjustment_contrast = 1.18
 	world.adjustment_saturation = 1.12
@@ -140,16 +140,18 @@ func _apply() -> void:
 	sun.light_energy = _now.power * 1.2
 	world.ambient_light_energy = _now.ambient * 0.85
 	world.fog_light_color = _now.fog
+	world.fog_sun_scatter = 0.05
 	# С лучами света часть дымки становится объёмной: обычной нужно меньше.
 	var has_shafts: bool = world.volumetric_fog_enabled
 	world.fog_density = _now.mist * (lerpf(0.55, 1.0, _now.gale) if has_shafts else 1.0)
 	world.volumetric_fog_density = (0.004 + _now.mist * 0.4) * (1.5 if Graphics.values.shafts == 2 else 1.0)
 	world.volumetric_fog_albedo = (_now.fog as Color).lightened(0.4)
-	world.volumetric_fog_anisotropy = 0.62
+	# Большое число собирает весь свет дымки вокруг солнца, и оно слепит.
+	world.volumetric_fog_anisotropy = 0.2
 	world.volumetric_fog_length = 80.0
 	world.volumetric_fog_ambient_inject = 0.35
 	world.volumetric_fog_sky_affect = 0.25
-	sun.light_volumetric_fog_energy = 1.3
+	sun.light_volumetric_fog_energy = 0.6
 	# В метель небо тоже тонет в снегу.
 	world.fog_sky_affect = _now.gale * 0.85
 	for id: String in ["zenith", "middle", "glow"]:
