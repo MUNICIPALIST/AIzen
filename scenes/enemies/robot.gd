@@ -15,6 +15,12 @@ enum State {
 ## Во что попали. По числам от GUN_LEFT у босса идут его детали.
 enum Part { BODY, LEGS, LEFT_SHIELD, RIGHT_SHIELD, BLAST, BOSS_PARTS }
 
+## Во сколько раз моб быстрее на дальней половине большой карты и где она начинается.
+## Сколько секунд можно топтаться на месте.
+const JAM_TIME: float = 2.0
+const HURRY: float = 1.7
+const HURRY_FROM: float = 50.0
+
 @export_group("Движение")
 @export var walk_speed: float = 3.2
 @export var acceleration: float = 20.0
@@ -158,6 +164,10 @@ var _parts_damage: Dictionary[int, float] = {}
 var _stagger_time: float = 0.0
 var _stagger_wait: float = 0.0
 var _knock_wait: float = 0.0
+var _jam_point := Vector3.INF
+var _jam_time: float = 0.0
+## Сколько ещё робот проходит сквозь своих.
+var _free_time: float = 0.0
 var _cover_point: Vector3
 var _cover_time: float = 0.0
 var _cover_wait: float = 0.0
@@ -769,9 +779,40 @@ func _get_destination() -> Vector3:
 	return route[0] if route else _target.global_position
 
 
+## Карта большая: вдали от базы, пока рядом никого, моб торопится.
+func _get_hurry() -> float:
+	if goal == null or Network.is_bases or _target != goal:
+		return 1.0
+	var away: Vector3 = (goal.global_position - global_position) * Vector3(1, 0, 1)
+	return lerpf(1.0, HURRY, smoothstep(HURRY_FROM, HURRY_FROM + 8.0, away.length()))
+
+
+## Когда двое идут навстречу в узком месте, они запирают друг друга, и волна
+## не кончается. Кто долго топчется, на секунду проходит сквозь своих.
+func _escape_jam(is_walking: bool, delta: float) -> void:
+	if _free_time > 0.0:
+		_free_time -= delta
+		if _free_time <= 0.0:
+			set_collision_mask_value(2, true)
+		return
+	if not is_walking or global_position.distance_to(_jam_point) > 0.8:
+		_jam_point = global_position
+		_jam_time = 0.0
+		return
+	_jam_time += delta
+	if _jam_time > JAM_TIME:
+		_jam_time = 0.0
+		_free_time = 1.3
+		# Бывает, что два пути обхода одинаковы и робот мечется между ними.
+		_repath_timer = 4.0
+		set_collision_mask_value(2, false)
+
+
 func _move(direction: Vector3, delta: float) -> void:
+	if goal:
+		_escape_jam(not direction.is_zero_approx(), delta)
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
-	horizontal = horizontal.move_toward(direction * walk_speed * _speed_factor, acceleration * delta)
+	horizontal = horizontal.move_toward(direction * walk_speed * _speed_factor * _get_hurry(), acceleration * delta)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 	if not direction.is_zero_approx():

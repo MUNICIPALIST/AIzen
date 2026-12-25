@@ -47,7 +47,6 @@ var team: int = Team.BLUE
 var owner_title: String = ""
 
 const LASER_BEAM: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
-const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
 ## Стены (слой 1), точный хитбокс роботов (слой 3) и герои (слой 4): по своим
 ## тоже можно попасть. Слой 2 нужен роботам только для ходьбы: он круглый
 ## и шире модели, по нему не стреляем.
@@ -86,7 +85,7 @@ func set_weapon(value: WeaponData) -> void:
 	weapon = value
 	_cooldown = 0.25
 	$Flash/Light.light_color = weapon.flash_color
-	$Flash/Mesh.material_override = weapon.beam_material
+	$Flash/Mesh.material_override.set_shader_parameter("color", weapon.flash_color)
 	if weapon.sound:
 		var randomizer := AudioStreamRandomizer.new()
 		randomizer.random_pitch = 1.08
@@ -347,16 +346,14 @@ func _spawn_beam(from: Vector3, to: Vector3) -> void:
 
 
 func _spawn_impact(point: Vector3, normal: Vector3) -> void:
-	var impact: Impact = IMPACT.instantiate()
-	add_child(impact)
-	impact.play(point, normal)
+	Impact.burst(get_tree(), point, normal)
 
 
 func _show_flash() -> void:
 	if _flash_tween:
 		_flash_tween.kill()
 	_flash.show()
-	_flash.rotation.z = randf() * TAU
+	$Flash/Mesh.set_instance_shader_parameter("seed", randf() * TAU)
 	_flash_tween = create_tween()
 	_flash_tween.tween_interval(0.05)
 	_flash_tween.tween_callback(_flash.hide)

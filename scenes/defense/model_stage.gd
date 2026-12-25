@@ -62,14 +62,31 @@ func drag(pixels: float) -> void:
 	$Turntable.rotation.y += pixels * 0.012
 
 
-## Один снимок для кнопки: дальше видеокарту не занимает.
+## Один снимок для кнопки. Потом сцена со светом и камерой удаляется сама:
+## иначе полтора десятка таких сцен держат 150 МБ видеопамяти.
 func take_picture(model: Node3D, side: int) -> Texture2D:
 	size = Vector2i(side, side)
 	is_spinning = false
 	set_process(false)
 	show_model(model)
 	render_target_update_mode = SubViewport.UPDATE_ONCE
-	return get_texture()
+	var picture := ImageTexture.create_from_image(Image.create_empty(side, side, false, Image.FORMAT_RGBA8))
+	_keep_picture(picture)
+	return picture
+
+
+func _keep_picture(picture: ImageTexture) -> void:
+	if DisplayServer.get_name() != "headless":
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		if not is_inside_tree():
+			return
+		var image: Image = get_texture().get_image()
+		if image and not image.is_empty():
+			image.convert(Image.FORMAT_RGBA8)
+			picture.update(image)
+	queue_free()
 
 
 func _measure(root: Node3D) -> AABB:

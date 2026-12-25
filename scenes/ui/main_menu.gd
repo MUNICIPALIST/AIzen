@@ -62,6 +62,9 @@ var _loading_path: String = ""
 
 
 func _ready() -> void:
+	if Toaster.needs_restart():
+		Toaster.restart(get_tree())
+		return
 	# Общая группа: выбрана всегда только одна карточка.
 	var group := ButtonGroup.new()
 	for card: Button in _cards:

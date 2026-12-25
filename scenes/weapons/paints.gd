@@ -41,7 +41,10 @@ static func apply(model: Node3D, index: int) -> void:
 				mesh.set_surface_override_material(i, get_material(source, index))
 
 
+## Прицелы и другие обвесы остаются чёрными, как настоящие.
 static func is_metal(source: Material) -> bool:
+	if source and (source.resource_path.contains("/sights_") or source.resource_path.contains("/attachments_")):
+		return false
 	return source is ORMMaterial3D and source.albedo_texture != null and not source.emission_enabled
 
 

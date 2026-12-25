@@ -61,6 +61,8 @@ static func load_file() -> void:
 	Graphics.target_fps = maxi(int(file.get_value("graphics", "target_fps", Graphics.target_fps)), 0)
 	for id: String in Graphics.OPTIONS:
 		Graphics.set_option(id, int(file.get_value("graphics", id, Graphics.values[id])))
+	if bool(file.get_value("graphics", "toaster", Toaster.is_needed())):
+		Graphics.set_level(Graphics.TOASTER)
 	nickname = Nickname.clean(str(file.get_value(SECTION, "nickname", nickname)))
 
 
@@ -83,6 +85,7 @@ static func save_file() -> void:
 	file.set_value(SECTION, "map_style", map_style)
 	file.set_value(SECTION, "nickname", nickname)
 	file.set_value("graphics", "set", 2)
+	file.set_value("graphics", "toaster", Toaster.is_on)
 	file.set_value("graphics", "target_fps", Graphics.target_fps)
 	for id: String in Graphics.OPTIONS:
 		file.set_value("graphics", id, Graphics.values[id])

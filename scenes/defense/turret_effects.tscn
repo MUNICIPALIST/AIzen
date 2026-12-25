@@ -1,4 +1,6 @@
 [gd_scene format=3]
+[ext_resource type="Shader" path="res://scenes/defense/fx_puff.gdshader" id="fx_puff"]
+[ext_resource type="Texture2D" path="res://assets/textures/fx/puffs.png" id="fx_tex"]
 
 [sub_resource type="Gradient" id="puff_g"]
 offsets = PackedFloat32Array(0, 1)
@@ -19,38 +21,29 @@ colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.8, 1, 1, 1, 0)
 [sub_resource type="GradientTexture1D" id="fade_t"]
 gradient = SubResource("fade_g")
 
-[sub_resource type="StandardMaterial3D" id="smoke"]
-transparency = 1
-shading_mode = 0
-vertex_color_use_as_albedo = true
-albedo_color = Color(0.12, 0.12, 0.13, 0.6)
-albedo_texture = SubResource("puff_t")
-billboard_mode = 3
-billboard_keep_scale = true
+[sub_resource type="ShaderMaterial" id="smoke"]
+shader = ExtResource("fx_puff")
+shader_parameter/puffs = ExtResource("fx_tex")
+shader_parameter/smoke = Color(0.08, 0.08, 0.085, 1)
 
 [sub_resource type="QuadMesh" id="smoke_q"]
 material = SubResource("smoke")
 
-[sub_resource type="StandardMaterial3D" id="puff"]
-transparency = 1
-shading_mode = 0
-vertex_color_use_as_albedo = true
-albedo_color = Color(0.75, 0.72, 0.68, 0.6)
-albedo_texture = SubResource("puff_t")
-billboard_mode = 3
-billboard_keep_scale = true
+[sub_resource type="ShaderMaterial" id="puff"]
+shader = ExtResource("fx_puff")
+shader_parameter/puffs = ExtResource("fx_tex")
+shader_parameter/smoke = Color(0.2, 0.19, 0.18, 1)
+shader_parameter/fire = 5.0
+shader_parameter/burn = 0.25
 
 [sub_resource type="QuadMesh" id="puff_q"]
 material = SubResource("puff")
 
-[sub_resource type="StandardMaterial3D" id="frost"]
-transparency = 1
-shading_mode = 0
-vertex_color_use_as_albedo = true
-albedo_color = Color(0.7, 0.95, 1, 0.55)
-albedo_texture = SubResource("puff_t")
-billboard_mode = 3
-billboard_keep_scale = true
+[sub_resource type="ShaderMaterial" id="frost"]
+shader = ExtResource("fx_puff")
+shader_parameter/puffs = ExtResource("fx_tex")
+shader_parameter/smoke = Color(0.6, 0.85, 1, 1)
+shader_parameter/density = 0.7
 
 [sub_resource type="QuadMesh" id="frost_q"]
 material = SubResource("frost")
@@ -92,6 +85,9 @@ angle_max = 360.0
 gravity = Vector3(0, -9.8, 0)
 
 [sub_resource type="ParticleProcessMaterial" id="smoke_p"]
+angle_min = -180.0
+angle_max = 180.0
+anim_offset_max = 1.0
 emission_shape = 1
 emission_sphere_radius = 0.3
 direction = Vector3(0, 1, 0)
@@ -104,6 +100,9 @@ scale_max = 1.6
 color_ramp = SubResource("fade_t")
 
 [sub_resource type="ParticleProcessMaterial" id="puff_p"]
+angle_min = -180.0
+angle_max = 180.0
+anim_offset_max = 1.0
 emission_shape = 1
 emission_sphere_radius = 0.1
 direction = Vector3(0, 0, -1)
@@ -116,6 +115,9 @@ scale_max = 1.6
 color_ramp = SubResource("fade_t")
 
 [sub_resource type="ParticleProcessMaterial" id="frost_p"]
+angle_min = -180.0
+angle_max = 180.0
+anim_offset_max = 1.0
 emission_shape = 1
 emission_sphere_radius = 0.2
 direction = Vector3(0, 0, -1)

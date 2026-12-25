@@ -15,6 +15,7 @@ var _wait: float = 0.0
 
 func _ready() -> void:
 	add_to_group("gadgets")
+	add_to_group("jump_pad")
 	# Плоская платформа тени почти не даёт, а видеокарту занимает.
 	for mesh: MeshInstance3D in $Model.find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

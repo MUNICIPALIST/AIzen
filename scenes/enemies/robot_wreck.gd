@@ -8,8 +8,6 @@ extends Node3D
 @export var lifetime: float = 3.0
 
 @onready var _parts: Array[RigidBody3D] = [$Head, $LeftShield, $RightShield]
-@onready var _fireball: MeshInstance3D = $Fireball
-@onready var _light: OmniLight3D = $Light
 
 
 func _ready() -> void:
@@ -20,13 +18,7 @@ func _ready() -> void:
 		direction = direction.normalized() + Vector3.UP * randf_range(0.8, 1.3)
 		part.linear_velocity = global_basis * direction * blast_speed * randf_range(0.8, 1.2)
 		part.angular_velocity = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
-	$Sparks.restart()
-	$Sound.play()
-
-	var flash: Tween = create_tween().set_parallel()
-	flash.tween_property(_fireball, "scale", Vector3.ONE * 3.0, 0.25).from(Vector3.ONE * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	flash.tween_property(_fireball, "transparency", 1.0, 0.25)
-	flash.tween_property(_light, "light_energy", 0.0, 0.4)
+	_burst.call_deferred()
 
 	var cleanup: Tween = create_tween()
 	cleanup.tween_interval(lifetime)
@@ -35,3 +27,8 @@ func _ready() -> void:
 		var model: Node3D = part.get_node("Model")
 		cleanup.parallel().tween_property(model, "scale", Vector3.ONE * 0.01, 0.4).set_delay(lifetime)
 	cleanup.tween_callback(queue_free)
+
+
+## Место обломков известно только после того, как их поставили в уровень.
+func _burst() -> void:
+	Blast.burst(get_parent(), global_position + Vector3.UP * 0.9, 0.9)

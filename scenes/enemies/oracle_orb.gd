@@ -125,5 +125,5 @@ func pop() -> void:
 	set_physics_process(false)
 	collision_layer = 0
 	if Network.mode != Network.Mode.SERVER:
-		Blast.burst(get_parent(), global_position, 0.35)
+		Blast.burst(get_parent(), global_position, 0.5, Blast.Look.VOID)
 	queue_free()

@@ -124,9 +124,7 @@ func _fire(from: Vector3, end: Vector3, hit: Dictionary) -> void:
 		_play_sound(from)
 		CameraShake.add(get_viewport().get_camera_3d(), end, 0.45)
 		if hit and not hit.collider is Player:
-			var impact: Impact = RobotBolt.IMPACT.instantiate()
-			get_parent().add_child(impact)
-			impact.play(end, hit.normal)
+			Impact.burst(get_tree(), end, hit.normal)
 	if hit.is_empty():
 		return
 	if hit.collider is Player:

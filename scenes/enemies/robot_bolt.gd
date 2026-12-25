@@ -8,7 +8,6 @@ extends Node3D
 @export var max_distance: float = 60.0
 
 const SPEED: float = 14.0
-const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
 
 ## Стены (слой 1), корпуса роботов (слой 2) и герои (слой 4). Точный хитбокс роботов
 ## на слое 3 заряд не замечает, иначе застревал бы в щитах своего же робота.
@@ -68,9 +67,7 @@ func _check_path(from: Vector3, to: Vector3) -> bool:
 		hit.collider.take_robot_damage(_damage)
 	elif hit.collider is Robot and hit.collider.team != _team and Network.is_host():
 		hit.collider.take_damage(_damage)
-	var impact: Impact = IMPACT.instantiate()
-	get_parent().add_child(impact)
-	impact.play(hit.position, hit.normal)
+	Impact.burst(get_tree(), hit.position, hit.normal)
 	set_physics_process(false)
 	queue_free()
 	return true

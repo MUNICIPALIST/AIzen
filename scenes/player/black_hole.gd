@@ -51,5 +51,5 @@ func _collapse() -> void:
 		for robot: Robot in _find_victims(6.0):
 			robot.take_damage(DAMAGE)
 	if Network.mode != Network.Mode.SERVER:
-		Blast.burst(get_parent(), global_position + Vector3.DOWN, 1.9)
+		Blast.burst(get_parent(), global_position + Vector3.DOWN, 1.9, Blast.Look.VOID)
 	queue_free()

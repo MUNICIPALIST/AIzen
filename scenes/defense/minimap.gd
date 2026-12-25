@@ -22,6 +22,13 @@ var _alerts: Dictionary[int, float] = {}
 
 
 
+func _ready() -> void:
+	var waves: Node = get_tree().get_first_node_in_group("wave_manager")
+	# У круглой карты размер берём из правил боя.
+	if not Network.is_bases and waves is DefenseWaves:
+		area = waves.area.grow(4.0)
+
+
 func _process(delta: float) -> void:
 	for id: int in _alerts.keys():
 		_alerts[id] -= delta
@@ -53,6 +60,12 @@ func _get_structures() -> Array[Node]:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.07, 0.11, minf(HudLayout.plate * 1.1, 1.0)))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.6, 0.8, 1.0, 0.35), false, 1.5)
+	for building: Building in get_tree().get_nodes_in_group("buildings"):
+		var half := Vector2(building.size.x, building.size.z) * 0.5
+		var corners := PackedVector2Array()
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			corners.append(_to_map(building.to_global(Vector3(corner.x * half.x, 0, corner.y * half.y))))
+		draw_colored_polygon(corners, Color(0.75, 0.85, 0.95, 0.3))
 	# Открытые порталы мигают: оттуда придёт волна.
 	for portal: EnemyPortal in get_tree().get_nodes_in_group("enemy_portals"):
 		var place: Vector2 = _to_map(portal.global_position)

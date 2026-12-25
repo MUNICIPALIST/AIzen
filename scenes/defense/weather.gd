@@ -60,13 +60,19 @@ var _boss_seen: bool = false
 @onready var _gale: GPUParticles3D = $Gale
 @onready var _rain: GPUParticles3D = $Rain
 @onready var _rain_sound: AudioStreamPlayer = $RainSound
+## Кадров до пробного взрыва, см. Blast.warm_up.
+var _warm: int = 8
+## Командир смотрит сверху, через всю дымку: для него она реже.
+var _haze: float = 1.0
+## 1 — камера под крышей: ни снега, ни дождя, и ветер глуше.
+var _indoors: float = 0.0
 var _flake: StandardMaterial3D
 var _streak: StandardMaterial3D
 @onready var _sky: ShaderMaterial = environment.environment.sky.sky_material
 
 
 func _ready() -> void:
-	if Network.mode == Network.Mode.SERVER:
+	if Network.mode == Network.Mode.SERVER or Toaster.is_on:
 		set_process(false)
 		queue_free()
 		return
@@ -114,10 +120,31 @@ func _process(delta: float) -> void:
 			_now[id] = lerp(_from[id], look[id], weight)
 		_apply()
 	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera:
+		_shelter(camera.global_position, delta)
+		var haze: float = lerpf(1.0, 0.22, smoothstep(14.0, 60.0, camera.global_position.y))
+		if absf(haze - _haze) > 0.01:
+			_haze = haze
+			_apply()
+		if _warm > 0:
+			_warm -= 1
+			if _warm == 0:
+				Blast.warm_up(get_tree(), camera.global_position - camera.global_basis.z * 3.0)
 	if camera and _gale.emitting:
 		_gale.global_position = camera.global_position
 	if camera and _rain.emitting:
 		_rain.global_position = camera.global_position + Vector3.UP * 7.0
+
+
+## Снег идёт только вокруг камеры, а под крышей его нет.
+func _shelter(point: Vector3, delta: float) -> void:
+	if not Network.is_bases:
+		snowfall.global_position = Vector3(point.x, maxf(point.y, 0.0) + 15.0, point.z)
+	var is_inside: bool = Building.covers(get_tree(), point)
+	var before: float = _indoors
+	_indoors = move_toward(_indoors, float(is_inside), delta * 2.0)
+	if before != _indoors:
+		_apply()
 
 
 func _choose() -> String:
@@ -143,8 +170,8 @@ func _apply() -> void:
 	world.fog_sun_scatter = 0.05
 	# С лучами света часть дымки становится объёмной: обычной нужно меньше.
 	var has_shafts: bool = world.volumetric_fog_enabled
-	world.fog_density = _now.mist * (lerpf(0.55, 1.0, _now.gale) if has_shafts else 1.0)
-	world.volumetric_fog_density = (0.004 + _now.mist * 0.4) * (1.5 if Graphics.values.shafts == 2 else 1.0)
+	world.fog_density = _now.mist * _haze * (lerpf(0.55, 1.0, _now.gale) if has_shafts else 1.0)
+	world.volumetric_fog_density = (0.004 + _now.mist * 0.4) * _haze * (1.5 if Graphics.values.shafts == 2 else 1.0)
 	world.volumetric_fog_albedo = (_now.fog as Color).lightened(0.4)
 	# Большое число собирает весь свет дымки вокруг солнца, и оно слепит.
 	world.volumetric_fog_anisotropy = 0.2
@@ -164,15 +191,17 @@ func _apply() -> void:
 	_flake.albedo_color = Color(_now.dust, 0.8)
 	_streak.albedo_color = Color((_now.dust as Color).lerp(Color(0.92, 0.96, 1.0), 0.15), 0.55)
 	_rain.emitting = _now.rain > 0.05
+	_rain.visible = _indoors < 0.5
 	_rain.amount_ratio = clampf(_now.rain * [0.4, 0.7, 1.0, 1.0][Graphics.values.detail], 0.05, 1.0)
-	_rain_sound.volume_db = linear_to_db(clampf(_now.rain, 0.0, 1.0) * 0.35)
+	_rain_sound.volume_db = linear_to_db(clampf(_now.rain, 0.0, 1.0) * lerpf(0.35, 0.1, _indoors))
 	if _rain.emitting != _rain_sound.playing:
 		_rain_sound.playing = _rain.emitting
-	snowfall.visible = _now.flakes > 0.02
+	snowfall.visible = _now.flakes > 0.02 and _indoors < 0.5
 	snowfall.amount_ratio = minf(_now.flakes * Graphics.SNOW_AMOUNT[Graphics.values.detail], 1.0)
 	snowfall.speed_scale = 1.0 + _now.gale * 2.2
 	_gale.emitting = _now.gale > 0.05
+	_gale.visible = _indoors < 0.5
 	_gale.amount_ratio = clampf(_now.gale, 0.05, 1.0)
 	if wind:
-		wind.volume_db = _wind_volume + _now.gale * 9.0
+		wind.volume_db = _wind_volume + _now.gale * 9.0 - _indoors * 10.0
 		wind.pitch_scale = 1.0 + _now.gale * 0.25

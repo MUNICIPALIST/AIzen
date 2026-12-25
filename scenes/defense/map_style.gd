@@ -15,8 +15,8 @@ const WAVES_PER_STYLE: int = 2
 ## В «Двух базах» волн нет, там стиль меняется по времени.
 const SECONDS_PER_STYLE: float = 150.0
 ## С какой скоростью расходится круг, метров в секунду.
-const FRONT_SPEED: float = 14.0
-const FRONT_END: float = 100.0
+const FRONT_SPEED: float = 20.0
+const FRONT_END: float = 155.0
 const GROW_TIME: float = 1.1
 const KIT: PackedScene = preload("res://assets/models/style/style_kit.glb")
 const FACADE: Shader = preload("res://scenes/defense/facade.gdshader")
@@ -335,7 +335,8 @@ func _place_landmarks() -> void:
 	for id: int in LANDMARKS:
 		var taken: Array[Vector3] = []
 		for row: Array in LANDMARKS[id]:
-			for i in int(row[1]):
+			# Круглая карта вчетверо больше длинной: и вещей на ней больше.
+			for i in int(row[1] * (1.0 if Network.is_bases else 2.0)):
 				var spot: Vector3 = _find_spot(row[2], taken)
 				if spot == Vector3.INF:
 					continue
@@ -353,6 +354,15 @@ func _place_landmarks() -> void:
 						_add_smoke(node, Vector3(1.6, 0.0, 0.6), Color(0.55, 0.62, 0.75, 0.22), 1.3)
 
 
+## Сюда приземляются с прыжковых платформ: ставить ничего нельзя.
+func _is_landing(spot: Vector3, room: float) -> bool:
+	for pad: Node in get_tree().get_nodes_in_group("jump_pad"):
+		var end: Vector3 = pad.get_node("Target").global_position
+		if Vector2(end.x - spot.x, end.z - spot.z).length() < room + 3.0:
+			return true
+	return false
+
+
 func _find_spot(room: float, taken: Array[Vector3]) -> Vector3:
 	for attempt in 60:
 		var spot: Vector3
@@ -363,7 +373,9 @@ func _find_spot(room: float, taken: Array[Vector3]) -> Vector3:
 			# Дороги идут через каждые 60 градусов, их не занимаем.
 			if absf(angle_difference(angle * 6.0, 0.0)) < 1.1:
 				continue
-			spot = Vector3(sin(angle), 0, cos(angle)) * _random.randf_range(40.0, 54.0)
+			spot = Vector3(sin(angle), 0, cos(angle)) * _random.randf_range(60.0, 110.0)
+		if _is_landing(spot, room):
+			continue
 		if _dressing.is_free(spot, room) and taken.all(func(other: Vector3) -> bool: return Vector2(other.x - spot.x, other.z - spot.z).length() > other.y + room):
 			return spot
 	return Vector3.INF
@@ -400,6 +412,7 @@ func _add_smoke(parent: Node3D, spot: Vector3, color: Color, size: float) -> voi
 	move.initial_velocity_max = 1.7
 	move.gravity = Vector3(0.25, 0.1, 0.1)
 	move.angle_max = 360.0
+	move.anim_offset_max = 1.0
 	move.scale_min = 0.5
 	move.scale_max = 1.0
 	var growth := CurveTexture.new()
@@ -410,24 +423,12 @@ func _add_smoke(parent: Node3D, spot: Vector3, color: Color, size: float) -> voi
 	var fade := GradientTexture1D.new()
 	fade.gradient = Gradient.new()
 	fade.gradient.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
-	fade.gradient.colors = PackedColorArray([Color(color, 0.0), color, Color(color, 0.0)])
+	fade.gradient.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, color.a), Color(1, 1, 1, 0)])
 	move.color_ramp = fade
 	smoke.process_material = move
 	var quad := QuadMesh.new()
 	quad.size = Vector2(size, size)
-	var skin := StandardMaterial3D.new()
-	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	skin.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	skin.vertex_color_use_as_albedo = true
-	skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var puff := GradientTexture2D.new()
-	puff.fill = GradientTexture2D.FILL_RADIAL
-	puff.fill_from = Vector2(0.5, 0.5)
-	puff.fill_to = Vector2(0.5, 0.0)
-	puff.gradient = Gradient.new()
-	puff.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
-	skin.albedo_texture = puff
-	quad.material = skin
+	quad.material = MobSmoke.create_material(color, 0.8)
 	smoke.draw_pass_1 = quad
 	parent.add_child(smoke)
 
@@ -437,7 +438,7 @@ func _place_litter() -> void:
 	for id: int in LITTER:
 		for row: Array in LITTER[id]:
 			var batches: Dictionary = {}
-			for i in int(row[1]):
+			for i in int(row[1] * (1.0 if Network.is_bases else 3.0)):
 				var spot := Vector3(_random.randf_range(-1, 1) * _dressing.half_size.x, 0, _random.randf_range(-1, 1) * _dressing.half_size.y)
 				if spot.length() < 14.0 or not _dressing.is_free(spot, 0.35):
 					continue

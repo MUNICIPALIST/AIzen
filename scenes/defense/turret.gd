@@ -41,7 +41,6 @@ const SOUNDS: Dictionary[Kind, AudioStream] = {
 }
 const VOLUMES: Dictionary[Kind, float] = {Kind.GUN: -13.0, Kind.RAIL: -7.0, Kind.MORTAR: -7.0, Kind.CRYO: -15.0}
 const LASER_BEAM: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
-const IMPACT: PackedScene = preload("res://scenes/weapons/impact.tscn")
 const RAIL_BEAM: Material = preload("res://scenes/defense/rail_beam.tres")
 const TRACER: Material = preload("res://scenes/defense/tracer.tres")
 ## Стены (слой 1) и точные хитбоксы роботов (слой 3).
@@ -295,9 +294,7 @@ func _shoot_ray(pierce: int, material: Material, width: float) -> void:
 		if hit.is_empty():
 			break
 		if Network.mode != Network.Mode.SERVER:
-			var impact: Impact = IMPACT.instantiate()
-			get_parent().add_child(impact)
-			impact.play(hit.position, hit.normal)
+			Impact.burst(get_tree(), hit.position, hit.normal)
 		if not hit.collider.has_method("take_damage"):
 			# Сидя в башне, можно бить и по чужим постройкам.
 			if hit.collider is Structure and is_manual and Network.is_bases:

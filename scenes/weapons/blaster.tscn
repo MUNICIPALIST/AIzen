@@ -5,18 +5,16 @@
 
 [ext_resource type="Resource" path="res://scenes/weapons/data/blaster.tres" id="3_data"]
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_glow"]
-albedo_color = Color(0, 0, 0, 1)
-emission_enabled = true
-emission = Color(1, 0.12, 0.08, 1)
-emission_energy_multiplier = 3.0
+[ext_resource type="Shader" path="res://scenes/defense/fx_flash.gdshader" id="4_flash"]
 
-[sub_resource type="SphereMesh" id="SphereMesh_flash"]
-material = SubResource("StandardMaterial3D_glow")
-radius = 0.08
-height = 0.16
-radial_segments = 8
-rings = 4
+[sub_resource type="ShaderMaterial" id="flash_m"]
+resource_local_to_scene = true
+shader = ExtResource("4_flash")
+shader_parameter/power = 6.0
+
+[sub_resource type="QuadMesh" id="flash_q"]
+material = SubResource("flash_m")
+size = Vector2(0.9, 0.9)
 
 [sub_resource type="AudioStreamRandomizer" id="Randomizer_hero_shoot"]
 random_pitch = 1.08
@@ -34,7 +32,8 @@ position = Vector3(0, 0.02, -0.47)
 
 [node name="Mesh" type="MeshInstance3D" parent="Flash"]
 cast_shadow = 0
-mesh = SubResource("SphereMesh_flash")
+mesh = SubResource("flash_q")
+material_override = SubResource("flash_m")
 
 [node name="Light" type="OmniLight3D" parent="Flash"]
 light_color = Color(1, 0.3, 0.2, 1)

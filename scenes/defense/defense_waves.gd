@@ -473,7 +473,7 @@ func _send_supply(delay: float, number: int) -> void:
 	if not is_inside_tree() or outcome != Outcome.NONE or wave != number:
 		return
 	for i in 40:
-		var point := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(17.0, 33.0)
+		var point := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * (randf_range(17.0, 33.0) if randf() < 0.4 else randf_range(58.0, 78.0))
 		if get_place_problem(point).is_empty() or _towers.size() >= MAX_TOWERS:
 			_supplies_sent += 1
 			_drop_supply.rpc(_supplies_sent, point, SUPPLY_REWARD + 15 * number)
@@ -778,6 +778,9 @@ func get_place_problem(point: Vector3, _team: int = Team.BLUE) -> String:
 	for gadget: Node3D in get_tree().get_nodes_in_group("gadgets"):
 		if gadget.global_position.distance_to(point) < TOWER_RADIUS + 1.2:
 			return "Место занято"
+	# Внутри здания башня перекрыла бы проход.
+	if Building.covers(get_tree(), point, 1.2):
+		return "В здании башню не поставить"
 	# Под основанием должно быть ровно: проверяем середину и четыре края.
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	for side: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:

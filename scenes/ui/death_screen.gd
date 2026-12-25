@@ -62,6 +62,10 @@ func _close() -> void:
 
 
 func _process(delta: float) -> void:
+	# Товарищ, на которого смотрели, мог выйти из игры.
+	if not is_instance_valid(_hero):
+		_close()
+		return
 	_time += delta
 	_power = move_toward(_power, 1.0, delta * 1.6)
 	_shade.set_shader_parameter("power", _power)

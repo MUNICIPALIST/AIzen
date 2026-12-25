@@ -27,7 +27,7 @@ var _glow_label: Label
 
 func _ready() -> void:
 	hide()
-	_level = _add_row("Качество", Graphics.LEVEL_NAMES)
+	_level = _add_row("Качество", [Graphics.LEVEL_NAMES[Graphics.TOASTER]] + Graphics.LEVEL_NAMES.slice(0, Graphics.TOASTER))
 	_level.item_selected.connect(_choose_level)
 	for id: String in Graphics.OPTIONS:
 		_options[id] = _add_row(Graphics.OPTIONS[id][0], Graphics.OPTIONS[id][1])
@@ -72,7 +72,10 @@ func _add_row(title: String, choices: Array) -> OptionButton:
 
 
 func _choose_level(index: int) -> void:
-	Graphics.set_level(index)
+	# «Тостер» стоит в списке первым: он самый лёгкий.
+	Graphics.set_level(index - 1 if index > 0 else Graphics.TOASTER)
+	if Toaster.is_on and get_tree().current_scene:
+		Toaster.simplify_all(get_tree().current_scene)
 	_apply_graphics()
 
 
@@ -122,7 +125,7 @@ func refresh() -> void:
 	_glow.set_value_no_signal(GameSettings.glow)
 	_music.set_value_no_signal(GameSettings.music_volume)
 	_mouse.set_value_no_signal(GameSettings.mouse_speed)
-	_level.select(Graphics.get_level())
+	_level.select((Graphics.get_level() + 1) % Graphics.LEVEL_NAMES.size())
 	_target.select(maxi(Graphics.TARGETS.find(Graphics.target_fps), 0))
 	for id: String in _options:
 		_options[id].select(Graphics.values[id])

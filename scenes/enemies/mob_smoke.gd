@@ -18,32 +18,48 @@ static func attach(target: Node3D, height: float, size: float) -> void:
 		_process.gravity = Vector3(0, 0.6, 0)
 		_process.scale_min = 0.5
 		_process.scale_max = 1.0
+		_process.angle_min = -180.0
+		_process.angle_max = 180.0
+		_process.anim_offset_max = 1.0
+		var growth := CurveTexture.new()
+		growth.curve = Curve.new()
+		growth.curve.add_point(Vector2(0, 0.35))
+		growth.curve.add_point(Vector2(1, 1))
+		_process.scale_curve = growth
 		var fade := Gradient.new()
-		fade.set_color(0, Color(0.05, 0.05, 0.06, 0.55))
-		fade.set_color(1, Color(0.25, 0.25, 0.28, 0.0))
+		fade.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
+		fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
 		var ramp := GradientTexture1D.new()
 		ramp.gradient = fade
 		_process.color_ramp = ramp
 		_mesh = QuadMesh.new()
-		_mesh.size = Vector2(0.7, 0.7)
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		material.vertex_color_use_as_albedo = true
-		material.albedo_texture = create_puff()
-		_mesh.material = material
+		_mesh.size = Vector2(1.0, 1.0)
+		# Внизу языки огня, выше чёрный дым.
+		_mesh.material = create_material(Color(0.06, 0.06, 0.065), 0.8, 4.0, 0.35)
 	var smoke := GPUParticles3D.new()
 	smoke.name = "Smoke"
-	smoke.amount = 8
-	smoke.lifetime = 1.1
+	smoke.amount = 10
+	smoke.lifetime = 1.4
 	smoke.process_material = _process
 	smoke.draw_pass_1 = _mesh
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	smoke.visibility_range_end = 45.0
 	smoke.position.y = height
+	smoke.local_coords = false
 	smoke.scale = Vector3.ONE * size
 	target.add_child(smoke)
+
+
+## Материал клубов: такой же дым, как у взрывов. fire — яркость огня, burn — сколько он горит.
+static func create_material(smoke: Color, density: float, fire: float = 0.0, burn: float = 0.4) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://scenes/defense/fx_puff.gdshader")
+	material.set_shader_parameter("puffs", load("res://assets/textures/fx/puffs.png"))
+	material.set_shader_parameter("smoke", smoke)
+	material.set_shader_parameter("density", density)
+	material.set_shader_parameter("fire", fire)
+	material.set_shader_parameter("burn", burn)
+	return material
 
 
 ## Мягкое круглое пятно вместо квадрата.

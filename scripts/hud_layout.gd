@@ -57,8 +57,8 @@ static func bind(id: String, controls: Array) -> void:
 	for control: Control in controls:
 		control.set_meta(GROUP, id)
 		control.add_to_group(GROUP)
-		control.get_viewport().size_changed.connect(_place.bind(control), CONNECT_DEFERRED)
-		control.item_rect_changed.connect(_place.bind(control))
+		control.get_viewport().size_changed.connect(func() -> void: _place(control), CONNECT_DEFERRED)
+		control.item_rect_changed.connect(func() -> void: _place(control))
 		_place.call_deferred(control)
 
 

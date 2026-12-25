@@ -16,7 +16,7 @@ var _craters: Array = []
 
 
 static func _find(tree: SceneTree) -> GroundMarks:
-	if not Network.is_defense or Network.mode == Network.Mode.SERVER or tree.current_scene == null:
+	if not Network.is_defense or Network.mode == Network.Mode.SERVER or Toaster.is_on or tree.current_scene == null:
 		return null
 	if not is_instance_valid(_instance):
 		_instance = GroundMarks.new()
@@ -60,7 +60,7 @@ func _ready() -> void:
 		_steps.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.DOWN * 50.0))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = _steps
-	node.custom_aabb = AABB(Vector3(-80, -5, -80), Vector3(160, 20, 160))
+	node.custom_aabb = AABB(Vector3(-125, -5, -125), Vector3(250, 20, 250))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 

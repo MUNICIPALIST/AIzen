@@ -17,6 +17,8 @@ uniform sampler2D noise_texture : filter_linear_mipmap, repeat_enable;
 uniform vec4 area = vec4(-36.5, -52.5, 73.0, 105.0);
 // Разметка вокруг реактора: радиус кольца, ноль — без разметки.
 uniform float ring = 0.0;
+// До какого расстояния от базы идут колеи и стрелки.
+uniform float road_end = 41.0;
 // Сколько на дорогах замёрзших луж: зависит от качества картинки.
 uniform float wet : hint_range(0.0, 1.0) = 0.5;
 
@@ -84,7 +86,7 @@ void fragment() {
 		float across = (fract(a0 / 1.0471976) - 0.5) * 1.0471976 * r0 + sin(r0 * 0.21) * 0.35;
 		float wheel = smoothstep(0.24, 0.17, abs(abs(across) - 1.35));
 		float tread = smoothstep(0.2, 0.5, abs(fract(r0 * 3.2 + abs(fract(across * 4.0) - 0.5)) - 0.5));
-		rut = wheel * smoothstep(ring + 1.0, ring + 4.0, r0) * smoothstep(41.0, 36.0, r0) * smoothstep(0.3, 0.55, broad * 0.4 + patches * 0.6 + 0.1);
+		rut = wheel * smoothstep(ring + 1.0, ring + 4.0, r0) * smoothstep(road_end, road_end - 5.0, r0) * smoothstep(0.3, 0.55, broad * 0.4 + patches * 0.6 + 0.1);
 		snow = mix(snow, earth.rgb * 0.9 * (0.75 + tread * 0.5), rut * 0.7);
 	}
 	vec3 stone = texture(road_albedo, p / 5.0).rgb;
@@ -110,7 +112,7 @@ void fragment() {
 		// Стрелки к воротам на шести дорогах.
 		float turn = (fract(angle / 1.0471976) - 0.5) * 1.0471976 * r;
 		float along = fract(r / 7.0) * 7.0 - 2.0;
-		float arrow = step(abs(turn), 0.95) * step(abs(along - abs(turn) * 0.9), 0.24) * step(ring + 3.0, r) * step(r, 38.0);
+		float arrow = step(abs(turn), 0.95) * step(abs(along - abs(turn) * 0.9), 0.24) * step(ring + 3.0, r) * step(r, road_end - 3.0);
 		asphalt = mix(asphalt, vec3(0.62, 0.64, 0.66), arrow * worn * 0.7);
 	}
 

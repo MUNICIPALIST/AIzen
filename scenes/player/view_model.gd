@@ -11,12 +11,14 @@ const RUN := Vector3(0.1, -0.29, -0.34)
 const RUN_TURN := Vector3(-0.3, 0.75, 0.25)
 ## Глаз от прицела: ближе — крупнее окно.
 const EYE_RELIEF: float = 0.34
+## У прицелов до ×3 глаз ближе: окно занимает заметную часть экрана.
+const RELIEFS: Array[float] = [0.185, 0.2, 0.19, 0.21]
 const SPIN_SPEED: float = 30.0
 ## Пушку рисуем со своим углом обзора: от приближения она не раздувается.
 const FOV: float = 62.0
-## Стекло прицелов ×1–×3: ширина и высота окна и сдвиг к глазу, в метрах.
-const GLASS: Array[Vector3] = [Vector3(0.058, 0.058, 0.0), Vector3(0.062, 0.056, 0.0), Vector3(0.06, 0.06, 0.045), Vector3(0.056, 0.056, 0.055)]
-const MARK_COLOR := Color(1.0, 0.2, 0.1)
+## Стекло прицелов ×1–×3: ширина и высота окна, скругление углов и сдвиг к глазу, в метрах.
+const GLASS: Array[Vector4] = [Vector4(0.05, 0.041, 0.0095, -0.022), Vector4(0.06, 0.046, 0.006, -0.03), Vector4(0.071, 0.071, 0.0355, -0.034), Vector4(0.082, 0.082, 0.041, -0.045)]
+const GLASS_SHADER: Shader = preload("res://scenes/weapons/sight_glass.gdshader")
 const ARMS: PackedScene = preload("res://assets/models/weapons/arms.glb")
 
 ## Моменты перезарядки, доли от всего времени.
@@ -29,8 +31,6 @@ const BOLT_END: float = 0.86
 
 ## Копии материалов с особым углом обзора: одни на все пушки.
 static var _materials: Dictionary[Material, Material] = {}
-static var _round_texture: GradientTexture2D
-static var _mark_textures: Dictionary[bool, Texture2D] = {}
 
 var _weapon: WeaponData
 var _model: Node3D
@@ -42,7 +42,7 @@ var _mag: Node3D
 var _bolt: Node3D
 var _mag_rest: Vector3
 ## Метка на стекле прицела.
-var _mark: StandardMaterial3D
+var _mark: ShaderMaterial
 var _spin_velocity: float = 0.0
 var _step: float = 0.0
 var _bob: float = 0.0
@@ -98,77 +98,43 @@ func get_barrel_tip() -> Vector3:
 	return camera.global_transform * Vector3(point.x * scale_factor, point.y * scale_factor, point.z)
 
 
-## Стекло и красная метка в окне прицела: видны и тогда, когда не целимся.
+## Стекло с меткой: видно и тогда, когда не целимся.
 func _add_mark() -> void:
 	_mark = null
 	var index: int = Attachments.get_part(_weapon.parts, "optic") - 1
-	if index < 0 or index >= GLASS.size():
+	if index < 0:
 		return
-	var glass: StandardMaterial3D = _make_glass_material()
-	glass.albedo_color = Color(0.3, 0.6, 0.75, 0.13)
-	if index != 1:
-		# Окно круглое у всех, кроме голографа.
-		glass.albedo_texture = _get_round_texture()
-	_mark = _make_glass_material()
-	_mark.albedo_texture = _get_mark_texture(_weapon.zoom >= 1.5)
-	_mark.render_priority = 1
-	for layer: StandardMaterial3D in [glass, _mark]:
-		var quad := QuadMesh.new()
-		quad.size = Vector2(GLASS[index].x, GLASS[index].y)
-		quad.material = layer
-		if layer == _mark:
-			quad.size = Vector2.ONE * GLASS[index].y * 0.8
-		var pane := MeshInstance3D.new()
-		pane.mesh = quad
-		pane.position = _weapon.optic_mount + Vector3(0.0, Attachments.SIGHT_HEIGHT, GLASS[index].z + (0.001 if layer == _mark else 0.0))
-		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_model.add_child(pane)
+	var glass: Vector4 = GLASS[index] if index < GLASS.size() else _get_eyepiece(index)
+	_mark = ShaderMaterial.new()
+	_mark.shader = GLASS_SHADER
+	_mark.set_shader_parameter("window", Vector2(glass.x, glass.y))
+	_mark.set_shader_parameter("corner", glass.z)
+	_mark.set_shader_parameter("kind", index if index < GLASS.size() else -1)
+	_mark.set_shader_parameter("relief", _get_relief())
+	_mark.set_shader_parameter("fov", FOV)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(glass.x, glass.y)
+	quad.material = _mark
+	var pane := MeshInstance3D.new()
+	pane.mesh = quad
+	pane.position = _weapon.optic_mount + Vector3(0.0, Attachments.SIGHT_HEIGHT, glass.w)
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_model.add_child(pane)
 
 
-func _make_glass_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.use_fov_override = true
-	material.fov_override = FOV
-	material.use_z_clip_scale = true
-	material.z_clip_scale = 0.3
-	return material
+## Окуляр ×4–×8: круглое стекло у задней кромки трубы.
+func _get_eyepiece(index: int) -> Vector4:
+	var part: Node3D = _model.find_child("optic%d" % (index + 1), true, false)
+	var back: float = 0.0
+	for mesh: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false) + ([part] if part is MeshInstance3D else []):
+		back = maxf(back, mesh.get_aabb().end.z)
+	return Vector4(0.056, 0.056, 0.028, back - 0.002)
 
 
-static func _get_round_texture() -> Texture2D:
-	if _round_texture == null:
-		_round_texture = GradientTexture2D.new()
-		_round_texture.width = 128
-		_round_texture.height = 128
-		_round_texture.fill = GradientTexture2D.FILL_RADIAL
-		_round_texture.fill_from = Vector2(0.5, 0.5)
-		_round_texture.fill_to = Vector2(1.0, 0.5)
-		_round_texture.gradient = Gradient.new()
-		_round_texture.gradient.offsets = PackedFloat32Array([0.0, 0.95, 1.0])
-		_round_texture.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
-	return _round_texture
-
-
-## Точка для ×1, точка с кольцом для остальных. Рисуется один раз.
-static func _get_mark_texture(has_ring: bool) -> Texture2D:
-	if not _mark_textures.has(has_ring):
-		const SIZE: int = 128
-		var image := Image.create_empty(SIZE, SIZE, true, Image.FORMAT_RGBA8)
-		for y in SIZE:
-			for x in SIZE:
-				var spot := Vector2(x + 0.5, y + 0.5) - Vector2.ONE * SIZE * 0.5
-				var away: float = spot.length()
-				var power: float = clampf(8.0 - away, 0.0, 1.0) + 0.35 * clampf(1.0 - away / 20.0, 0.0, 1.0)
-				if has_ring:
-					power += clampf(3.5 - absf(away - 46.0), 0.0, 1.0)
-					if minf(absf(spot.x), absf(spot.y)) < 3.0 and away > 46.0 and spot.y > -4.0:
-						power += clampf(60.0 - away, 0.0, 1.0)
-				image.set_pixel(x, y, Color(1, 1, 1, minf(power, 1.0)))
-		image.generate_mipmaps()
-		_mark_textures[has_ring] = ImageTexture.create_from_image(image)
-	return _mark_textures[has_ring]
+## Сколько метров от глаза до прицела.
+func _get_relief() -> float:
+	var index: int = Attachments.get_part(_weapon.parts, "optic") - 1
+	return RELIEFS[index] if index >= 0 and index < RELIEFS.size() else EYE_RELIEF
 
 
 func fire(strength: float) -> void:
@@ -202,8 +168,7 @@ func update(speed: float, on_floor: bool, aim: float, reload: float, delta: floa
 	_place_gun()
 	_move_parts(delta)
 	if _mark:
-		# У самого глаза метку рисует crosshair.gd: она точно в середине экрана.
-		_mark.albedo_color = Color(MARK_COLOR * 1.6, 1.0 - smoothstep(0.7, 0.92, aim))
+		_mark.set_shader_parameter("through", smoothstep(0.35, 0.9, aim))
 
 
 func _place_gun() -> void:
@@ -214,7 +179,7 @@ func _place_gun() -> void:
 	var aim_place: Vector3 = AIM
 	if _weapon.zoom > 0.0:
 		# Глаз смотрит точно через прицел.
-		aim_place = Vector3(0.0, -_weapon.optic_mount.y - Attachments.SIGHT_HEIGHT, -EYE_RELIEF - _weapon.optic_mount.z)
+		aim_place = Vector3(0.0, -_weapon.optic_mount.y - Attachments.SIGHT_HEIGHT, -_get_relief() - _weapon.optic_mount.z)
 		swing *= 1.0 - _aim
 	# Перезарядка: пушка наклоняется и показывает магазин.
 	var tilt: float = smoothstep(0.0, REACH_END, _reload) * (1.0 - smoothstep(BOLT_END, 1.0, _reload)) if _reload > 0.0 else 0.0
@@ -237,7 +202,7 @@ func _place_gun() -> void:
 		# расходятся, а в окно попадает ствол.
 		var roll := Basis(Vector3.BACK, _kick * _roll * 0.05)
 		var sight: Vector3 = _weapon.optic_mount + Vector3.UP * Attachments.SIGHT_HEIGHT
-		var on_eye := Transform3D(roll, Vector3(0.0, 0.0, -EYE_RELIEF + clampf(_kick * 0.07, -0.02, 0.09)) - roll * sight)
+		var on_eye := Transform3D(roll, Vector3(0.0, 0.0, -_get_relief() + clampf(_kick * 0.07, -0.02, 0.09)) - roll * sight)
 		transform = transform.interpolate_with(on_eye, _aim * (1.0 - tilt) * (1.0 - smoothstep(0.0, 1.0, _climb)))
 
 
@@ -294,6 +259,8 @@ func _pulse(moment: float, width: float) -> float:
 static func _get_near_material(source: Material, paint: int = 0) -> Material:
 	if paint > 0 and paint < Paints.LIST.size() and Paints.is_metal(source):
 		return Paints.get_material(source, paint, FOV)
+	if not source is BaseMaterial3D:
+		return source
 	if source not in _materials:
 		var copy: BaseMaterial3D = source.duplicate()
 		copy.use_fov_override = true

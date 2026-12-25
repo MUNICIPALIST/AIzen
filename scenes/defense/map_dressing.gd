@@ -64,7 +64,7 @@ var _meshes: Dictionary = {}
 
 
 func _ready() -> void:
-	if Network.mode == Network.Mode.SERVER:
+	if Network.mode == Network.Mode.SERVER or Toaster.is_on:
 		return
 	add_to_group("graphics_listener")
 	_random.seed = seed_value
@@ -140,23 +140,27 @@ func _wear(mesh: MeshInstance3D) -> void:
 func get_worn(kind: String, paint: int, own := Color.BLACK, snow: float = 1.0) -> ShaderMaterial:
 	var key: String = "%s %d %s %.1f" % [kind, paint if kind == "t_paint" else 0, own, snow]
 	if not _materials.has(key):
-		var look: Array = LOOKS[kind]
-		var material := ShaderMaterial.new()
-		material.shader = WORN
-		material.set_shader_parameter("tint", PAINTS[paint] if kind == "t_paint" else look[0] if own == Color.BLACK else own.darkened(0.25))
-		material.set_shader_parameter("snow", snow)
-		# Стиль карты перекрашивает постройки, а мелочь почти не трогает.
-		material.set_shader_parameter("repaint_share", 1.0 if kind == "t_paint" else 0.25 if kind.begins_with("t_") else 0.0)
-		material.set_shader_parameter("metal", look[1])
-		material.set_shader_parameter("roughness", look[2])
-		material.set_shader_parameter("wear", look[3])
-		material.set_shader_parameter("mask_texture", MASK)
-		material.set_shader_parameter("normal_texture", NORMAL)
-		material.set_shader_parameter("snow_normal", SNOW_NORMAL)
-		# На ткани, кости и обгоревшей броне мелкие швы листов ни к чему.
-		material.set_shader_parameter("tile_size", 9.0 if kind in ["burnt", "bone", "wood", "cloth", "cloth_dark"] else 2.4)
-		_materials[key] = material
+		_materials[key] = make_worn(kind, paint, own, snow)
 	return _materials[key]
+
+
+static func make_worn(kind: String, paint: int, own := Color.BLACK, snow: float = 1.0) -> ShaderMaterial:
+	var look: Array = LOOKS[kind]
+	var material := ShaderMaterial.new()
+	material.shader = WORN
+	material.set_shader_parameter("tint", PAINTS[paint] if kind == "t_paint" else look[0] if own == Color.BLACK else own.darkened(0.25))
+	material.set_shader_parameter("snow", snow)
+	# Стиль карты перекрашивает постройки, а мелочь почти не трогает.
+	material.set_shader_parameter("repaint_share", 1.0 if kind == "t_paint" else 0.25 if kind.begins_with("t_") else 0.0)
+	material.set_shader_parameter("metal", look[1])
+	material.set_shader_parameter("roughness", look[2])
+	material.set_shader_parameter("wear", look[3])
+	material.set_shader_parameter("mask_texture", MASK)
+	material.set_shader_parameter("normal_texture", NORMAL)
+	material.set_shader_parameter("snow_normal", SNOW_NORMAL)
+	# На ткани, кости и обгоревшей броне мелкие швы листов ни к чему.
+	material.set_shader_parameter("tile_size", 9.0 if kind in ["burnt", "bone", "wood", "cloth", "cloth_dark"] else 2.4)
+	return material
 
 
 ## Наметает снег у подножия вещи: без него она будто висит над землёй.
@@ -256,6 +260,8 @@ func _scatter_crumbs() -> void:
 
 ## Свободно ли место: стен и построек рядом нет.
 func is_free(spot: Vector3, radius: float) -> bool:
+	if Building.covers(get_tree(), spot, radius + 0.6):
+		return false
 	var query := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()
 	ball.radius = radius

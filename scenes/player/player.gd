@@ -139,6 +139,7 @@ var is_crouching: bool = false
 var is_prone: bool = false
 ## Кто сбил героя в последний раз: показывает экран смерти.
 var killer: String = ""
+var _aim_blur: CameraAttributesPractical
 var _fall_time: float = 0.0
 ## Встал в этом кадре: пробел уже потрачен, прыгать не нужно.
 var _has_got_up: bool = false
@@ -973,6 +974,7 @@ func _update_camera_zoom(delta: float) -> void:
 	# В окуляр ×4 и ×8 пушка не видна: вместо неё рисуется сам прицел.
 	_view_model.visible = is_in_eyes() and not is_looking_through_scope()
 	var squeeze: float = 1.0 - gun.punch * 0.02
+	_blur_gun(is_scoped)
 	if is_in_eyes():
 		var aim_fov_now: float = _get_zoomed_fov(maxf(_blaster.weapon.zoom, optic_base_zoom)) if is_scoped else aim_first_person_fov
 		_camera.fov = lerpf(first_person_fov, aim_fov_now, smoothstep(0.0, 1.0, gun.aim)) * squeeze
@@ -983,6 +985,22 @@ func _update_camera_zoom(delta: float) -> void:
 	# От стены отодвигаемся сразу, обратно возвращаемся плавно.
 	var offset: float = lerpf(_spring_arm.position.x, _free_shoulder_offset, weight)
 	_spring_arm.position.x = minf(offset, _free_shoulder_offset)
+
+
+## Глаз смотрит вдаль через прицел, поэтому всё, что ближе прицела, расплывается.
+## Пушка нарисована «сплющенной» к камере (z_clip_scale 0.3), и расстояния тут маленькие.
+func _blur_gun(is_scoped: bool) -> void:
+	var power: float = smoothstep(0.4, 1.0, gun.aim) if is_scoped and is_in_eyes() and _view_model.visible and Graphics.values.detail >= 2 else 0.0
+	if power <= 0.0:
+		_camera.attributes = null
+		return
+	if _aim_blur == null:
+		_aim_blur = CameraAttributesPractical.new()
+		_aim_blur.dof_blur_near_enabled = true
+		_aim_blur.dof_blur_near_distance = 0.057
+		_aim_blur.dof_blur_near_transition = 0.03
+	_aim_blur.dof_blur_amount = 0.09 * power
+	_camera.attributes = _aim_blur
 
 
 ## Героя сбили: камера отъезжает и медленно обходит его по кругу.

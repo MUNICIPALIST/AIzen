@@ -9,9 +9,40 @@ const MARK_TIME: float = 14.0
 static var _marks: Array[MeshInstance3D] = []
 static var _mark_mesh: QuadMesh
 
+## Искры ждут следующего попадания, а не создаются заново: так нет рывков.
+const MAX_COUNT: int = 24
+static var _scene: PackedScene
+static var _pool: Array = []
+
+var _tween: Tween
+
 @onready var _sparks: GPUParticles3D = $Sparks
+@onready var _puff: GPUParticles3D = $Puff
+@onready var _flash: MeshInstance3D = $Flash
 @onready var _light: OmniLight3D = $Light
 @onready var _sound: AudioStreamPlayer3D = $Sound
+
+
+## Показывает попадание в точку. normal — куда смотрит поверхность.
+static func burst(tree: SceneTree, point: Vector3, normal: Vector3) -> void:
+	if not is_visible_here() or tree == null or tree.current_scene == null:
+		return
+	_pool = _pool.filter(func(old: Variant) -> bool: return is_instance_valid(old) and old.is_inside_tree())
+	var impact: Impact = null
+	for old: Impact in _pool:
+		if old._tween == null or not old._tween.is_running():
+			impact = old
+			break
+	if impact == null and _pool.size() >= MAX_COUNT:
+		impact = _pool[0]
+	if impact == null:
+		if _scene == null:
+			_scene = load("res://scenes/weapons/impact.tscn")
+		impact = _scene.instantiate()
+		tree.current_scene.add_child(impact)
+	_pool.erase(impact)
+	_pool.append(impact)
+	impact.play(point, normal)
 
 
 func play(point: Vector3, normal: Vector3) -> void:
@@ -19,14 +50,26 @@ func play(point: Vector3, normal: Vector3) -> void:
 	# Чуть отступаем от поверхности, искры летят от неё.
 	var origin: Vector3 = point + normal * 0.03
 	look_at_from_position(origin, origin + normal, up)
-	_sparks.restart()
+	if not Toaster.is_on:
+		_sparks.restart()
+	_puff.visible = Graphics.values.detail >= 1
+	if _puff.visible:
+		_puff.restart()
 	_sound.play()
-
-	var tween: Tween = create_tween()
-	tween.tween_property(_light, "light_energy", 0.0, 0.15)
-	# Ждём и искры, и звук, иначе он оборвётся.
-	tween.tween_interval(maxf(_sparks.lifetime, 0.6))
-	tween.tween_callback(queue_free)
+	if _tween:
+		_tween.kill()
+	_flash.show()
+	_flash.set_instance_shader_parameter("fade", 1.0)
+	_flash.set_instance_shader_parameter("seed", randf() * TAU)
+	_light.visible = not Toaster.is_on
+	_tween = create_tween().set_parallel()
+	_tween.tween_property(_flash, "instance_shader_parameters/fade", 0.0, 0.09)
+	_tween.tween_property(_light, "light_energy", 0.0, 0.15).from(2.0)
+	_tween.chain().tween_callback(func() -> void:
+		_flash.hide()
+		_light.hide())
+	# Ждём и искры, и дымок, и звук, иначе они оборвутся.
+	_tween.chain().tween_interval(0.7)
 
 
 ## Серверу без картинки украшения не нужны.

@@ -11,10 +11,13 @@ const RADIUS: float = 3.0
 const OPEN_TIME: float = 3.0
 const FALL_TIME: float = 1.6
 const LIFE_TIME: float = 40.0
+## Дальний груз ждёт дольше: до него ещё добежать.
+const EXTRA_TIME: float = 30.0
 const COLOR := Color(1.0, 0.78, 0.25)
 
 var reward: int = 0
 
+var _life_time: float = LIFE_TIME
 var _time: float = 0.0
 var _opened: float = 0.0
 var _is_over: bool = false
@@ -34,6 +37,8 @@ static func launch(parent: Node, id: int, point: Vector3, value: int) -> void:
 
 func _ready() -> void:
 	add_to_group("supplies")
+	if position.length() > 45.0:
+		_life_time += EXTRA_TIME
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if Network.mode == Network.Mode.SERVER:
 		return
@@ -102,7 +107,7 @@ func _physics_process(delta: float) -> void:
 		return hero.health.is_alive() and hero.global_position.distance_to(global_position) < RADIUS)
 	_opened = clampf(_opened + (delta if is_near else -delta * 0.5), 0.0, OPEN_TIME)
 	if _title:
-		_title.text = "Открываю… %d%%" % roundi(_opened / OPEN_TIME * 100.0) if _opened > 0.0 else "ГРУЗ +%d\n%d с" % [reward, ceili(LIFE_TIME - _time)]
+		_title.text = "Открываю… %d%%" % roundi(_opened / OPEN_TIME * 100.0) if _opened > 0.0 else "ГРУЗ +%d\n%d с" % [reward, ceili(_life_time - _time)]
 		_ring.scale = Vector3.ONE * RADIUS * (1.0 - 0.6 * _opened / OPEN_TIME)
 	if not Network.is_host():
 		return
@@ -110,7 +115,7 @@ func _physics_process(delta: float) -> void:
 		_is_over = true
 		(get_parent() as DefenseWaves).take_supply(reward)
 		_finish.rpc(true)
-	elif _time > LIFE_TIME and not is_near:
+	elif _time > _life_time and not is_near:
 		_is_over = true
 		_finish.rpc(false)
 

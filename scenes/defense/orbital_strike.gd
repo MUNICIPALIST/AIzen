@@ -34,4 +34,4 @@ func _strike() -> void:
 			robot.take_damage(DAMAGE)
 	if Network.is_host():
 		Team.hurt_others(get_tree(), global_position, RADIUS, team, Team.MAX_HERO_HIT, DAMAGE, 0)
-	Blast.burst(get_parent(), global_position, 2.4)
+	Blast.burst(get_parent(), global_position, 2.4, Blast.Look.PLASMA)

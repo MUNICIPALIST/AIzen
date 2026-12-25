@@ -2,7 +2,8 @@ class_name Crosshair
 extends Control
 ## Прицел в центре экрана. Чёрточки расходятся ровно настолько, насколько
 ## сейчас разлетаются выстрелы. Если на пушке стоит прицел с кратностью,
-## вместо чёрточек рисуется его точка, рамка или вид в окуляр.
+## чёрточек нет: метку ×1–×3 рисует стекло на самой пушке (sight_glass.gdshader),
+## а вид в окуляр ×4–×8 — узел Scope.
 
 @export var color: Color = Color(1.0, 1.0, 1.0, 0.9)
 @export var gap: float = 5.0
@@ -11,7 +12,6 @@ extends Control
 
 const HIT_TIME: float = 0.22
 const THREAT_TIME: float = 1.3
-const SIGHT_COLOR := Color(1.0, 0.22, 0.12)
 
 var _hit_left: float = 0.0
 var _hit_color: Color = Color.WHITE
@@ -73,7 +73,8 @@ func _update_scope(delta: float) -> void:
 	look.set_shader_parameter("aspect", size.x / size.y)
 	look.set_shader_parameter("pixel", 1.0 / size.y)
 	look.set_shader_parameter("power", smoothstep(0.75, 0.9, _hero.gun.aim))
-	look.set_shader_parameter("is_sniper", _hero.get_weapon().zoom > 5.0)
+	var zoom: float = _hero.get_weapon().zoom
+	look.set_shader_parameter("kind", 0 if zoom < 5.0 else (1 if zoom < 7.0 else 2))
 	look.set_shader_parameter("shift", _shift)
 
 
@@ -85,9 +86,6 @@ func _draw() -> void:
 	var aim: float = _hero.gun.aim if is_instance_valid(_hero) else 0.0
 	if zoom <= 0.0 or aim < 0.5:
 		_draw_cross(center)
-	elif not _scope.visible:
-		# Метка проявляется, когда глаз уже у прицела, а не в пустоте.
-		_draw_sight(center, zoom, smoothstep(0.75, 0.97, aim))
 	if is_instance_valid(_hero):
 		_draw_reload(center)
 		_draw_distance(center)
@@ -105,17 +103,6 @@ func _draw_cross(center: Vector2) -> void:
 		# Тёмная обводка, чтобы прицел был виден и на светлом фоне.
 		draw_line(start - direction, end + direction, Color(0.0, 0.0, 0.0, 0.6), thickness + 2.0)
 		draw_line(start, end, color, thickness)
-
-
-## Светящаяся точка ×1 или кольцо с точкой ×2.
-func _draw_sight(center: Vector2, zoom: float, power: float) -> void:
-	draw_circle(center, 4.5, Color(SIGHT_COLOR, 0.25 * power), true, -1.0, true)
-	draw_circle(center, 2.0, Color(SIGHT_COLOR, power), true, -1.0, true)
-	if zoom < 1.5:
-		return
-	draw_arc(center, 24.0, 0.0, TAU, 48, Color(SIGHT_COLOR, 0.9 * power), 1.6, true)
-	for direction: Vector2 in [Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		draw_line(center + direction * 24.0, center + direction * 31.0, Color(SIGHT_COLOR, power), 1.6, true)
 
 
 func _draw_reload(center: Vector2) -> void:
