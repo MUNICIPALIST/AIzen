@@ -14,6 +14,9 @@ const EYE_RELIEF: float = 0.34
 const SPIN_SPEED: float = 30.0
 ## Пушку рисуем со своим углом обзора: от приближения она не раздувается.
 const FOV: float = 62.0
+## Стекло прицелов ×1–×3: ширина и высота окна и сдвиг к глазу, в метрах.
+const GLASS: Array[Vector3] = [Vector3(0.058, 0.058, 0.0), Vector3(0.062, 0.056, 0.0), Vector3(0.06, 0.06, 0.045), Vector3(0.056, 0.056, 0.055)]
+const MARK_COLOR := Color(1.0, 0.2, 0.1)
 const ARMS: PackedScene = preload("res://assets/models/weapons/arms.glb")
 
 ## Моменты перезарядки, доли от всего времени.
@@ -26,6 +29,8 @@ const BOLT_END: float = 0.86
 
 ## Копии материалов с особым углом обзора: одни на все пушки.
 static var _materials: Dictionary[Material, Material] = {}
+static var _round_texture: GradientTexture2D
+static var _mark_textures: Dictionary[bool, Texture2D] = {}
 
 var _weapon: WeaponData
 var _model: Node3D
@@ -36,6 +41,8 @@ var _spin: Node3D
 var _mag: Node3D
 var _bolt: Node3D
 var _mag_rest: Vector3
+## Метка на стекле прицела.
+var _mark: StandardMaterial3D
 var _spin_velocity: float = 0.0
 var _step: float = 0.0
 var _bob: float = 0.0
@@ -76,6 +83,7 @@ func set_weapon(weapon: WeaponData) -> void:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(i, _get_near_material(mesh.mesh.surface_get_material(i), weapon.paint if _model.is_ancestor_of(mesh) else 0))
+	_add_mark()
 	# Новая пушка поднимается снизу.
 	_switch = 1.0
 	_since_shot = 10.0
@@ -88,6 +96,79 @@ func get_barrel_tip() -> Vector3:
 	var point: Vector3 = camera.global_transform.affine_inverse() * _tip.global_position
 	var scale_factor: float = tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(FOV * 0.5))
 	return camera.global_transform * Vector3(point.x * scale_factor, point.y * scale_factor, point.z)
+
+
+## Стекло и красная метка в окне прицела: видны и тогда, когда не целимся.
+func _add_mark() -> void:
+	_mark = null
+	var index: int = Attachments.get_part(_weapon.parts, "optic") - 1
+	if index < 0 or index >= GLASS.size():
+		return
+	var glass: StandardMaterial3D = _make_glass_material()
+	glass.albedo_color = Color(0.3, 0.6, 0.75, 0.13)
+	if index != 1:
+		# Окно круглое у всех, кроме голографа.
+		glass.albedo_texture = _get_round_texture()
+	_mark = _make_glass_material()
+	_mark.albedo_texture = _get_mark_texture(_weapon.zoom >= 1.5)
+	_mark.render_priority = 1
+	for layer: StandardMaterial3D in [glass, _mark]:
+		var quad := QuadMesh.new()
+		quad.size = Vector2(GLASS[index].x, GLASS[index].y)
+		quad.material = layer
+		if layer == _mark:
+			quad.size = Vector2.ONE * GLASS[index].y * 0.8
+		var pane := MeshInstance3D.new()
+		pane.mesh = quad
+		pane.position = _weapon.optic_mount + Vector3(0.0, Attachments.SIGHT_HEIGHT, GLASS[index].z + (0.001 if layer == _mark else 0.0))
+		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_model.add_child(pane)
+
+
+func _make_glass_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.use_fov_override = true
+	material.fov_override = FOV
+	material.use_z_clip_scale = true
+	material.z_clip_scale = 0.3
+	return material
+
+
+static func _get_round_texture() -> Texture2D:
+	if _round_texture == null:
+		_round_texture = GradientTexture2D.new()
+		_round_texture.width = 128
+		_round_texture.height = 128
+		_round_texture.fill = GradientTexture2D.FILL_RADIAL
+		_round_texture.fill_from = Vector2(0.5, 0.5)
+		_round_texture.fill_to = Vector2(1.0, 0.5)
+		_round_texture.gradient = Gradient.new()
+		_round_texture.gradient.offsets = PackedFloat32Array([0.0, 0.95, 1.0])
+		_round_texture.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	return _round_texture
+
+
+## Точка для ×1, точка с кольцом для остальных. Рисуется один раз.
+static func _get_mark_texture(has_ring: bool) -> Texture2D:
+	if not _mark_textures.has(has_ring):
+		const SIZE: int = 128
+		var image := Image.create_empty(SIZE, SIZE, true, Image.FORMAT_RGBA8)
+		for y in SIZE:
+			for x in SIZE:
+				var spot := Vector2(x + 0.5, y + 0.5) - Vector2.ONE * SIZE * 0.5
+				var away: float = spot.length()
+				var power: float = clampf(8.0 - away, 0.0, 1.0) + 0.35 * clampf(1.0 - away / 20.0, 0.0, 1.0)
+				if has_ring:
+					power += clampf(3.5 - absf(away - 46.0), 0.0, 1.0)
+					if minf(absf(spot.x), absf(spot.y)) < 3.0 and away > 46.0 and spot.y > -4.0:
+						power += clampf(60.0 - away, 0.0, 1.0)
+				image.set_pixel(x, y, Color(1, 1, 1, minf(power, 1.0)))
+		image.generate_mipmaps()
+		_mark_textures[has_ring] = ImageTexture.create_from_image(image)
+	return _mark_textures[has_ring]
 
 
 func fire(strength: float) -> void:
@@ -120,6 +201,9 @@ func update(speed: float, on_floor: bool, aim: float, reload: float, delta: floa
 	_climb = move_toward(_climb, float(is_climbing), delta * 7.0)
 	_place_gun()
 	_move_parts(delta)
+	if _mark:
+		# У самого глаза метку рисует crosshair.gd: она точно в середине экрана.
+		_mark.albedo_color = Color(MARK_COLOR * 1.6, 1.0 - smoothstep(0.7, 0.92, aim))
 
 
 func _place_gun() -> void:
