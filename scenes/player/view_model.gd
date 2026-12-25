@@ -75,7 +75,7 @@ func set_weapon(weapon: WeaponData) -> void:
 	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in mesh.mesh.get_surface_count():
-			mesh.set_surface_override_material(i, _get_near_material(mesh.mesh.surface_get_material(i)))
+			mesh.set_surface_override_material(i, _get_near_material(mesh.mesh.surface_get_material(i), weapon.paint if _model.is_ancestor_of(mesh) else 0))
 	# Новая пушка поднимается снизу.
 	_switch = 1.0
 	_since_shot = 10.0
@@ -207,7 +207,9 @@ func _pulse(moment: float, width: float) -> float:
 	return maxf(1.0 - absf(_reload - moment - width * 0.4) / width, 0.0) if _reload > 0.0 else 0.0
 
 
-static func _get_near_material(source: Material) -> Material:
+static func _get_near_material(source: Material, paint: int = 0) -> Material:
+	if paint > 0 and paint < Paints.LIST.size() and Paints.is_metal(source):
+		return Paints.get_material(source, paint, FOV)
 	if source not in _materials:
 		var copy: BaseMaterial3D = source.duplicate()
 		copy.use_fov_override = true

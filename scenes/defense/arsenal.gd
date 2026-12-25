@@ -47,6 +47,7 @@ func _ready() -> void:
 	add_to_group("player_ui")
 	add_to_group("arsenal")
 	%Shop.hide()
+	%Shop.add_to_group("menu_window")
 	%Bar.hide()
 	waves.credits_changed.connect(func(_credits: int) -> void: _update_shop())
 	waves.bought.connect(_on_bought)
@@ -264,6 +265,7 @@ func _create_model(item: String) -> Node3D:
 	var weapon: int = HeroGear.WEAPON_IDS.find(item)
 	if weapon > 0:
 		var gun: Node3D = HeroGear.WEAPONS[weapon].model.instantiate()
+		Paints.apply(gun, Progress.get_paint())
 		return gun
 	# Для улучшения показываем детали ступени, которую можно купить.
 	var next: int = mini(levels[item] + 1, HeroGear.PRICES[item].size())
@@ -308,7 +310,9 @@ func _dress_doll() -> void:
 		preview[_selected] = mini(preview[_selected] + 1, HeroGear.PRICES[_selected].size())
 	HeroGear.wear(_doll, preview)
 	var weapon: int = maxi(HeroGear.WEAPON_IDS.find(_selected), 0)
-	HeroGear.hold(_doll, HeroGear.WEAPONS[weapon if weapon > 0 else _owned[_index]])
+	var shown: WeaponData = HeroGear.WEAPONS[weapon if weapon > 0 else _owned[_index]].duplicate()
+	shown.paint = Progress.get_paint()
+	HeroGear.hold(_doll, shown)
 
 
 func _get_count(item: String) -> int:
@@ -349,6 +353,8 @@ func _update_shop() -> void:
 func _get_state(item: String) -> String:
 	if item == "core":
 		return "база цела" if waves.get_own_core().health.current >= waves.get_own_core().health.maximum else ""
+	if not Progress.is_weapon_open(item):
+		return "с %d уровня" % Progress.WEAPON_LEVELS[item]
 	if HeroGear.get_price(item, _get_count(item)) >= 0:
 		return ""
 	var weapon: int = HeroGear.WEAPON_IDS.find(item)

@@ -14,6 +14,8 @@ signal bought(item: String, count: int)
 signal buy_refused
 ## Наш навык стал выше.
 signal skill_learned(id: String)
+## Башня, которую заказали мы сами, построена.
+signal own_tower_built
 
 const SCENES: Dictionary[String, PackedScene] = {
 	"robot": preload("res://scenes/enemies/robot.tscn"),
@@ -22,6 +24,10 @@ const SCENES: Dictionary[String, PackedScene] = {
 	"strider": preload("res://scenes/enemies/strider.tscn"),
 	"boss": preload("res://scenes/enemies/boss.tscn"),
 	"bomber": preload("res://scenes/enemies/bomber.tscn"),
+	"sniper": preload("res://scenes/enemies/sniper.tscn"),
+	"charger": preload("res://scenes/enemies/charger.tscn"),
+	"phantom": preload("res://scenes/enemies/phantom.tscn"),
+	"oracle": preload("res://scenes/enemies/oracle.tscn"),
 }
 const PAD: PackedScene = preload("res://scenes/defense/tower_pad.tscn")
 const STRIKE: PackedScene = preload("res://scenes/defense/orbital_strike.tscn")
@@ -37,6 +43,14 @@ const TOWER_RADIUS: float = 1.4
 const BLOCKING_LAYERS: int = 1 | 2 | 8
 const NAMES: Dictionary[String, String] = {
 	"robot": "Робот", "spider": "Паук", "drone": "Дрон", "strider": "Шагатель", "boss": "БОСС", "bomber": "Подрывник",
+	"sniper": "Снайпер", "charger": "Таран", "phantom": "Фантом", "oracle": "Оракул",
+}
+## Что подсказать, когда такой враг вышел впервые за бой.
+const TIPS: Dictionary[String, String] = {
+	"sniper": "СНАЙПЕР: увидел красный луч — прячься",
+	"charger": "ТАРАН: уйди с красной дорожки, пусть врежется в стену",
+	"phantom": "ФАНТОМ: невидим и нападает со спины",
+	"oracle": "ОРАКУЛ: сбивай его шары, он прикрывает остальных",
 }
 
 @export var core: Structure
@@ -48,11 +62,11 @@ const NAMES: Dictionary[String, String] = {
 @export var waves: Array[String] = [
 	"spider 4, robot 2",
 	"robot 4, spider 6",
-	"drone 5, robot 5, bomber 2",
-	"spider 10, robot 4, strider 1, bomber 3",
-	"drone 8, robot 8, strider 2, bomber 3",
-	"spider 14, robot 8, strider 3, drone 6, bomber 4",
-	"boss 1, strider 2, robot 8, spider 8, drone 6, bomber 4",
+	"drone 5, robot 5, bomber 2, sniper 1",
+	"spider 10, robot 4, bomber 3, charger 1, phantom 1",
+	"drone 8, robot 8, strider 2, bomber 3, sniper 2, oracle 1",
+	"spider 14, robot 8, strider 3, drone 6, bomber 4, charger 2, phantom 2",
+	"boss 1, strider 2, robot 8, spider 8, drone 6, bomber 4, sniper 2, charger 2, phantom 2, oracle 1",
 ]
 @export var start_credits: int = 250
 @export var credits_per_wave: int = 140
@@ -104,7 +118,11 @@ var _repair: Array[float] = [0.0, 0.0]
 var _towers: Dictionary[int, TowerPad] = {}
 var _last_tower_id: int = 0
 var _supplies_sent: int = 0
+## Где мы сами попросили построить башни: ждём ответа сервера.
+var _wished_towers: Array[Vector3] = []
 var _portal_order: Array = []
+## Кого уже встретили в этом бою: подсказку показываем один раз.
+var _met: PackedStringArray = []
 ## Что купил каждый игрок: номер игрока -> предмет -> сколько ступеней.
 var _purchases: Dictionary[int, Dictionary] = {}
 
@@ -286,6 +304,7 @@ func continue_endless() -> void:
 func _add_endless_wave() -> void:
 	var extra: int = waves.size() - 6
 	var text: String = "spider %d, robot %d, drone %d, strider %d, bomber %d" % [mini(8 + extra * 2, 24), mini(6 + extra, 16), mini(4 + extra, 14), mini(1 + extra / 2, 6), mini(4 + extra, 12)]
+	text += ", sniper %d, charger %d, phantom %d, oracle %d" % [mini(1 + extra / 2, 5), mini(1 + extra / 2, 5), mini(1 + extra / 2, 6), mini(1 + extra / 3, 3)]
 	if waves.size() % 5 == 4:
 		text = "boss 1, " + text
 	waves.append(text)
@@ -402,11 +421,28 @@ func _on_robot_entered(node: Node) -> void:
 		await node.ready
 	var robot: Robot = node
 	robot.health.died.connect(_show_bounty.bind(robot))
+	var kind: String = robot.scene_file_path.get_file().get_basename()
+	if TIPS.has(kind) and not _met.has(kind):
+		_met.append(kind)
+		get_tree().call_group("player_ui", "show_big", TIPS[kind])
 	# У босса своя большая полоска наверху экрана.
 	if robot is Boss:
 		boss_appeared.emit(robot)
 	else:
 		HealthBar.attach(robot, robot.health, robot.aim_height * 1.35 + 0.9, 1.1 if robot.aim_height < 1.6 else 2.2, Color(1.0, 0.32, 0.22))
+
+
+## Игрок сбил шар оракула: пусть он исчезнет и у остальных.
+func tell_orb_popped(orb: String) -> void:
+	_pop_orb.rpc(orb)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _pop_orb(orb: String) -> void:
+	# Символы из чужого имени в путь не пускаем.
+	var node: Node = enemies.get_node_or_null(NodePath(orb.validate_node_name()))
+	if node and node.has_method("pop"):
+		node.call("pop")
 
 
 ## Босс вызвал пауков: выпускаем их из ворот сверх волны.
@@ -546,6 +582,7 @@ func request_endless() -> void:
 
 
 func request_tower(kind: Turret.Kind, point: Vector3) -> void:
+	_wished_towers.append(point)
 	_ask_tower.rpc_id(1, kind, point)
 
 
@@ -768,6 +805,10 @@ func _add_tower(id: int, kind: int, point: Vector3, level: int, spent: int, heal
 	pad.position = towers.to_local(point)
 	towers.add_child(pad)
 	_towers[id] = pad
+	var wish: int = _wished_towers.find_custom(func(place: Vector3) -> bool: return place.distance_to(point) < 0.1)
+	if wish >= 0:
+		_wished_towers.clear()
+		own_tower_built.emit()
 	var turret: Turret = pad.build(kind, team)
 	turret.driver = driver
 	for i in level - 1:

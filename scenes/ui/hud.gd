@@ -14,6 +14,7 @@ const CHAIN_WORDS: Array[String] = ["", "", "Двойное!", "Тройное!"
 var _hero: Player
 var _chain: int = 0
 var _last_kill: float = -10.0
+var _rewards: Array[String] = []
 var _news_tween: Tween
 var _last_threat: float = -10.0
 var _last_health: int
@@ -152,6 +153,23 @@ func show_news(text: String, color: Color = Color.WHITE) -> void:
 	_news_tween.tween_property(label, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_news_tween.tween_interval(1.1)
 	_news_tween.tween_property(label, "modulate:a", 0.0, 0.4)
+
+
+## Награда между боями: новый уровень или задание. Своя строка, чтобы её
+## не перебивали новости боя. Несколько наград ждут очереди.
+func show_reward(text: String) -> void:
+	_rewards.append(text)
+	if _rewards.size() > 1:
+		return
+	var label: Label = $Reward
+	while _rewards:
+		label.text = _rewards[0]
+		var tween: Tween = create_tween()
+		tween.tween_property(label, "modulate:a", 1.0, 0.25)
+		tween.tween_interval(2.6)
+		tween.tween_property(label, "modulate:a", 0.0, 0.4)
+		await tween.finished
+		_rewards.pop_front()
 
 
 func _count_chain() -> void:

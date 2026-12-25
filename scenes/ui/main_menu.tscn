@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="2_settings"]
 [ext_resource type="PackedScene" path="res://scenes/ui/credits_panel.tscn" id="3_credits"]
 [ext_resource type="PackedScene" path="res://scenes/ui/controls_panel.tscn" id="4_controls"]
+[ext_resource type="PackedScene" path="res://scenes/ui/progress_panel.tscn" id="7_progress"]
 [ext_resource type="PackedScene" path="res://scenes/ui/mode_card.tscn" id="5_card"]
 [ext_resource type="Theme" path="res://scenes/ui/menu_theme.tres" id="6_theme"]
 [ext_resource type="Texture2D" path="res://assets/menu/defense.jpg" id="p_defense"]
@@ -330,6 +331,40 @@ layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Его видят товарищи. Противникам в «Двух базах» он не виден"
 placeholder_text = "Игрок"
+
+[node name="ProgressButton" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -284.0
+offset_top = 92.0
+offset_right = -24.0
+offset_bottom = 152.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 15
+tooltip_text = "Задания на сегодня, раскраски и рекорды"
+text = "Уровень 1"
+
+[node name="LevelBar" type="ProgressBar" parent="ProgressButton"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = -7.0
+offset_right = -6.0
+offset_bottom = -3.0
+mouse_filter = 2
+show_percentage = false
+
+[node name="ProgressPanel" parent="." instance=ExtResource("7_progress")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
 
 [node name="CreditsPanel" parent="." instance=ExtResource("3_credits")]
 unique_name_in_owner = true

@@ -37,6 +37,7 @@ var _stage: ModelStage
 func _ready() -> void:
 	add_to_group("player_ui")
 	%Window.hide()
+	%Window.add_to_group("menu_window")
 	for i in HeroGear.WEAPONS.size():
 		_add_tab(i)
 	for slot: String in Attachments.SLOTS:
@@ -146,6 +147,7 @@ func _show_model() -> void:
 	var weapon: WeaponData = Attachments.fit(HeroGear.WEAPONS[_weapon], _get_shown_parts())
 	var model: Node3D = weapon.model.instantiate()
 	Attachments.dress(model, weapon)
+	Paints.apply(model, Progress.get_paint())
 	_stage.start_yaw = _stage.get_node("Turntable").rotation.y if _stage.has_model() else START_YAW
 	_stage.show_model(model)
 

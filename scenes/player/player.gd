@@ -235,6 +235,9 @@ func _ready() -> void:
 		_apply_view()
 	if is_local:
 		set_controlled(true)
+		Progress.load_file()
+		# Надеваем выбранную раскраску на первую пушку.
+		set_weapon(HeroGear.WEAPONS[0])
 		if Network.is_online():
 			# Здоровье и меню уже ждут своего героя.
 			get_tree().call_group("player_ui", "watch", self)
@@ -753,7 +756,12 @@ func _update_weapon(delta: float) -> void:
 ## Меняет оружие. Пользуется им магазин обороны.
 func set_weapon(weapon: WeaponData) -> void:
 	var index: int = HeroGear.WEAPONS.find(weapon)
-	_apply_gear(HeroGear.pack(index, HeroGear.unpack_levels(_gear), get_fitting(index)))
+	_apply_gear(HeroGear.pack(index, HeroGear.unpack_levels(_gear), get_fitting(index), _get_paint()))
+
+
+## Своя раскраска берётся из прогресса, у товарища — из того, что пришло по сети.
+func _get_paint() -> int:
+	return Progress.get_paint() if is_local else HeroGear.unpack_paint(_gear)
 
 
 ## Обвесы на этом оружии, упакованные в число, см. Attachments.
@@ -775,7 +783,7 @@ func clear_fittings() -> void:
 
 ## Надевает улучшения: броню, ранец, ускоритель.
 func set_gear_levels(levels: Dictionary[String, int]) -> void:
-	_apply_gear(HeroGear.pack(HeroGear.unpack_weapon(_gear), levels, HeroGear.unpack_parts(_gear)))
+	_apply_gear(HeroGear.pack(HeroGear.unpack_weapon(_gear), levels, HeroGear.unpack_parts(_gear), _get_paint()))
 
 
 func get_gear() -> int:
@@ -786,8 +794,10 @@ func get_gear() -> int:
 func _apply_gear(value: int) -> void:
 	var index: int = HeroGear.unpack_weapon(value)
 	var parts: int = HeroGear.unpack_parts(value)
-	if index != HeroGear.unpack_weapon(_gear) or parts != HeroGear.unpack_parts(_gear):
+	var paint: int = HeroGear.unpack_paint(value)
+	if index != HeroGear.unpack_weapon(_gear) or parts != HeroGear.unpack_parts(_gear) or paint != HeroGear.unpack_paint(_gear):
 		var weapon: WeaponData = Attachments.fit(HeroGear.WEAPONS[index], parts)
+		weapon.paint = paint
 		_blaster.set_weapon(weapon)
 		_view_model.set_weapon(weapon)
 		gun.set_weapon(weapon)

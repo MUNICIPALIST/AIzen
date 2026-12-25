@@ -88,6 +88,8 @@ extends Resource
 @export var is_pump: bool = false
 ## Обвесы, которые стоят сразу. Номера упакованы, см. Attachments.
 @export var parts: int = 0
+## Раскраска: номер из Paints.LIST.
+@export var paint: int = 0
 @export var beam_material: Material
 @export var beam_width: float = 1.0
 @export var flash_color: Color = Color(1.0, 0.3, 0.2)

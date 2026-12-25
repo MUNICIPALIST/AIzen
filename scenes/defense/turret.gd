@@ -245,6 +245,8 @@ func _is_good_target(body: CharacterBody3D) -> bool:
 	var distance: float = _aim.global_position.distance_to(point)
 	if distance > get_reach():
 		return false
+	if body is Robot and body.is_cloaked and distance > Robot.CLOAK_SIGHT:
+		return false
 	if kind == Kind.CRYO:
 		return true
 	if kind == Kind.MORTAR:

@@ -36,7 +36,7 @@ func _process(_delta: float) -> void:
 		_waiting += 1
 		if offer.is_empty():
 			_deal()
-	visible = not offer.is_empty() and waves.outcome == WaveManager.Outcome.NONE
+	visible = not offer.is_empty() and waves.outcome == WaveManager.Outcome.NONE and not ArmyPanel.is_window_open(get_tree())
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

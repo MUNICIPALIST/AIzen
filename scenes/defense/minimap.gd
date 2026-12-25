@@ -66,7 +66,7 @@ func _draw() -> void:
 		if fmod(_alerts.get(structure.get_instance_id(), 0.0), 0.4) > 0.2:
 			draw_arc(point, 9.0, 0.0, TAU, 16, Color.RED, 2.0)
 	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
-		if robot.health.is_alive():
+		if robot.health.is_alive() and not robot.is_cloaked:
 			var color: Color = FLYER if robot.is_flying else ENEMY
 			draw_circle(_to_map(robot.global_position), clampf(robot.bounty / 18.0, 2.0, 6.0), TURRET if robot.team == _team else color)
 	for hero: Player in get_tree().get_nodes_in_group("player"):

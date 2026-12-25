@@ -70,6 +70,10 @@ func _open(title: String, can_resume: bool) -> void:
 		_info.text += "\nЕсли не продолжить, скоро начнётся новый бой"
 	elif Network.is_online() and not can_resume:
 		_info.text += "\nНовый бой начнётся сам"
+	var tracker: ProgressTracker = get_tree().get_first_node_in_group("progress")
+	%ProgressInfo.visible = tracker != null
+	if tracker:
+		%ProgressInfo.text = tracker.get_report(not can_resume)
 	_resume_button.visible = can_resume
 	_restart_button.visible = not Network.is_online()
 	show()

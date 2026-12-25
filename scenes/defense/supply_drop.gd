@@ -123,6 +123,7 @@ func _finish(is_taken: bool) -> void:
 		# Кто был рядом, получает ещё и полный магазин.
 		if hero and hero.global_position.distance_to(global_position) < RADIUS + 1.0:
 			hero.gun.give(999)
+			get_tree().call_group("progress", "count", "supplies")
 		get_tree().call_group("hud", "show_news", "Груз наш: +%d кредитов" % reward, COLOR)
 		Debris.throw_plates(self, global_position + Vector3.UP, 5, 0.5, Color(0.72, 0.4, 0.06), Vector3.UP * 3.0)
 	elif _pod:

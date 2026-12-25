@@ -22,6 +22,7 @@ const ABILITY_TAB: String = "Способность Q"
 func _ready() -> void:
 	add_to_group("player_ui")
 	%Window.hide()
+	%Window.add_to_group("menu_window")
 	for group: String in HeroSkills.GROUPS:
 		_add_group(group)
 	_add_tab(ABILITY_TAB, %Right)

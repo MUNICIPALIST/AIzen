@@ -21,6 +21,7 @@ const TIPS: Array[String] = [
 	"Подрывник бежит прямо на тебя. Собьёшь его в толпе — взорвутся все.",
 	"Красный круг на земле? Сейчас туда упадёт снаряд, отбегай.",
 	"Щит реактора продаётся в магазине (B) и защищает всех, кто стоит внутри.",
+	"Каждый день три новых задания. Они на кнопке с твоим уровнем в главном меню.",
 	"Мало здоровья? Встань на зелёную ремонтную станцию.",
 ]
 ## Насколько картинка больше экрана: запас, чтобы она могла плавно двигаться.
@@ -71,6 +72,9 @@ func _ready() -> void:
 	%SettingsButton.pressed.connect(%SettingsPanel.open)
 	%ControlsButton.pressed.connect(%ControlsPanel.show)
 	%CreditsButton.pressed.connect(%CreditsPanel.show)
+	%ProgressButton.pressed.connect(%ProgressPanel.open)
+	%ProgressPanel.closed.connect(_show_progress)
+	_show_progress()
 	_skip_button.pressed.connect(_skip_update)
 	_add_levels()
 	%Nickname.text = GameSettings.nickname
@@ -165,6 +169,14 @@ func _set_level(level: int) -> void:
 	Difficulty.level = level
 	GameSettings.difficulty = level
 	_levels[level].button_pressed = true
+
+
+## Уровень и задания на кнопке справа сверху.
+func _show_progress() -> void:
+	Progress.load_file()
+	%ProgressButton.text = "Уровень %d · %s\nЗадания дня: %d из %d" % [Progress.get_level(), Progress.get_title(), Progress.get_done_quests(), Progress.QUESTS_PER_DAY]
+	%LevelBar.max_value = Progress.get_need(Progress.get_level())
+	%LevelBar.value = Progress.get_level_xp()
 
 
 func _set_team(team: int) -> void:

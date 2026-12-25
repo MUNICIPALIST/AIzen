@@ -65,13 +65,18 @@ static func get_price(item: String, owned: int) -> int:
 
 
 ## Упаковывает снаряжение в одно число, чтобы передать по сети.
-static func pack(weapon: int, levels: Dictionary[String, int], parts: int = 0) -> int:
-	return weapon | levels.armor << 4 | levels.speed << 6 | levels.regen << 8 | parts << 9
+static func pack(weapon: int, levels: Dictionary[String, int], parts: int = 0, paint: int = 0) -> int:
+	return weapon | levels.armor << 4 | levels.speed << 6 | levels.regen << 8 | parts << 9 | paint << 23
 
 
 ## Обвесы оружия, которое сейчас в руках.
 static func unpack_parts(value: int) -> int:
 	return value >> 9 & 0x3FFF
+
+
+## Раскраска оружия, см. Paints.
+static func unpack_paint(value: int) -> int:
+	return value >> 23 & 15
 
 
 static func unpack_weapon(value: int) -> int:
@@ -115,6 +120,7 @@ static func hold(skeleton: Skeleton3D, weapon: WeaponData) -> void:
 		child.queue_free()
 	var model: Node3D = weapon.model.instantiate()
 	Attachments.dress(model, weapon)
+	Paints.apply(model, weapon.paint)
 	model.transform = aim.get_gun_in_hand()
 	mount.add_child(model)
 

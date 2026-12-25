@@ -37,7 +37,17 @@ func watch(hero: Player) -> void:
 	%TeamLabel.modulate = Team.COLORS[hero.team]
 
 
+## Открыт ли магазин, верстак или прокачка. Тогда лишние панели прячем,
+## иначе они рисуются поверх окна.
+static func is_window_open(tree: SceneTree) -> bool:
+	for window: Control in tree.get_nodes_in_group("menu_window"):
+		if window.is_visible_in_tree():
+			return true
+	return false
+
+
 func _process(_delta: float) -> void:
+	visible = not is_window_open(get_tree())
 	if _hero == null:
 		return
 	%FoeBar.max_value = _foe_core.health.maximum

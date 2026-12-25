@@ -231,6 +231,21 @@ theme_override_font_sizes/font_size = 24
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="Reward" type="Label" parent="."]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -380.0
+offset_top = 96.0
+offset_right = 380.0
+offset_bottom = 126.0
+grow_horizontal = 2
+modulate = Color(1, 0.84, 0.45, 0)
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 19
+horizontal_alignment = 1
+
 [node name="WaveSound" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("snd_ui_wave")
 volume_db = -10.0

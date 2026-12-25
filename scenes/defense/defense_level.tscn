@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scenes/defense/progress_tracker.gd" id="tracker"]
 [ext_resource type="Script" path="res://scenes/defense/battle_sound.gd" id="battle_sound"]
 [ext_resource type="PackedScene" path="res://scenes/defense/boon_menu.tscn" id="boon_menu"]
 [ext_resource type="PackedScene" path="res://scenes/defense/weather.tscn" id="weather"]
@@ -2290,13 +2291,17 @@ wind = NodePath("../Wind")
 [node name="BoonMenu" parent="." node_paths=PackedStringArray("waves") instance=ExtResource("boon_menu")]
 waves = NodePath("../WaveManager")
 
+[node name="ProgressTracker" type="Node" parent="." node_paths=PackedStringArray("waves")]
+script = ExtResource("tracker")
+waves = NodePath("../WaveManager")
+
 [node name="Heroes" type="Node3D" parent="."]
 
 [node name="HeroSpawner" type="MultiplayerSpawner" parent="."]
 spawn_path = NodePath("../Heroes")
 
 [node name="RobotSpawner" type="MultiplayerSpawner" parent="."]
-_spawnable_scenes = PackedStringArray("res://scenes/enemies/robot.tscn", "res://scenes/enemies/spider.tscn", "res://scenes/enemies/drone.tscn", "res://scenes/enemies/strider.tscn", "res://scenes/enemies/boss.tscn", "res://scenes/enemies/bomber.tscn")
+_spawnable_scenes = PackedStringArray("res://scenes/enemies/robot.tscn", "res://scenes/enemies/spider.tscn", "res://scenes/enemies/drone.tscn", "res://scenes/enemies/strider.tscn", "res://scenes/enemies/boss.tscn", "res://scenes/enemies/bomber.tscn", "res://scenes/enemies/sniper.tscn", "res://scenes/enemies/charger.tscn", "res://scenes/enemies/phantom.tscn", "res://scenes/enemies/oracle.tscn")
 spawn_path = NodePath("../Enemies")
 
 [node name="Session" type="Node" parent="." node_paths=PackedStringArray("waves", "spawner")]

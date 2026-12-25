@@ -28,6 +28,8 @@ enum Part { BODY, LEGS, LEFT_SHIELD, RIGHT_SHIELD, BLAST, BOSS_PARTS }
 ## Пауза между выстрелами в секундах.
 @export var attack_interval: float = 1.5
 @export var damage: int = 2
+## С какого расстояния в обороне бросает базу и идёт на героя.
+@export var hunt_range: float = AGGRO_RANGE
 ## Сколько кредитов дают за него в обороне.
 @export var bounty: int = 15
 ## На какую высоту целиться, чтобы попасть в середину.
@@ -64,11 +66,18 @@ const SIGHT_LAYERS: int = 1 | 8
 const SWITCH_DISTANCE: float = 2.0
 ## В режиме обороны робот отвлекается на героя только с такого расстояния.
 const AGGRO_RANGE: float = 10.0
+## Невидимого фантома башни замечают только так близко.
+const CLOAK_SIGHT: float = 7.0
 ## Признак для сети: робот вот-вот выстрелит.
 const FLAG_WARNING: int = 1
 ## Два бита для сети: какой это элитный моб.
 const ELITE_SHIFT: int = 1
 const FLAG_CRIPPLED: int = 8
+## Моба прикрывает щит оракула. И фантом сейчас невидим.
+const FLAG_WARD: int = 1 << 9
+const FLAG_CLOAK: int = 1 << 10
+## Какую часть урона пропускает щит оракула.
+const WARD_FACTOR: float = 0.5
 ## Два бита: какие щиты сбиты. У босса здесь четыре детали.
 const BROKEN_SHIFT: int = 4
 const SHIELD: PackedScene = preload("res://assets/models/robot/robot_shield.glb")
@@ -136,6 +145,10 @@ var _rest_color := Color(1.0, 0.75, 0.6, 0.0)
 var _rival: Robot
 var _next_search: int = 0
 var is_crippled: bool = false
+var is_cloaked: bool = false
+var is_warded: bool = false
+var _ward_time: float = 0.0
+var _ward_rest: float = 0.0
 ## Биты: какие щиты или детали уже сбиты.
 var broken: int = 0
 var _legs_damage: float = 0.0
@@ -197,6 +210,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_chill(delta)
 	_update_blind(delta)
+	_update_ward(delta)
 	if not Network.is_host():
 		_motion.follow(self, _visual, delta)
 		if elite != _motion.net_flags >> ELITE_SHIFT & 3:
@@ -238,6 +252,11 @@ func take_damage(amount: int) -> void:
 	if not Network.is_host():
 		_request_damage.rpc_id(1, amount)
 		return
+	if is_warded:
+		# Здоровье целое, поэтому половинки копим.
+		_ward_rest += amount * WARD_FACTOR
+		amount = floori(_ward_rest + 0.001)
+		_ward_rest = maxf(_ward_rest - amount, 0.0)
 	health.take_damage(amount)
 	# Если в робота попали, он знает, что герой рядом.
 	if state == State.IDLE:
@@ -246,7 +265,7 @@ func take_damage(amount: int) -> void:
 
 ## Всё мелкое, что товарищи должны увидеть, одним числом.
 func _get_flags(is_warning: bool) -> int:
-	return int(is_warning) | elite << ELITE_SHIFT | (FLAG_CRIPPLED if is_crippled else 0) | broken << BROKEN_SHIFT
+	return int(is_warning) | (FLAG_WARD if is_warded else 0) | (FLAG_CLOAK if is_cloaked else 0) | elite << ELITE_SHIFT | (FLAG_CRIPPLED if is_crippled else 0) | broken << BROKEN_SHIFT
 
 
 ## Во что именно попал луч: в ногу, в щит или в корпус.
@@ -421,6 +440,24 @@ func make_elite(kind: Elite) -> void:
 	Team.add_glow_ring(self, ELITE_COLORS[kind], clampf(aim_height * 0.8, 0.8, 2.4))
 
 
+## Оракул прикрывает щитом. Зовёт его каждые доли секунды, пока рядом.
+func ward(time: float) -> void:
+	_ward_time = time
+
+
+func _update_ward(delta: float) -> void:
+	_ward_time -= delta
+	var now: bool = _ward_time > 0.0 if Network.is_host() else _motion.net_flags & FLAG_WARD != 0
+	if now == is_warded:
+		return
+	is_warded = now
+	_ward_rest = 0.0
+	# Голубая плёнка: видно, что стрелять в него почти бесполезно.
+	_rest_color = Color(0.2, 0.7, 1.0, 0.2) if now else Color(ELITE_COLORS[elite], 0.14 if elite != Elite.NONE else 0.0)
+	if _chill_time <= 0.0 and _blind_time <= 0.0:
+		_flash_material.albedo_color = _rest_color
+
+
 ## Ослепляет на время: моб не ходит и не стреляет.
 func blind(time: float) -> void:
 	_blind_time = time
@@ -486,7 +523,7 @@ func _choose_target() -> void:
 		_target = rival
 		return
 	# Далёкий герой не отвлекает от базы.
-	if goal and (best == null or best_distance > AGGRO_RANGE):
+	if goal and (best == null or best_distance > hunt_range):
 		_target = _find_structure()
 		return
 	_target = best

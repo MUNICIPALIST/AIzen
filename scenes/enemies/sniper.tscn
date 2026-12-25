@@ -1,0 +1,162 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/enemies/sniper.gd" id="1_robot"]
+[ext_resource type="Script" path="res://scripts/health.gd" id="2_health"]
+[ext_resource type="PackedScene" path="res://assets/models/monsters/sniper.glb" id="3_model"]
+[ext_resource type="AnimationLibrary" path="res://assets/models/monsters/sniper_moves.res" id="moves"]
+[ext_resource type="Script" path="res://scenes/enemies/robot_hitbox.gd" id="5_hitbox"]
+[ext_resource type="Script" path="res://scripts/net_motion.gd" id="6_motion"]
+[ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_motion.tres" id="7_motion"]
+[ext_resource type="SceneReplicationConfig" path="res://scenes/net/net_health.tres" id="8_health"]
+[ext_resource type="AudioStream" path="res://assets/audio/robot_walk.wav" id="snd_robot_walk"]
+[ext_resource type="AudioStream" path="res://assets/audio/robot_charge.wav" id="snd_robot_charge"]
+[ext_resource type="AudioStream" path="res://assets/audio/robot_shoot.wav" id="snd_robot_shoot"]
+[ext_resource type="AudioStream" path="res://assets/audio/robot_hit.wav" id="snd_robot_hit"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_robot"]
+radius = 0.5
+height = 2.2
+
+[sub_resource type="BoxShape3D" id="hit0"]
+size = Vector3(1.05, 0.75, 0.6)
+
+[sub_resource type="BoxShape3D" id="hit1"]
+size = Vector3(0.75, 1.3, 0.55)
+
+[sub_resource type="BoxShape3D" id="hit2"]
+size = Vector3(0.42, 0.42, 0.55)
+
+[sub_resource type="BoxShape3D" id="hit3"]
+size = Vector3(0.2, 0.25, 1.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_charge"]
+albedo_color = Color(0, 0, 0, 1)
+emission_enabled = true
+emission = Color(1, 0.05, 0.03, 1)
+emission_energy_multiplier = 6.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_charge"]
+material = SubResource("StandardMaterial3D_charge")
+radius = 0.16
+height = 0.32
+
+[sub_resource type="AudioStreamRandomizer" id="Randomizer_robot_shoot"]
+random_pitch = 1.08
+streams_count = 1
+stream_0/stream = ExtResource("snd_robot_shoot")
+
+[sub_resource type="AudioStreamRandomizer" id="Randomizer_robot_hit"]
+random_pitch = 1.12
+streams_count = 1
+stream_0/stream = ExtResource("snd_robot_hit")
+
+[node name="Sniper" type="CharacterBody3D" groups=["enemies"]]
+collision_layer = 2
+collision_mask = 11
+script = ExtResource("1_robot")
+walk_speed = 3.6
+turn_speed = 7.0
+sight_range = 45.0
+attack_range = 38.0
+attack_interval = 2.4
+damage = 6
+bounty = 32
+aim_height = 1.6
+hunt_range = 44.0
+walk_clip_speed = 2.2
+head_point = Vector3(0, 2.13, -0.12)
+head_radius = 0.27
+limb_height = 1.15
+body_half_width = 0.42
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1.1, 0)
+shape = SubResource("CapsuleShape3D_robot")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("2_health")
+maximum = 9
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.6
+target_desired_distance = 1.5
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="Model" parent="Visual" instance=ExtResource("3_model")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Visual/Model"]
+libraries/ = ExtResource("moves")
+
+[node name="Hitbox" type="AnimatableBody3D" parent="Visual" node_paths=PackedStringArray("robot")]
+collision_layer = 4
+collision_mask = 0
+sync_to_physics = false
+script = ExtResource("5_hitbox")
+robot = NodePath("../..")
+
+[node name="Shape1" type="CollisionShape3D" parent="Visual/Hitbox"]
+position = Vector3(0, 1.75, 0)
+shape = SubResource("hit0")
+
+[node name="Shape2" type="CollisionShape3D" parent="Visual/Hitbox"]
+position = Vector3(0, 0.65, 0)
+shape = SubResource("hit1")
+
+[node name="Shape3" type="CollisionShape3D" parent="Visual/Hitbox"]
+position = Vector3(0, 2.12, -0.05)
+shape = SubResource("hit2")
+
+[node name="Shape4" type="CollisionShape3D" parent="Visual/Hitbox"]
+position = Vector3(0.45, 1.78, -1)
+shape = SubResource("hit3")
+
+[node name="Muzzle" type="Marker3D" parent="Visual"]
+position = Vector3(0.45, 1.75, -1.75)
+
+[node name="Charge" type="MeshInstance3D" parent="Visual/Muzzle"]
+visible = false
+cast_shadow = 0
+mesh = SubResource("SphereMesh_charge")
+
+[node name="Motion" type="MultiplayerSynchronizer" parent="."]
+replication_interval = 0.033
+replication_config = ExtResource("7_motion")
+script = ExtResource("6_motion")
+
+[node name="HealthSync" type="MultiplayerSynchronizer" parent="."]
+replication_config = ExtResource("8_health")
+
+[node name="WalkSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("snd_robot_walk")
+volume_db = -6.0
+pitch_scale = 1
+bus = &"SFX"
+unit_size = 5.0
+max_distance = 30.0
+
+[node name="ChargeSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("snd_robot_charge")
+pitch_scale = 0.8
+volume_db = -4.0
+bus = &"SFX"
+unit_size = 10.0
+max_distance = 70.0
+
+[node name="ShotSound" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Randomizer_robot_shoot")
+pitch_scale = 1
+volume_db = -6.0
+max_polyphony = 2
+bus = &"SFX"
+unit_size = 10.0
+max_distance = 70.0
+
+[node name="HitSound" type="AudioStreamPlayer3D" parent="."]
+stream = SubResource("Randomizer_robot_hit")
+volume_db = -8.0
+max_polyphony = 3
+bus = &"SFX"
+unit_size = 10.0
+max_distance = 70.0
