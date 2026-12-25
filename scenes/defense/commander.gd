@@ -61,6 +61,9 @@ func _ready() -> void:
 	HudLayout.bind("map", [$UI/Minimap])
 	HudLayout.bind("tips", [%Hint])
 	add_to_group("commander")
+	var instruments := RoverView.new()
+	instruments.add_to_group("rover_view")
+	$UI.add_child(instruments)
 	add_to_group("player_ui")
 	for kind: Turret.Kind in Turret.NAMES:
 		_add_build_button(kind)
@@ -366,6 +369,10 @@ func _interact() -> void:
 	elif mode == Mode.COMMAND:
 		if _pad and _pad.turret:
 			_use_turret(_pad.turret)
+	elif _hero.vehicle:
+		_hero.vehicle.request_exit()
+	elif Rover.find_near(_hero):
+		Rover.find_near(_hero).request_enter()
 	else:
 		_use_turret(_find_near_turret())
 
@@ -385,7 +392,7 @@ func _is_turret_lost() -> bool:
 
 ## Башня, до которой герой может дотянуться.
 func _find_near_turret() -> Turret:
-	if not _hero.health.is_alive():
+	if not _hero.health.is_alive() or _hero.vehicle:
 		return null
 	for turret: Turret in get_tree().get_nodes_in_group("turrets"):
 		if turret.team == _hero.team and turret.global_position.distance_to(_hero.global_position) < USE_DISTANCE:
@@ -472,7 +479,11 @@ func _update_labels() -> void:
 	match mode:
 		Mode.HERO:
 			text = "Tab — командир    V — вид    Ctrl — сесть    Z — лечь" if is_full else ""
-			if _find_near_turret():
+			if _hero.vehicle:
+				text = "E — выйти     Shift — форсаж     Пробел — занос"
+			elif Rover.find_near(_hero):
+				text = "E — сесть в машину     " + text
+			elif _find_near_turret():
 				text = "E — сесть за башню     " + text
 			if not _hero.health.is_alive():
 				text = "Герой вернётся через %d с" % ceili(_return_time) + ("     Tab — командир" if is_full else "")

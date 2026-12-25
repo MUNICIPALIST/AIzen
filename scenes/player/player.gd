@@ -150,6 +150,10 @@ var _fall_time: float = 0.0
 var _has_got_up: bool = false
 ## Пока больше нуля, герой летит в рывке.
 var dash_time: float = 0.0
+## Машина, за рулём которой герой. Пусто — идёт пешком.
+var vehicle: Rover
+var _walk_shape: CapsuleShape3D
+var _last_fall: float = 0.0
 var regen_wait: float = 0.0
 ## Крюк: куда он тянет и сколько секунд ещё может тянуть.
 var _hook_point: Vector3
@@ -272,7 +276,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_view") and _is_controlled:
 		is_first_person = not is_first_person
 		_apply_view()
-	elif event.is_action_pressed("reload") and _is_controlled:
+	elif event.is_action_pressed("reload") and _is_controlled and vehicle == null:
 		gun.reload()
 
 
@@ -289,7 +293,7 @@ func _process(delta: float) -> void:
 		var forward: Vector3 = -_camera_pivot.global_basis.z
 		_camera_pivot.global_position = body_position + Vector3.UP * eye_height + forward * eye_forward
 	else:
-		_camera_pivot.global_position = body_position + Vector3.UP * camera_height
+		_camera_pivot.global_position = body_position + Vector3.UP * (camera_height if vehicle == null else 2.7)
 	_update_camera_zoom(delta)
 	_update_recoil(delta)
 	_update_pointer()
@@ -309,6 +313,9 @@ func _physics_process(delta: float) -> void:
 		_publish()
 		return
 
+	if vehicle:
+		_drive(delta)
+		return
 	_is_aiming = _is_controlled and Input.is_action_pressed("aim") and not climb.is_active
 	_stance_time_left -= delta
 	gun.update(delta, _is_aiming, Vector2(velocity.x, velocity.z).length(), not is_on_floor(), is_crouching, _is_controlled and Input.is_action_pressed("sprint"), is_prone)
@@ -344,6 +351,105 @@ func _physics_process(delta: float) -> void:
 	_publish()
 
 
+## За рулём герой не ходит и не стреляет сам: этим занята машина.
+func _drive(delta: float) -> void:
+	vehicle.drive(self, delta)
+	_turn_wide_body()
+	var before: Vector3 = velocity
+	_last_fall = maxf(-velocity.y, 0.0) if not is_on_floor() else _last_fall
+	move_and_slide()
+	vehicle.after_move(self, before, delta)
+	if vehicle and global_position.y < FALL_LIMIT:
+		respawn()
+	_publish()
+
+
+## Садится в машину: тело становится длинным, как она, а сам герой не виден.
+func board(rover: Rover) -> void:
+	climb.stop()
+	moves.stop()
+	jet.stop()
+	set_prone(false)
+	set_crouching(false)
+	dash_time = 0.0
+	_hook_time = 0.0
+	_is_aiming = false
+	vehicle = rover
+	_walk_shape = _collision.shape
+	var body := CapsuleShape3D.new()
+	body.radius = 0.95
+	body.height = 3.5
+	_collision.shape = body
+	_visual.rotation.y = rover.global_rotation.y
+	_turn_wide_body()
+	# Врагов машина сбивает, а не упирается в них.
+	set_collision_mask_value(2, false)
+	set_collision_mask_value(5, false)
+	_visual.hide()
+	_view_model.hide()
+	_pointer.hide()
+	_name_label.position.y = _label_height + 0.9
+	if is_local:
+		teleport(rover.global_position + Vector3.UP * 0.05)
+		_camera_pivot.rotation.y = _visual.rotation.y
+		_spring_arm.rotation.x = -0.12
+		_apply_view()
+		get_tree().call_group("rover_view", "show_rover", rover)
+
+
+## Выходит из машины. Становится там, где есть место.
+func leave_vehicle() -> void:
+	if vehicle == null:
+		return
+	vehicle = null
+	_collision.shape = _walk_shape
+	_collision.rotation = Vector3.ZERO
+	_resize_body()
+	set_collision_mask_value(2, true)
+	set_collision_mask_value(5, true)
+	_visual.visible = not (is_hidden and _is_foe())
+	if is_local:
+		teleport(_find_exit())
+		_apply_view()
+		_wait_for_trigger_release = true
+		get_tree().call_group("rover_view", "show_rover", null)
+
+
+## Слева, справа, сзади, спереди, а если тесно — на крышу.
+func _find_exit() -> Vector3:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _walk_shape
+	query.exclude = [get_rid()]
+	query.collision_mask = WORLD_LAYER | HERO_LAYER
+	for side: Vector3 in [Vector3(-2.1, 0, 0), Vector3(2.1, 0, 0), Vector3(0, 0, 3.0), Vector3(0, 0, -3.0)]:
+		var place: Vector3 = global_position + side.rotated(Vector3.UP, _visual.rotation.y) + Vector3.UP * 0.15
+		query.transform.origin = place + Vector3.UP * (_stand_height / 2.0 + 0.05)
+		# За стену не выходим.
+		var wall := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.2, place + Vector3.UP * 1.2, WORLD_LAYER)
+		if get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty() and get_world_3d().direct_space_state.intersect_ray(wall).is_empty():
+			return place
+	return global_position + Vector3.UP * 2.0
+
+
+## Лежачая капсула длиной с машину поворачивается вместе с ней.
+func _turn_wide_body() -> void:
+	_collision.position = Vector3.UP * 1.0
+	_collision.rotation = Vector3(PI / 2.0, _visual.rotation.y, 0.0)
+
+
+func get_body_yaw() -> float:
+	return _visual.rotation.y
+
+
+func set_body_yaw(value: float) -> void:
+	_visual.rotation.y = value
+
+
+## С какой скоростью падал в последний раз.
+func get_last_fall() -> float:
+	return _last_fall
+
+
 ## Залезание: в воздухе у стены и с нажатым движением к ней. Пока лезем,
 ## обычное движение и стрельба не работают. Возвращает true, если лезем.
 func _update_climb(delta: float) -> bool:
@@ -373,6 +479,9 @@ func _update_climb(delta: float) -> bool:
 func _follow_network(delta: float) -> void:
 	_motion.follow(self, _visual, delta)
 	if not health.is_alive():
+		return
+	if vehicle:
+		_turn_wide_body()
 		return
 	var local_velocity: Vector3 = _visual.global_basis.inverse() * velocity
 	var on_floor: bool = _motion.net_flags & FLAG_ON_FLOOR
@@ -406,7 +515,7 @@ func _publish() -> void:
 	if not Network.is_online():
 		return
 	var flags: int = FLAG_ON_FLOOR if is_on_floor() else 0
-	if _is_in_combat_stance():
+	if vehicle == null and _is_in_combat_stance():
 		flags |= FLAG_COMBAT
 	if is_hidden:
 		flags |= FLAG_HIDDEN
@@ -459,6 +568,10 @@ func get_title() -> String:
 
 ## Уменьшает урон на защиту. Здоровье целое, поэтому дробную часть копим.
 func _hurt(amount: int, source: int, by: String = "") -> void:
+	if vehicle:
+		# Пока машина цела, весь урон достаётся ей.
+		vehicle.hurt(amount)
+		return
 	var defense: float = 0.0
 	if source == Source.SHOT:
 		defense = HeroSkills.get_bonus(skills, "shot_defense")
@@ -933,7 +1046,7 @@ func is_controlled() -> bool:
 ## Смотрим ли глазами героя: такой вид выбран или подняли прицел с кратностью.
 ## Сбитого героя всегда видно со стороны.
 func is_in_eyes() -> bool:
-	return health.is_alive() and (is_first_person or (_blaster.weapon.zoom > 0.0 and gun.aim > 0.25))
+	return vehicle == null and health.is_alive() and (is_first_person or (_blaster.weapon.zoom > 0.0 and gun.aim > 0.25))
 
 
 ## Отдача поворачивает камеру, а сильная оптика ещё и чуть плывёт.
@@ -1006,6 +1119,14 @@ func _update_camera_zoom(delta: float) -> void:
 	if not health.is_alive():
 		_circle_fallen(delta)
 		return
+	if vehicle:
+		_view_model.hide()
+		_camera.attributes = null
+		var part: float = vehicle.get_speed() / Rover.BOOST_SPEED
+		_spring_arm.spring_length = lerpf(_spring_arm.spring_length, 6.6 + part * 1.6, weight * 0.4)
+		_spring_arm.position.x = lerpf(_spring_arm.position.x, 0.0, weight)
+		_camera.fov = lerpf(_camera.fov, camera_fov + part * 16.0, weight * 0.5)
+		return
 	var is_scoped: bool = _blaster.weapon.zoom > 0.0
 	# В окуляр ×4 и ×8 пушка не видна: вместо неё рисуется сам прицел.
 	_view_model.visible = is_in_eyes() and not is_looking_through_scope()
@@ -1052,7 +1173,7 @@ func _circle_fallen(delta: float) -> void:
 
 ## Лазерная точка: красное пятно там, куда смотрит прицел. Видит её только хозяин.
 func _update_pointer() -> void:
-	var is_on: bool = _blaster.weapon.has_pointer and health.is_alive() and not gun.is_reloading() and _camera.current
+	var is_on: bool = _blaster.weapon.has_pointer and vehicle == null and health.is_alive() and not gun.is_reloading() and _camera.current
 	_pointer.visible = is_on
 	if not is_on:
 		return

@@ -82,11 +82,11 @@ func _process(_delta: float) -> void:
 		return
 	_show_prey()
 	var arsenal: Arsenal = get_tree().get_first_node_in_group("arsenal")
-	$Back/WeaponPanel.visible = arsenal != null and arsenal.is_bar_visible()
+	$Back/WeaponPanel.visible = arsenal != null and arsenal.is_bar_visible() and _hero.vehicle == null
 	var ammo: int = _hero.gun.get_ammo()
 	var magazine: int = _hero.get_weapon().magazine
 	var label: Label = $Crosshair/AmmoLabel
-	label.visible = _hero.health.is_alive()
+	label.visible = _hero.health.is_alive() and _hero.vehicle == null
 	# Подробный экран выше: в нём ещё и клавиши.
 	var top: float = -226.0 if HudLayout.is_full else -124.0
 	label.offset_top = top
@@ -102,7 +102,7 @@ func _process(_delta: float) -> void:
 
 func _show_prey() -> void:
 	var prey: Robot = null
-	if _hero.health.is_alive() and _hero.is_controlled() and _hero.moves.kind != HeroMoves.Kind.FINISH:
+	if _hero.health.is_alive() and _hero.is_controlled() and _hero.vehicle == null and _hero.moves.kind != HeroMoves.Kind.FINISH:
 		prey = _hero.moves.find_prey()
 	_finish_label.visible = prey != null
 	if prey:

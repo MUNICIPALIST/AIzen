@@ -153,7 +153,7 @@ func _get_power() -> float:
 
 
 func _can_use() -> bool:
-	return cooldown <= 0.0 and _hero.is_controlled() and _hero.health.is_alive()
+	return cooldown <= 0.0 and _hero.vehicle == null and _hero.is_controlled() and _hero.health.is_alive()
 
 
 func _physics_process(delta: float) -> void:

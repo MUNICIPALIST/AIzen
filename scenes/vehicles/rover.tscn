@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/vehicles/rover.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/rover.glb" id="2"]
+[ext_resource type="AudioStream" path="res://assets/audio/rover_engine.wav" id="3"]
+[ext_resource type="AudioStream" path="res://assets/audio/rover_shoot.wav" id="4"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(2.3, 1.5, 3.9)
+
+[node name="Rover" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 16
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 0.8, 0)
+shape = SubResource("shape")
+
+[node name="Engine" type="AudioStreamPlayer3D" parent="."]
+position = Vector3(0, 0.8, 0)
+stream = ExtResource("3")
+volume_db = -9.0
+unit_size = 7.0
+max_distance = 90.0
+bus = &"SFX"
+
+[node name="Shot" type="AudioStreamPlayer3D" parent="."]
+position = Vector3(0, 1.9, 0)
+stream = ExtResource("4")
+volume_db = -5.0
+unit_size = 12.0
+max_polyphony = 3
+bus = &"SFX"

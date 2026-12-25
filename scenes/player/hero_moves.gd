@@ -106,7 +106,7 @@ func _get_input() -> Vector3:
 
 
 func _try_start() -> void:
-	if not _hero.is_controlled() or _hero.is_prone:
+	if not _hero.is_controlled() or _hero.is_prone or _hero.vehicle:
 		return
 	var flat: Vector3 = _hero.velocity * Vector3(1, 0, 1)
 	var wish: Vector3 = _get_input()

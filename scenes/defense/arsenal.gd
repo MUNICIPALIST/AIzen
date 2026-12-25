@@ -79,7 +79,7 @@ func is_bar_visible() -> bool:
 
 func _process(delta: float) -> void:
 	_grenade_time = maxf(_grenade_time - delta, 0.0)
-	%Bar.visible = _hero != null and commander.mode == Commander.Mode.HERO and _hero.health.is_alive() and not %Shop.visible
+	%Bar.visible = _hero != null and commander.mode == Commander.Mode.HERO and _hero.health.is_alive() and _hero.vehicle == null and not %Shop.visible
 	if %Bar.visible:
 		_update_bar()
 
@@ -99,7 +99,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("shop") and commander.is_controlled() and commander.mode != Commander.Mode.TURRET:
 		open_shop()
 		return
-	if not _hero.is_controlled() or not _hero.health.is_alive():
+	if not _hero.is_controlled() or not _hero.health.is_alive() or _hero.vehicle:
 		return
 	# С Alt те же цифры нанимают бойцов, см. ArmyPanel.
 	for i in 0 if event is InputEventKey and event.alt_pressed else HeroGear.WEAPONS.size():

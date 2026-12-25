@@ -210,6 +210,7 @@ func hero_joined(hero: Player) -> void:
 		for cover: Node in get_tree().get_nodes_in_group("navigation_source"):
 			if cover is Cover and cover.stage > 0:
 				cover.set_stage.rpc_id(hero.peer_id, cover.stage)
+		get_tree().call_group("rovers", "tell", hero.peer_id)
 		if get_tree().get_nodes_in_group("player").size() > 1:
 			credits += credits_per_teammate
 
@@ -784,6 +785,7 @@ func stop_match() -> void:
 	_sites.clear()
 	if _raids:
 		_raids.reset()
+	get_tree().call_group("rovers", "reset")
 	get_tree().call_group("supplies", "queue_free")
 	get_tree().call_group("missions", "queue_free")
 	for home: Structure in get_cores():

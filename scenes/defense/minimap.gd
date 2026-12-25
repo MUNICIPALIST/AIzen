@@ -82,6 +82,9 @@ func _draw() -> void:
 		if robot.health.is_alive() and not robot.is_cloaked:
 			var color: Color = FLYER if robot.is_flying else ENEMY
 			draw_circle(_to_map(robot.global_position), clampf(robot.bounty / 18.0, 2.0, 6.0), TURRET if robot.team == _team else color)
+	for rover: Rover in get_tree().get_nodes_in_group("rovers"):
+		if rover.driver == 0 and not rover.is_broken:
+			draw_rect(Rect2(_to_map(rover.global_position) - Vector2(3.5, 3.5), Vector2(7, 7)), Color(1.0, 0.65, 0.2))
 	# Цель задания: ромб, который пульсирует.
 	for mission: Mission in get_tree().get_nodes_in_group("missions"):
 		if mission.is_active():

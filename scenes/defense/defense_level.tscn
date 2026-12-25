@@ -69,6 +69,7 @@
 [ext_resource type="PackedScene" path="res://scenes/buildings/warehouse.tscn" id="b_warehouse"]
 [ext_resource type="PackedScene" path="res://scenes/buildings/command.tscn" id="b_command"]
 [ext_resource type="PackedScene" path="res://scenes/buildings/post.tscn" id="b_post"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/rover.tscn" id="rover"]
 
 [sub_resource type="BoxShape3D" id="bound"]
 size = Vector3(63, 80, 1)
@@ -2788,6 +2789,12 @@ navigation_mesh = SubResource("NavigationMesh_level")
 script = ExtResource("nav")
 
 [node name="Enemies" type="Node3D" parent="."]
+
+[node name="Rover1" parent="." instance=ExtResource("rover")]
+transform = Transform3D(-0.96598, 0, -0.25862, 0, 1, 0, 0.25862, 0, -0.96598, 3.9, 0, 14.5)
+
+[node name="Rover2" parent="." instance=ExtResource("rover")]
+transform = Transform3D(0.25785, 0, 0.96618, 0, 1, 0, -0.96618, 0, 0.25785, -14.5, 0, -3.9)
 
 [node name="WaveManager" type="Node3D" parent="." node_paths=PackedStringArray("core", "towers", "enemies") groups=["wave_manager"]]
 script = ExtResource("waves")
