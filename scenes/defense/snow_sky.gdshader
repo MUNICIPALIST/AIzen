@@ -1,4 +1,5 @@
-// Морозный рассвет: тёплая полоса у горизонта, горы, облака и бледная планета.
+// Небо: полоса у горизонта, облака, планета, а внизу горы, столовые скалы
+// пустыни или ночной город. Одно плавно переходит в другое.
 shader_type sky;
 
 uniform vec3 zenith : source_color = vec3(0.12, 0.24, 0.46);
@@ -6,6 +7,10 @@ uniform vec3 middle : source_color = vec3(0.42, 0.56, 0.74);
 uniform vec3 glow : source_color = vec3(1.0, 0.62, 0.38);
 uniform vec3 clouds : source_color = vec3(0.82, 0.86, 0.94);
 uniform vec3 mountains : source_color = vec3(0.36, 0.46, 0.62);
+// Сколько на горизонте пустыни, города и дыма войны.
+uniform float mesas = 0.0;
+uniform float city = 0.0;
+uniform float smoke = 0.0;
 uniform vec3 planet_direction = vec3(0.5, 0.4, -0.76);
 
 float hash(vec2 p) {
@@ -35,6 +40,22 @@ float peaks(vec2 p) {
 		size *= 0.48;
 	}
 	return sum;
+}
+
+// Высота горизонта: острые горы, плоские скалы или крыши домов.
+float skyline(vec2 ring, float angle, float row) {
+	float top = 0.05 - row * 0.014 + (0.15 - row * 0.025) * peaks(ring * (3.2 + row * 2.3) + row * 13.7);
+	if (mesas > 0.0) {
+		float n = noise(ring * (5.0 + row * 3.0) + row * 9.1);
+		float flat_top = 0.035 + smoothstep(0.52, 0.58, n) * (0.1 - row * 0.02) + smoothstep(0.7, 0.73, n) * 0.035 + noise(ring * 40.0) * 0.008;
+		top = mix(top, flat_top, mesas);
+	}
+	if (city > 0.0) {
+		float cell = floor(angle * (22.0 + row * 9.0) + row * 5.0);
+		float tall = hash(vec2(cell, row + 3.0));
+		top = mix(top, 0.05 + tall * tall * (0.21 - row * 0.045) + noise(ring * 3.0 + row) * 0.05, city);
+	}
+	return top;
 }
 
 void sky() {
@@ -68,21 +89,44 @@ void sky() {
 		vec2 ring = vec2(cos(angle), sin(angle));
 		for (int i = 0; i < 3; i++) {
 			float row = float(i);
-			float top = 0.05 - row * 0.014 + (0.15 - row * 0.025) * peaks(ring * (3.2 + row * 2.3) + row * 13.7);
+			float top = skyline(ring, angle, row);
 			float mask = smoothstep(top + 0.0025, top, d.y);
 			if (mask <= 0.0) {
 				continue;
 			}
 			// Склон светлый с той стороны, где солнце: сравниваем высоту рядом.
 			vec2 aside = vec2(cos(angle + 0.012), sin(angle + 0.012));
-			float next = 0.05 - row * 0.014 + (0.15 - row * 0.025) * peaks(aside * (3.2 + row * 2.3) + row * 13.7);
+			float next = skyline(aside, angle + 0.012, row);
 			float grain = peaks(vec2(angle * 26.0 + row * 5.0, d.y * 55.0 + peaks(ring * 9.0) * 3.0));
 			float lit = clamp(0.5 + (top - next) * 12.0 * sign(dot(LIGHT0_DIRECTION.xz, vec2(-ring.y, ring.x))) + (grain - 0.5) * 1.5, 0.0, 1.0);
 			float bare = smoothstep(0.5, 0.72, grain + (top - d.y) * 2.2);
 			vec3 white = mix(mountains * 0.72, mix(clouds, LIGHT0_COLOR, 0.25) * 0.95, lit);
 			vec3 slope = mix(white, mountains * (0.3 + 0.35 * lit), bare * 0.75);
+			// Слои песчаника.
+			slope = mix(slope, mountains * (0.55 + 0.35 * lit + 0.25 * sin(d.y * 240.0 + grain * 3.0)), mesas);
+			if (city > 0.0) {
+				vec2 grid = vec2(angle * (22.0 + row * 9.0) * 7.0, d.y * (230.0 - row * 30.0));
+				vec2 pane = abs(fract(grid) - 0.5);
+				float on = step(0.62, hash(floor(grid) + row * 31.0)) * step(max(pane.x, pane.y), 0.32);
+				vec3 lamp = mix(vec3(1.0, 0.62, 0.3), vec3(0.35, 0.75, 1.0), step(0.7, hash(floor(grid * 0.15) + 5.0)));
+				slope = mix(slope, mountains * 0.22 + lamp * on * (0.55 + row * 0.35), city);
+			}
 			float haze = 0.72 - row * 0.2 + smoothstep(0.06, 0.0, d.y) * 0.25;
 			color = mix(color, mix(slope, mix(middle, glow, 0.3 * to_sun), clamp(haze, 0.0, 1.0)), mask);
+		}
+	}
+	if (smoke > 0.0 && d.y > 0.0 && d.y < 0.6) {
+		// Столбы дыма над горами и отсветы дальних взрывов.
+		float angle = atan(d.z, d.x);
+		for (int i = 0; i < 4; i++) {
+			float lean = d.y * 0.35 + (fbm(vec2(d.y * 9.0 - TIME * 0.05, float(i) * 7.0)) - 0.5) * 0.25;
+			float away = abs(angle - (-2.6 + float(i) * 1.55 + lean));
+			float wide = 0.025 + d.y * 0.32;
+			float puff = fbm(vec2(angle * 16.0 - d.y * 5.0, d.y * 14.0 - TIME * 0.08));
+			color = mix(color, middle * 0.22, smoothstep(wide, 0.0, away) * smoothstep(0.28, 0.6, puff + 0.12) * smoothstep(0.6, 0.12, d.y) * 0.85 * smoke);
+			float beat = floor(TIME * 0.45 + float(i) * 0.31);
+			float flash = step(0.72, hash(vec2(beat, float(i)))) * exp(-fract(TIME * 0.45 + float(i) * 0.31) * 7.0);
+			color += vec3(1.0, 0.45, 0.15) * flash * exp(-away * 7.0 - d.y * 11.0) * 0.9 * smoke;
 		}
 	}
 	COLOR = color;

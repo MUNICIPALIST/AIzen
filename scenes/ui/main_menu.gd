@@ -77,6 +77,7 @@ func _ready() -> void:
 	_show_progress()
 	_skip_button.pressed.connect(_skip_update)
 	_add_levels()
+	_add_styles()
 	%Nickname.text = GameSettings.nickname
 	%Nickname.max_length = Nickname.MAX_LENGTH
 	%Nickname.text_changed.connect(func(text: String) -> void: GameSettings.nickname = Nickname.clean(text))
@@ -134,6 +135,7 @@ func _choose(card: Button, is_instant: bool = false) -> void:
 	_address.visible = card.has_online and %ServerButton.button_pressed
 	%TeamRow.visible = card.mode == "bases"
 	%LevelRow.modulate.a = 1.0 if card.mode != "arena" else 0.0
+	%StyleRow.modulate.a = 1.0 if card.mode != "arena" else 0.0
 	%Snow.visible = card.mode != "arena"
 	if _fade:
 		_fade.kill()
@@ -163,6 +165,21 @@ func _add_levels() -> void:
 		%LevelRow.add_child(button)
 		_levels.append(button)
 	_set_level(GameSettings.difficulty)
+
+
+## Стиль карты каждый выбирает себе: на бой он не влияет.
+func _add_styles() -> void:
+	var group := ButtonGroup.new()
+	for style: int in [StyleList.CHANGING, StyleList.SNOW, StyleList.WAR, StyleList.DESERT, StyleList.CITY]:
+		var button := Button.new()
+		button.text = StyleList.SHORT_TITLES[style]
+		button.tooltip_text = StyleList.TITLES[style]
+		button.toggle_mode = true
+		button.button_group = group
+		button.button_pressed = style == GameSettings.map_style
+		button.add_theme_font_size_override("font_size", 14)
+		button.pressed.connect(func() -> void: GameSettings.map_style = style)
+		%StyleRow.add_child(button)
 
 
 func _set_level(level: int) -> void:

@@ -36,6 +36,19 @@ func _ready() -> void:
 	%SettingsButton.pressed.connect(%SettingsPanel.open)
 	%ControlsButton.pressed.connect(%ControlsPanel.show)
 	_quit_button.pressed.connect(get_tree().quit)
+	%StyleButton.pressed.connect(_next_style)
+	_show_style()
+
+
+## Стили карты по кругу. Новый разойдётся по карте, когда закроешь меню.
+func _next_style() -> void:
+	GameSettings.map_style = (GameSettings.map_style + 1) % StyleList.TITLES.size()
+	GameSettings.save_file()
+	_show_style()
+
+
+func _show_style() -> void:
+	%StyleButton.text = "Карта: " + StyleList.TITLES[GameSettings.map_style]
 
 
 ## Наш герой вошёл в сетевую игру.
@@ -75,6 +88,7 @@ func _open(title: String, can_resume: bool) -> void:
 	if tracker:
 		%ProgressInfo.text = tracker.get_report(not can_resume)
 	_resume_button.visible = can_resume
+	%StyleButton.visible = get_tree().has_group("map_style") and can_resume
 	_restart_button.visible = not Network.is_online()
 	show()
 	_give_control(false)

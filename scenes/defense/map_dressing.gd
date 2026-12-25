@@ -27,6 +27,16 @@ const LOOKS: Dictionary[String, Array] = {
 	"t_steel": [Color(0.4, 0.42, 0.45), 0.9, 0.36, 0.7],
 	"t_accent": [Color(0.72, 0.4, 0.06), 0.1, 0.5, 1.2],
 	"t_orange": [Color(0.75, 0.28, 0.06), 0.1, 0.5, 1.2],
+	# Детали стилей карты (map_style.gd).
+	"trim": [Color(0.17, 0.18, 0.21), 0.1, 0.6, 0.6],
+	"t_rust": [Color(0.24, 0.12, 0.07), 0.35, 0.8, 1.2],
+	"t_green": [Color(0.2, 0.23, 0.13), 0.1, 0.6, 1.0],
+	"t_brass": [Color(0.6, 0.42, 0.16), 0.9, 0.35, 0.4],
+	"burnt": [Color(0.075, 0.065, 0.06), 0.2, 0.85, 0.7],
+	"wood": [Color(0.22, 0.16, 0.11), 0.0, 0.9, 0.2],
+	"cloth": [Color(0.42, 0.35, 0.23), 0.0, 0.95, 0.1],
+	"cloth_dark": [Color(0.03, 0.03, 0.035), 0.0, 0.4, 0.1],
+	"bone": [Color(0.75, 0.66, 0.52), 0.0, 0.8, 0.1],
 }
 ## Краска у разных построек разная, чтобы карта не была одного цвета.
 const PAINTS: Array[Color] = [
@@ -93,7 +103,7 @@ func refresh_graphics() -> void:
 		ground.set_shader_parameter("wet", Graphics.ICE_AMOUNT[Graphics.values.detail])
 	var detail: int = Graphics.values.detail
 	for thing: GeometryInstance3D in find_children("*", "GeometryInstance3D", false, false):
-		thing.visible = detail >= int(thing.get_meta("layer", 0))
+		thing.visible = detail >= int(thing.get_meta("layer", 0)) and not thing.get_meta("is_gone", false)
 		if not thing.has_meta("range"):
 			thing.set_meta("range", thing.visibility_range_end)
 		thing.visibility_range_end = thing.get_meta("range") * Graphics.get_detail_range()
@@ -120,14 +130,14 @@ func _wear(mesh: MeshInstance3D) -> void:
 		elif LOOKS.has(kind):
 			var own := material as StandardMaterial3D
 			var tint: Color = own.albedo_color if own and kind in ["t_accent", "t_orange"] else Color.BLACK
-			mesh.set_surface_override_material(i, _get_worn(kind, paint, tint))
+			mesh.set_surface_override_material(i, get_worn(kind, paint, tint))
 			is_changed = true
 	# Снег уже есть в самом материале: второй слой не нужен.
 	if is_changed:
 		mesh.material_overlay = null
 
 
-func _get_worn(kind: String, paint: int, own := Color.BLACK, snow: float = 1.0) -> ShaderMaterial:
+func get_worn(kind: String, paint: int, own := Color.BLACK, snow: float = 1.0) -> ShaderMaterial:
 	var key: String = "%s %d %s %.1f" % [kind, paint if kind == "t_paint" else 0, own, snow]
 	if not _materials.has(key):
 		var look: Array = LOOKS[kind]
@@ -135,12 +145,16 @@ func _get_worn(kind: String, paint: int, own := Color.BLACK, snow: float = 1.0) 
 		material.shader = WORN
 		material.set_shader_parameter("tint", PAINTS[paint] if kind == "t_paint" else look[0] if own == Color.BLACK else own.darkened(0.25))
 		material.set_shader_parameter("snow", snow)
+		# Стиль карты перекрашивает постройки, а мелочь почти не трогает.
+		material.set_shader_parameter("repaint_share", 1.0 if kind == "t_paint" else 0.25 if kind.begins_with("t_") else 0.0)
 		material.set_shader_parameter("metal", look[1])
 		material.set_shader_parameter("roughness", look[2])
 		material.set_shader_parameter("wear", look[3])
 		material.set_shader_parameter("mask_texture", MASK)
 		material.set_shader_parameter("normal_texture", NORMAL)
 		material.set_shader_parameter("snow_normal", SNOW_NORMAL)
+		# На ткани, кости и обгоревшей броне мелкие швы листов ни к чему.
+		material.set_shader_parameter("tile_size", 9.0 if kind in ["burnt", "bone", "wood", "cloth", "cloth_dark"] else 2.4)
 		_materials[key] = material
 	return _materials[key]
 
@@ -185,7 +199,7 @@ func _pile_snow(thing: Node3D) -> void:
 		for i in _random.randi_range(0, 2):
 			var out: Vector3 = basis * Vector3(_random.randf_range(-0.6, 0.6) * size.x, 0, signf(_random.randf() - 0.5) * (size.z * 0.5 + _random.randf_range(0.4, 1.0)))
 			var spot: Vector3 = Vector3(bottom.x, 0, bottom.z) + out
-			if _is_free(spot, 0.5):
+			if is_free(spot, 0.5):
 				var kind: String = ["Pallet", "Barrel", "Crate", "Scrap", "Jerrycan", "Barrel", "Crate", "Pipes", "Toolbox", "Compressor"][_random.randi_range(0, 9)]
 				_add(kind, spot, _random.randf() * TAU, Vector3.ONE)
 
@@ -212,7 +226,7 @@ func _scatter_stones() -> void:
 	for i in stones:
 		var spot := Vector3(_random.randf_range(-1, 1) * half_size.x, 0, _random.randf_range(-1, 1) * half_size.y)
 		# У базы чисто: там ходят и строят.
-		if spot.length() < 15.0 or not _is_free(spot, 0.3):
+		if spot.length() < 15.0 or not is_free(spot, 0.3):
 			continue
 		# Камни лежат кучками: один побольше и крошка вокруг.
 		var big: float = _random.randf_range(0.25, 0.8)
@@ -228,7 +242,7 @@ func _scatter_stones() -> void:
 func _scatter_crumbs() -> void:
 	for i in stones * 6:
 		var spot := Vector3(_random.randf_range(-1, 1) * half_size.x, 0, _random.randf_range(-1, 1) * half_size.y)
-		if spot.length() < 12.0 or not _is_free(spot, 0.15):
+		if spot.length() < 12.0 or not is_free(spot, 0.15):
 			continue
 		var layer: int = 2 if i % 3 == 0 else 3
 		if _random.randf() < 0.3:
@@ -240,7 +254,8 @@ func _scatter_crumbs() -> void:
 			_add("Rock%d" % _random.randi_range(0, 3), spot + away, _random.randf() * TAU, Vector3.ONE * _random.randf_range(0.07, 0.26), layer)
 
 
-func _is_free(spot: Vector3, radius: float) -> bool:
+## Свободно ли место: стен и построек рядом нет.
+func is_free(spot: Vector3, radius: float) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()
 	ball.radius = radius
@@ -281,7 +296,7 @@ func _lay_cable(from: Vector2, to: Vector2) -> void:
 					tool.add_index(index)
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = tool.commit()
-	mesh.material_override = _get_worn("t_metal", 0, Color.BLACK, 0.0)
+	mesh.material_override = get_worn("t_metal", 0, Color.BLACK, 0.0)
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mesh.visibility_range_end = FAR
 	add_child(mesh)
@@ -314,6 +329,7 @@ func _flush() -> void:
 		instance.visibility_range_end = 90.0 if kind.begins_with("Drift") or kind == "Barrier" else FAR if key[3] == 0 else 32.0
 		if kind.begins_with("Drift") or kind.begins_with("Rock"):
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			instance.set_meta("center", Vector2(key[1] + 0.5, key[2] + 0.5) * 24.0)
 		add_child(instance)
 	_batches.clear()
 
@@ -328,5 +344,5 @@ func _dress_mesh(kind: String) -> Mesh:
 			if ROCKS.has(name_of):
 				mesh.surface_set_material(i, ROCKS[name_of])
 			elif LOOKS.has(name_of):
-				mesh.surface_set_material(i, _get_worn(name_of, i % PAINTS.size(), Color.BLACK, 0.0))
+				mesh.surface_set_material(i, get_worn(name_of, i % PAINTS.size(), Color.BLACK, 0.0))
 	return mesh

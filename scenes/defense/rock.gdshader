@@ -1,6 +1,7 @@
 // Скала: своя текстура модели, поверх неё мелкие трещины и сразу снег.
 // Без мелких трещин большая скала вблизи выглядит размытой.
 shader_type spatial;
+#include "map_style.gdshaderinc"
 // У моделей скал часть граней вывернута, рисуем обе стороны.
 render_mode cull_disabled;
 
@@ -22,6 +23,9 @@ void vertex() {
 }
 
 void fragment() {
+	float part = style_part(world_point.xz);
+	vec4 style = mix(style_cover_a, style_cover_b, part);
+	vec4 stone = mix(style_stone_a, style_stone_b, part);
 	vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 side = abs(world_normal);
 	// Самая близкая сторона: одной выборки хватает, стык прячут трещины.
@@ -31,7 +35,10 @@ void fragment() {
 	vec3 fine = texture(detail_albedo, uv).rgb;
 	float light = dot(fine, vec3(0.35, 0.5, 0.15));
 	// Холодный серый камень вместо рыжего.
-	vec3 color = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.4) * tint;
+	vec3 color = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.4) * tint * stone.rgb;
+	// В пустыне скалы слоистые: полосы идут по высоте.
+	float layer = world_point.y * 1.7 + texture(snow_normal, world_point.xz * 0.02).x * 3.0;
+	color *= mix(vec3(1.0), mix(vec3(0.62, 0.5, 0.45), vec3(1.25, 1.15, 1.0), smoothstep(0.25, 0.75, sin(layer * 2.1) * 0.3 + sin(layer * 5.3) * 0.2 + 0.5)), stone.a * 0.8);
 	color *= clamp(0.35 + light * 4.2, 0.35, 1.6);
 	color *= 0.8 + 0.4 * texture(snow_normal, world_point.xz * 0.03 + world_point.y * 0.05).x;
 	vec3 arm = texture(arm_texture, UV).rgb;
@@ -43,8 +50,8 @@ void fragment() {
 	// Снег лежит на уступах, в трещинах его больше.
 	vec3 lumps = texture(snow_normal, world_point.xz * 0.19 + world_point.y * 0.07).xyz * 2.0 - 1.0;
 	float height = world_normal.y + (own.y - 0.5) * 0.55;
-	float cover = smoothstep(0.42, 0.56, height + lumps.x * 0.35 - light * 0.25) * snow;
-	vec3 white = texture(snow_albedo, world_point.xz / 5.0).rgb * vec3(0.96, 1.02, 1.12);
+	float cover = smoothstep(0.42, 0.56, height + lumps.x * 0.35 - light * 0.25 - (1.0 - style.a) * 0.75) * snow;
+	vec3 white = texture(snow_albedo, world_point.xz / 5.0).rgb * vec3(0.96, 1.02, 1.12) * style.rgb;
 
 	ALBEDO = mix(color, white, cover);
 	own.xy = mix(own.xy, texture(snow_normal, world_point.xz / 3.0).xy, cover * 0.8);

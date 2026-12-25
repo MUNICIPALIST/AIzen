@@ -111,7 +111,7 @@ theme_override_constants/margin_bottom = 14
 
 [node name="Box" type="VBoxContainer" parent="Left"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 7
 alignment = 1
 
 [node name="Title" type="Label" parent="Left/Box"]
@@ -192,6 +192,16 @@ theme_override_constants/separation = 6
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "Мобы:"
+
+[node name="StyleRow" type="HBoxContainer" parent="Left/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="StyleLabel" type="Label" parent="Left/Box/StyleRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Карта:"
 
 [node name="OnlineRow" type="HBoxContainer" parent="Left/Box"]
 unique_name_in_owner = true

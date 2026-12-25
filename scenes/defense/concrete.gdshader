@@ -1,6 +1,7 @@
 // Старый бетон: крупные пятна, потёки сверху вниз, грязь и сырость у земли.
 // Рисунок ложится по положению в мире, поэтому блоки можно двигать и тянуть.
 shader_type spatial;
+#include "map_style.gdshaderinc"
 
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -48,6 +49,8 @@ void fragment() {
 	color *= mix(vec3(1.0), vec3(0.5, 0.49, 0.47), streak * 0.75);
 	float damp = smoothstep(0.75, 0.05, world_point.y + (broad.g - 0.5) * 0.7) * is_wall;
 	color *= mix(vec3(1.0), vec3(0.45, 0.46, 0.5), damp * 0.8);
+	vec4 repaint = mix(style_paint_a, style_paint_b, style_part(world_point.xz));
+	color *= mix(vec3(1.0), repaint.rgb * 1.9, repaint.a * 0.8);
 	ALBEDO = color;
 	NORMAL_MAP = texture(normal_texture, uv).rgb;
 	NORMAL_MAP_DEPTH = 1.2;

@@ -1,6 +1,7 @@
 // Лёд: тёмный в глубине, светлый по краям, внутри видны трещины и пузыри.
 // Трещины сдвигаются вслед за взглядом, поэтому кажутся внутри кристалла.
 shader_type spatial;
+#include "map_style.gdshaderinc"
 
 uniform vec3 deep : source_color = vec3(0.03, 0.24, 0.42);
 uniform vec3 pale : source_color = vec3(0.55, 0.82, 0.95);
@@ -35,13 +36,21 @@ void fragment() {
 	vec2 bump = texture(detail_normal, flat_uv * 0.23).xy * 2.0 - 1.0;
 	vec3 bent = normalize(normal + vec3(bump.x, bump.y, bump.x) * 0.1);
 	float rim = pow(1.0 - facing, 2.5);
-	vec3 color = mix(deep, pale, clamp(veins * 0.55 + rim * 0.75, 0.0, 1.0));
+	// Кристаллы берут цвет свечения своего стиля.
+	float part = style_part(world_point.xz);
+	vec3 hue = mix(style_glow_a.rgb, style_glow_b.rgb, part);
+	vec3 dark = mix(deep, hue * 0.3, 0.85);
+	vec3 light_side = mix(pale, mix(hue, vec3(1.0), 0.45), 0.85);
+	// Ночью, рядом с неоном, кристалл темнее: иначе он слепит.
+	light_side *= mix(1.0, 0.45, mix(style_glow_a.a, style_glow_b.a, part));
+	vec4 style = mix(style_cover_a, style_cover_b, part);
+	vec3 color = mix(dark, light_side, clamp(veins * 0.55 + rim * 0.75, 0.0, 1.0));
 	// Иней снизу и на верхних гранях.
 	float frost = texture(snow_normal, world_point.xz * 0.4 + world_point.y * 0.3).x;
-	float cover = max(smoothstep(0.55, 0.15, height + (frost - 0.5) * 1.2), smoothstep(0.45, 0.75, normal.y + (frost - 0.5)));
-	ALBEDO = mix(color, vec3(0.8, 0.87, 0.95), cover);
+	float cover = max(smoothstep(0.55, 0.15, height + (frost - 0.5) * 1.2), smoothstep(0.45, 0.75, normal.y + (frost - 0.5))) * smoothstep(0.05, 0.8, style.a);
+	ALBEDO = mix(color, vec3(0.8, 0.87, 0.95) * style.rgb, cover);
 	NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
 	ROUGHNESS = mix(0.09 + veins * 0.18, 0.8, cover);
 	SPECULAR = 0.6;
-	EMISSION = (deep * 1.3 + pale * (veins * 0.3 + rim * 0.5)) * glow * (1.0 - cover);
+	EMISSION = (dark * 1.3 + light_side * (veins * 0.3 + rim * 0.5)) * glow * (1.0 - cover) * mix(1.0, 0.3, mix(style_glow_a.a, style_glow_b.a, part));
 }

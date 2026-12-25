@@ -1,6 +1,7 @@
-// Земля снежной базы: снег, а на дорогах сквозь него виден бетон.
+// Земля карты: снег, песок, грязь или асфальт, а на дорогах виден бетон.
 // Где дороги, говорит картинка lanes: белое — расчищено.
 shader_type spatial;
+#include "map_style.gdshaderinc"
 
 uniform sampler2D snow_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D snow_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -35,6 +36,12 @@ float spark(vec2 p) {
 
 void fragment() {
 	vec2 p = world_point.xz;
+	float part = style_part(p);
+	vec4 cover = mix(style_cover_a, style_cover_b, part);
+	vec4 earth = mix(style_ground_a, style_ground_b, part);
+	vec4 extra = mix(style_extra_a, style_extra_b, part);
+	vec4 neon = mix(style_glow_a, style_glow_b, part);
+	float sand = mix(style_stone_a.a, style_stone_b.a, part);
 	float lane = texture(lanes, (p - area.xy) / area.zw).r;
 	float broad = texture(noise_texture, p * 0.021 + 0.3).r;
 	float middle = texture(noise_texture, p * 0.09).r;
@@ -43,7 +50,7 @@ void fragment() {
 	float bare = lane * 0.75 + (patches - 0.5) * 1.1 + 0.08;
 	// Снег держится в ямках бетона, а с бугорков его сдувает.
 	vec3 arh = texture(road_arh, p / 5.0).rgb;
-	float road = smoothstep(0.47, 0.56, bare + (arh.b - 0.5) * 0.16);
+	float road = smoothstep(0.47, 0.56, bare + (arh.b - 0.5) * 0.16 + earth.a * 1.6);
 	// Между бетоном и чистым снегом — серая каша, раскатанная машинами.
 	float slush = smoothstep(0.2, 0.5, bare) * (1.0 - road);
 
@@ -52,11 +59,22 @@ void fragment() {
 	float drift = sin(wave) * 0.5 + 0.5;
 	vec2 slope = vec2(0.34, 0.94) * cos(wave) * 0.2 * (1.0 - road) * (1.0 - slush);
 
+	// Песок: крупные гребни пологие, по ним мелкая рябь от ветра.
+	float ripple = p.x * 5.2 + p.y * 9.4 + middle * 24.0 + small * 5.0;
+	slope = slope * (1.0 + sand * 0.4) + vec2(0.48, 0.87) * cos(ripple) * 0.2 * sand * (1.0 - road) * (1.0 - smoothstep(16.0, 45.0, length(VERTEX)));
+
 	// Два размера вместе прячут повторы рисунка.
 	vec3 snow = mix(texture(snow_albedo, p / 5.0).rgb, texture(snow_albedo, p / 17.0).rgb, 0.4);
 	snow *= 0.82 + 0.36 * texture(snow_field, p / 31.0).g;
-	snow *= mix(vec3(0.74, 0.84, 1.02), vec3(1.0, 1.03, 1.08), smoothstep(0.25, 0.7, broad * 0.55 + drift * 0.45));
-	snow = mix(snow, vec3(0.33, 0.35, 0.38) * (0.7 + small * 0.6), slush * 0.8);
+	vec3 shade = mix(vec3(0.74, 0.84, 1.02), vec3(1.0, 1.03, 1.08), smoothstep(0.25, 0.7, broad * 0.55 + drift * 0.45));
+	snow *= mix(shade, vec3(dot(shade, vec3(0.33))) * vec3(1.0, 0.94, 0.88), sand) * cover.rgb;
+	// Где покрова мало, видна земля: камешки, комья, тёмные сырые пятна.
+	vec3 dirt_a = texture(road_albedo, p / 2.7).rgb;
+	vec3 dirt = earth.rgb * (0.45 + dot(dirt_a, vec3(0.5, 0.9, 0.2))) * mix(0.62, 1.25, smoothstep(0.3, 0.68, broad * 0.5 + small * 0.5));
+	float bald = (1.0 - smoothstep(cover.a - 0.09, cover.a + 0.07, 1.0 - clamp((patches - 0.3) * 2.5, 0.0, 1.0) - (dirt_a.g - 0.3) * 0.25)) ;
+	bald = (1.0 - bald) * step(cover.a, 0.98) * (1.0 - road);
+	snow = mix(snow, dirt, bald);
+	snow = mix(snow, earth.rgb * (0.7 + small * 0.6), slush * 0.8);
 
 	// Колеи: машины ездят по дорогам от базы к воротам.
 	float rut = 0.0;
@@ -67,10 +85,13 @@ void fragment() {
 		float wheel = smoothstep(0.24, 0.17, abs(abs(across) - 1.35));
 		float tread = smoothstep(0.2, 0.5, abs(fract(r0 * 3.2 + abs(fract(across * 4.0) - 0.5)) - 0.5));
 		rut = wheel * smoothstep(ring + 1.0, ring + 4.0, r0) * smoothstep(41.0, 36.0, r0) * smoothstep(0.3, 0.55, broad * 0.4 + patches * 0.6 + 0.1);
-		snow = mix(snow, vec3(0.3, 0.33, 0.38) * (0.75 + tread * 0.5), rut * 0.7);
+		snow = mix(snow, earth.rgb * 0.9 * (0.75 + tread * 0.5), rut * 0.7);
 	}
 	vec3 stone = texture(road_albedo, p / 5.0).rgb;
 	vec3 asphalt = mix(vec3(dot(stone, vec3(0.3, 0.6, 0.1))), stone, 0.4) * mix(vec3(0.62, 0.66, 0.74), vec3(1.25, 1.28, 1.34), smoothstep(0.3, 0.7, broad));
+	asphalt *= extra.b;
+	// Песок наметает и на дороги.
+	asphalt = mix(asphalt, cover.rgb * 0.62, sand * smoothstep(0.42, 0.66, small * 0.5 + broad * 0.5) * 0.75);
 	// Влажные следы шин на бетоне.
 	asphalt *= 1.0 - rut * 0.35;
 	// Стыки плит и тёмные пятна масла.
@@ -95,18 +116,36 @@ void fragment() {
 
 	ALBEDO = mix(snow, asphalt, road);
 	vec3 normal = mix(texture(snow_normal, p / 5.0).rgb, texture(road_normal, p / 5.0).rgb, road);
+	normal = mix(normal, texture(road_normal, p / 2.7).rgb, bald);
 	normal.xy += slope;
 	// Местами на бетоне лёд, он блестит.
-	float ice = smoothstep(0.6 - wet * 0.1, 0.65 - wet * 0.1, middle * 0.85 + small * 0.15) * road;
+	float puddle = wet * extra.r;
+	float ice = smoothstep(0.6 - puddle * 0.1, 0.65 - puddle * 0.1, middle * 0.85 + small * 0.15) * road * step(0.01, extra.r);
 	// Лёд ровный: неровности бетона под ним не видны, а сам он темнее.
 	normal = mix(normal, vec3(0.5, 0.5, 1.0), ice * 0.9);
 	ALBEDO *= mix(vec3(1.0), vec3(0.5, 0.56, 0.62), ice);
 	AO = mix(1.0, arh.r, road * (1.0 - ice));
 	NORMAL_MAP = normal;
 	NORMAL_MAP_DEPTH = 1.3;
-	ROUGHNESS = mix(mix(mix(0.82, 0.45, slush), arh.g, road), 0.06, ice);
+	// Мокрый асфальт блестит и между лужами.
+	ROUGHNESS = mix(mix(mix(0.82, 0.45, slush * (1.0 - sand)), arh.g * (1.0 - earth.a * 0.45), road), 0.06, ice);
 	SPECULAR = 0.4;
 	// Искры на чистом снегу, только вблизи.
 	float near = 1.0 - smoothstep(6.0, 20.0, length(VERTEX));
-	EMISSION = vec3(0.8, 0.9, 1.0) * spark(p * 26.0 + floor(VIEW.xz * 3.0)) * near * (1.0 - road) * (1.0 - slush) * 0.8;
+	EMISSION = vec3(0.8, 0.9, 1.0) * spark(p * 26.0 + floor(VIEW.xz * 3.0)) * near * (1.0 - road) * (1.0 - slush) * (1.0 - bald) * 0.8 * extra.g;
+	if (neon.a > 0.01) {
+		// Неон вдоль дорог. Картинка дорог крупная, поэтому край берём
+		// сглаженный и меряем расстояние до него в метрах.
+		vec2 east = vec2(0.9, 0.0);
+		vec2 south = vec2(0.0, 0.9);
+		float e = texture(lanes, (p + east - area.xy) / area.zw).r;
+		float w = texture(lanes, (p - east - area.xy) / area.zw).r;
+		float n = texture(lanes, (p - south - area.xy) / area.zw).r;
+		float q = texture(lanes, (p + south - area.xy) / area.zw).r;
+		float steep = length(vec2(e - w, q - n)) / 1.8;
+		float away = abs((lane + e + w + n + q) / 5.0 - 0.5) / max(steep, 0.05);
+		float line = smoothstep(0.09, 0.03, away) * 2.6 + smoothstep(0.9, 0.0, away) * 0.22;
+		EMISSION += neon.rgb * neon.a * line * smoothstep(0.08, 0.2, steep) * (0.65 + 0.35 * sin(length(p) * 0.8 - TIME * 2.5));
+	}
+	EMISSION += style_rim(p);
 }

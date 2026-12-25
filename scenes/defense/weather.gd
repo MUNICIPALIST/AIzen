@@ -45,21 +45,29 @@ const HOURS: Array[String] = ["morning", "day", "sunset", "dusk"]
 @export var sun: DirectionalLight3D
 @export var snowfall: GPUParticles3D
 @export var wind: AudioStreamPlayer
+## Стиль карты: у каждого свой свет, своё небо и своя буря.
+@export var style: MapStyle
 
 var look_name: String = "morning"
 
-var _now: Dictionary = LOOKS.morning.duplicate()
+var _style: int = -1
+var _now: Dictionary = {}
 var _from: Dictionary = {}
 var _part: float = 1.0
 var _wind_volume: float = 0.0
 var _boss_seen: bool = false
 
 @onready var _gale: GPUParticles3D = $Gale
+@onready var _rain: GPUParticles3D = $Rain
+@onready var _rain_sound: AudioStreamPlayer = $RainSound
+var _flake: StandardMaterial3D
+var _streak: StandardMaterial3D
 @onready var _sky: ShaderMaterial = environment.environment.sky.sky_material
 
 
 func _ready() -> void:
 	if Network.mode == Network.Mode.SERVER:
+		set_process(false)
 		queue_free()
 		return
 	if wind:
@@ -73,6 +81,11 @@ func _ready() -> void:
 	world.adjustment_enabled = true
 	world.adjustment_contrast = 1.18
 	world.adjustment_saturation = 1.12
+	_flake = (snowfall.draw_pass_1 as QuadMesh).material
+	_streak = (_gale.draw_pass_1 as QuadMesh).material
+	look_name = _choose()
+	_style = style.style
+	_now = MapStyle.get_look(_style, look_name)
 	refresh_graphics()
 
 
@@ -88,19 +101,23 @@ func refresh_graphics() -> void:
 
 func _process(delta: float) -> void:
 	var wanted: String = _choose()
-	if wanted != look_name:
+	if wanted != look_name or style.style != _style:
 		look_name = wanted
+		_style = style.style
 		_from = _now.duplicate()
 		_part = 0.0
 	if _part < 1.0:
 		_part = minf(_part + delta / CHANGE_TIME, 1.0)
 		var weight: float = smoothstep(0.0, 1.0, _part)
+		var look: Dictionary = MapStyle.get_look(_style, look_name)
 		for id: String in _now:
-			_now[id] = lerp(_from[id], LOOKS[look_name][id], weight)
+			_now[id] = lerp(_from[id], look[id], weight)
 		_apply()
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera and _gale.emitting:
 		_gale.global_position = camera.global_position
+	if camera and _rain.emitting:
+		_rain.global_position = camera.global_position + Vector3.UP * 7.0
 
 
 func _choose() -> String:
@@ -139,7 +156,18 @@ func _apply() -> void:
 		_sky.set_shader_parameter(id, _now[id])
 	_sky.set_shader_parameter("mountains", _now.middle.darkened(0.2))
 	_sky.set_shader_parameter("clouds", (_now.fog as Color).lightened(0.35 * clampf(_now.power, 0.0, 1.0)))
-	snowfall.amount_ratio = minf(_now.snow * Graphics.SNOW_AMOUNT[Graphics.values.detail], 1.0)
+	for id: String in ["mesas", "city", "smoke"]:
+		_sky.set_shader_parameter(id, _now[id])
+	# Одни и те же хлопья — снег, пепел или пыль: меняется только цвет.
+	_flake.albedo_color = Color(_now.dust, 0.8)
+	_streak.albedo_color = Color((_now.dust as Color).lerp(Color(0.92, 0.96, 1.0), 0.15), 0.55)
+	_rain.emitting = _now.rain > 0.05
+	_rain.amount_ratio = clampf(_now.rain * [0.4, 0.7, 1.0, 1.0][Graphics.values.detail], 0.05, 1.0)
+	_rain_sound.volume_db = linear_to_db(clampf(_now.rain, 0.0, 1.0) * 0.35)
+	if _rain.emitting != _rain_sound.playing:
+		_rain_sound.playing = _rain.emitting
+	snowfall.visible = _now.flakes > 0.02
+	snowfall.amount_ratio = minf(_now.flakes * Graphics.SNOW_AMOUNT[Graphics.values.detail], 1.0)
 	snowfall.speed_scale = 1.0 + _now.gale * 2.2
 	_gale.emitting = _now.gale > 0.05
 	_gale.amount_ratio = clampf(_now.gale, 0.05, 1.0)

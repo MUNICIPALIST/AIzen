@@ -88,6 +88,13 @@ layout_mode = 2
 focus_mode = 0
 text = "Настройки"
 
+[node name="StyleButton" type="Button" parent="Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+focus_mode = 0
+text = "Карта"
+
 [node name="ControlsButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
