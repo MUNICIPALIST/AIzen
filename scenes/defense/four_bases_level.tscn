@@ -3420,35 +3420,35 @@ position = Vector3(0, 3.6, -20.53)
 
 [node name="LongPad1_1" parent="Gadgets" instance=ExtResource("g_jump")]
 position = Vector3(4.6, 0, 15.6)
-rotation = Vector3(0, 3.0557, 0)
+rotation = Vector3(0, 3.1101, 0)
 arc = 11.0
 
 [node name="Target" parent="Gadgets/LongPad1_1" index="3"]
-position = Vector3(0, 0, -53.5978)
+position = Vector3(0, 0, -34.92)
 
 [node name="LongPad1_2" parent="Gadgets" instance=ExtResource("g_jump")]
 position = Vector3(15.6, 0, -4.6)
-rotation = Vector3(0, -1.6567, 0)
+rotation = Vector3(0, -1.6023, 0)
 arc = 11.0
 
 [node name="Target" parent="Gadgets/LongPad1_2" index="3"]
-position = Vector3(0, 0, -53.5978)
+position = Vector3(0, 0, -34.92)
 
 [node name="LongPad1_3" parent="Gadgets" instance=ExtResource("g_jump")]
 position = Vector3(-4.6, 0, -15.6)
-rotation = Vector3(0, -0.0859, 0)
+rotation = Vector3(0, -0.0315, 0)
 arc = 11.0
 
 [node name="Target" parent="Gadgets/LongPad1_3" index="3"]
-position = Vector3(0, 0, -53.5978)
+position = Vector3(0, 0, -34.92)
 
 [node name="LongPad1_4" parent="Gadgets" instance=ExtResource("g_jump")]
 position = Vector3(-15.6, 0, 4.6)
-rotation = Vector3(0, 1.4849, 0)
+rotation = Vector3(0, 1.5393, 0)
 arc = 11.0
 
 [node name="Target" parent="Gadgets/LongPad1_4" index="3"]
-position = Vector3(0, 0, -53.5978)
+position = Vector3(0, 0, -34.92)
 
 [node name="LongPad6_1" parent="Gadgets" instance=ExtResource("g_jump")]
 position = Vector3(11.21, 0, 11.7837)
@@ -3456,7 +3456,7 @@ rotation = Vector3(0, -2.0085, 0)
 arc = 11.0
 
 [node name="Target" parent="Gadgets/LongPad6_1" index="3"]
-position = Vector3(0, 0, -53.5978)
+position = Vector3(0, 0, -34.92)
 
 [node name="LongPad6_2" parent="Gadgets" instance=ExtResource("g_jump")]
 position = Vector3(11.7837, 0, -11.21)
@@ -3464,7 +3464,7 @@ rotation = Vector3(0, -0.4377, 0)
 arc = 11.0
 
 [node name="Target" parent="Gadgets/LongPad6_2" index="3"]
-position = Vector3(0, 0, -53.5978)
+position = Vector3(0, 0, -34.92)
 
 [node name="LongPad6_3" parent="Gadgets" instance=ExtResource("g_jump")]
 position = Vector3(-11.21, 0, -11.7837)
@@ -3472,7 +3472,7 @@ rotation = Vector3(0, 1.1331, 0)
 arc = 11.0
 
 [node name="Target" parent="Gadgets/LongPad6_3" index="3"]
-position = Vector3(0, 0, -53.5978)
+position = Vector3(0, 0, -34.92)
 
 [node name="LongPad6_4" parent="Gadgets" instance=ExtResource("g_jump")]
 position = Vector3(-11.7837, 0, 11.21)
@@ -3480,7 +3480,7 @@ rotation = Vector3(0, 2.7039, 0)
 arc = 11.0
 
 [node name="Target" parent="Gadgets/LongPad6_4" index="3"]
-position = Vector3(0, 0, -53.5978)
+position = Vector3(0, 0, -34.92)
 
 [node name="Dressing" type="Node3D" parent="." node_paths=PackedStringArray("roots", "snowy")]
 script = ExtResource("dressing")

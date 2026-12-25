@@ -21,7 +21,7 @@ var game: BasesMatch
 var _time: float = 0.0
 ## На что копим: «tower», «upgrade» или вид бойца.
 var _plan: String = ""
-var _lane: int = 0
+var _lane: int = 1 if Network.is_four else 0
 var _purchases_on_lane: int = 0
 
 
@@ -41,7 +41,7 @@ func _physics_process(delta: float) -> void:
 func _choose_plan() -> String:
 	var towers: int = game.get_own_towers(team).size()
 	# Сначала две башни, потом ещё по одной примерно каждую минуту.
-	if towers < mini(2 + int(game.fight_time / 60.0), 7):
+	if towers < mini(2 + int(game.fight_time / (90.0 if Network.is_four else 60.0)), 5 if Network.is_four else 7):
 		return "tower"
 	if randf() < 0.2:
 		return "upgrade"
@@ -49,7 +49,7 @@ func _choose_plan() -> String:
 		return CoreGuard.PRICES.keys().pick_random()
 	# Базу компьютер прокачивает раз в пару минут.
 	var town: CoreTown = game.get_core(team).town
-	if game.fight_time > 100.0 * town.level and town.level < CoreTown.MAX_LEVEL:
+	if game.fight_time > (170.0 if Network.is_four else 100.0) * town.level and town.level < CoreTown.MAX_LEVEL:
 		return "level"
 	if game.fight_time > 90.0 and randf() < 0.12:
 		return CoreTown.RESEARCH.keys().pick_random()
@@ -78,14 +78,32 @@ func _carry_out() -> bool:
 		return false
 	# Несколько покупок подряд идут одним путём: так получается настоящая атака.
 	_purchases_on_lane += 1
-	if _purchases_on_lane >= 4:
+	if _purchases_on_lane >= (6 if Network.is_four else 4):
 		_purchases_on_lane = 0
 		_lane = _pick_lane()
 	return true
 
 
+## На четырёх базах чаще всего бьём самого слабого соседа и держимся одной цели:
+## размазанная по трём сторонам армия не пробьёт никого.
 func _pick_lane() -> int:
-	return randi() % game.get_lane_names().size()
+	var count: int = game.get_lane_names().size()
+	# Первые минуты каждый давит соседа справа: так втроём на одного не нападут.
+	if Network.is_four and game.fight_time < 240.0:
+		return 1
+	if not Network.is_four or randf() < 0.5:
+		return randi() % count
+	var best: int = 0
+	var best_power: float = INF
+	for lane in count:
+		var foe: int = game.get_foe(team, lane)
+		if foe == team or not game.is_standing(foe):
+			continue
+		var power: float = game.get_core(foe).health.current + 60.0 * game.get_own_towers(foe).size() + randf() * 150.0
+		if power < best_power:
+			best_power = power
+			best = lane
+	return best
 
 
 func _build() -> bool:

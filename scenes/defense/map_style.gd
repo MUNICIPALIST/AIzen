@@ -85,6 +85,9 @@ const LOOKS: Dictionary[int, Dictionary] = {
 		}, {
 			"sun": Color(1.0, 0.74, 0.42), "power": 2.2, "ambient": 0.5, "fog": Color(0.66, 0.6, 0.44), "mist": 0.0065,
 			"zenith": Color(0.13, 0.24, 0.46), "middle": Color(0.5, 0.52, 0.52), "glow": Color(1.0, 0.66, 0.3), "snow": 0.16, "gale": 0.0,
+		}, {
+			"sun": Color(0.86, 0.94, 0.95), "power": 1.5, "ambient": 0.6, "fog": Color(0.42, 0.5, 0.48), "mist": 0.0085,
+			"zenith": Color(0.14, 0.2, 0.24), "middle": Color(0.33, 0.41, 0.42), "glow": Color(0.58, 0.62, 0.55), "snow": 0.0, "gale": 0.0, "rain": 0.75,
 		}],
 		"storm": {"fog": Color(0.34, 0.41, 0.38), "zenith": Color(0.12, 0.17, 0.18), "middle": Color(0.27, 0.33, 0.33), "glow": Color(0.4, 0.44, 0.38), "rain": 1.0},
 	},
@@ -410,8 +413,11 @@ func _place_backdrop() -> void:
 ## Сюда приземляются с прыжковых платформ: ставить ничего нельзя.
 func _is_landing(spot: Vector3, room: float) -> bool:
 	for pad: Node in get_tree().get_nodes_in_group("jump_pad"):
+		# Свободны должны быть и место приземления, и вся дорога полёта к нему.
+		var from: Vector3 = pad.global_position
 		var end: Vector3 = pad.get_node("Target").global_position
-		if Vector2(end.x - spot.x, end.z - spot.z).length() < room + 3.0:
+		var place := Vector2(spot.x, spot.z)
+		if Geometry2D.get_closest_point_to_segment(place, Vector2(from.x, from.z), Vector2(end.x, end.z)).distance_to(place) < room + 3.0:
 			return true
 	return false
 
@@ -584,7 +590,7 @@ func _get_material(id: String) -> Material:
 ## сколько листиков на веточке и какой они толщины.
 func _make_foliage(id: String) -> ShaderMaterial:
 	var look: Array = {
-		"needle": [Color(0.025, 0.07, 0.035), Color(0.11, 0.23, 0.08), 0.008, 11.0, 13.0, 0.5],
+		"needle": [Color(0.035, 0.09, 0.04), Color(0.14, 0.28, 0.1), 0.008, 11.0, 20.0, 0.6],
 		"leaf": [Color(0.05, 0.1, 0.02), Color(0.27, 0.4, 0.07), 0.012, 8.0, 4.0, 0.85],
 		"fern": [Color(0.04, 0.1, 0.02), Color(0.2, 0.36, 0.06), 0.06, 0.5, 7.0, 0.7],
 		"grass_green": [Color(0.06, 0.12, 0.02), Color(0.32, 0.45, 0.1), 0.16, 0.4, 0.0, 1.0],
