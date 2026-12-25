@@ -15,6 +15,7 @@ const MOVE_SOUNDS: Dictionary[HeroMoves.Kind, AudioStream] = {
 	HeroMoves.Kind.SLIDE: preload("res://assets/audio/hero_slide.wav"),
 	HeroMoves.Kind.ROLL: preload("res://assets/audio/hero_roll.wav"),
 	HeroMoves.Kind.MELEE: preload("res://assets/audio/hero_melee.wav"),
+	HeroMoves.Kind.FINISH: preload("res://assets/audio/hero_melee.wav"),
 }
 
 @export var skeleton: Skeleton3D

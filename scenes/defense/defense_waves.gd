@@ -111,6 +111,8 @@ const TIPS: Dictionary[String, String] = {
 @export var credits_per_teammate: int = 150
 ## Через сколько секунд погибший герой возвращается.
 @export var hero_respawn_delay: float = 12.0
+## Перед первой волной времени больше: нужно успеть построиться.
+@export var first_delay: float = 25.0
 
 var credits: int = 0:
 	set(value):
@@ -158,6 +160,8 @@ var _sites: Array[String] = []
 ## Где мы сами попросили построить башни: ждём ответа сервера.
 var _wished_towers: Array[Vector3] = []
 var _portal_order: Array = []
+## Налёты между волнами. В «Двух базах» их нет.
+var _raids: Raids
 ## Кого уже встретили в этом бою: подсказку показываем один раз.
 var _met: PackedStringArray = []
 ## Что купил каждый игрок: номер игрока -> предмет -> сколько ступеней.
@@ -172,6 +176,9 @@ func _ready() -> void:
 		home.add_guard()
 		home.add_town(self)
 	enemies.child_entered_tree.connect(_on_robot_entered)
+	if not Network.is_bases:
+		_raids = Raids.new(self)
+		add_child(_raids)
 	core.health.died.connect(_blow_up_core.bind(core))
 	if Network.is_host():
 		core.health.died.connect(func() -> void: _finish(Outcome.DEFEAT))
@@ -419,10 +426,13 @@ func _read_wave(text: String) -> Array[String]:
 
 
 func _schedule_next_wave() -> void:
-	super()
-	next_wave_time = wave_delay
+	next_wave_time = first_delay if wave == 0 else wave_delay
+	_timer = create_tween()
+	_timer.tween_interval(next_wave_time)
+	_timer.tween_callback(_start_next_wave)
 	twist = _pick_twist()
 	_open_next_portals()
+	_raids.plan(wave)
 
 
 ## В «Двух базах» волн нет, поэтому и условий нет.
@@ -643,10 +653,16 @@ func pick_ambush(squad: int) -> Array[String]:
 	return kinds
 
 
-## Враг из засады: охотится на героев, и волна его не ждёт.
+## Враг из засады: охотится на героев.
 func send_ambusher(kind: String, point: Vector3) -> Robot:
-	var robot: Robot = _send_robot(kind, point)
+	var robot: Robot = send_extra(kind, point)
 	robot.goal = null
+	return robot
+
+
+## Враг сверх волны: чтобы она закончилась, добивать его не обязательно.
+func send_extra(kind: String, point: Vector3) -> Robot:
+	var robot: Robot = _send_robot(kind, point)
 	robot.health.died.disconnect(_on_robot_died)
 	robot.health.died.connect(func() -> void: score += points_per_robot)
 	return robot
@@ -723,6 +739,8 @@ func _on_robot_died() -> void:
 		if is_endless:
 			_add_endless_wave()
 	super()
+	if _raids and outcome == Outcome.NONE:
+		_raids.on_wave_thinned(_robots_left)
 
 
 ## Сколько секунд этот герой ждёт возвращения.
@@ -764,6 +782,8 @@ func stop_match() -> void:
 	power_time = 0.0
 	ammo_time = 0.0
 	_sites.clear()
+	if _raids:
+		_raids.reset()
 	get_tree().call_group("supplies", "queue_free")
 	get_tree().call_group("missions", "queue_free")
 	for home: Structure in get_cores():

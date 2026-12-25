@@ -2795,7 +2795,7 @@ core = NodePath("../Pads/Core")
 towers = NodePath("../Pads")
 area = Rect2(-112, -112, 224, 224)
 restart_delay = 15.0
-wave_delay = 20.0
+wave_delay = 14.0
 enemies = NodePath("../Enemies")
 
 [node name="Portal1" parent="WaveManager" instance=ExtResource("portal")]

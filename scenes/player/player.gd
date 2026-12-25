@@ -93,6 +93,7 @@ const WORLD_LAYER: int = 1
 const HERO_LAYER: int = 8
 ## Цвет брони у каждого из четырёх игроков.
 const SLOT_COLORS: Array[Color] = [Color.WHITE, Color(1.0, 0.62, 0.3), Color(0.5, 1.0, 0.5), Color(0.8, 0.55, 1.0)]
+const FINISH_HEAL: int = 2
 const PARTS: RigidParts = preload("res://assets/models/hero/hero_parts.res")
 const ARMOR: StandardMaterial3D = preload("res://assets/models/hero/hero_material.tres")
 ## Признаки, которые передаём по сети одним числом.
@@ -164,6 +165,7 @@ var _damage_rest: float = 0.0
 ## На сколько метров камера и пушка опущены сейчас: меняется плавно.
 var _camera_drop: float = 0.0
 var _last_drain: int = 0
+var _last_finish: int = -100
 var _last_flash: int = 0
 var _spawn_transform: Transform3D
 ## Курсор захвачен игрой, значит, игрок управляет героем.
@@ -489,6 +491,24 @@ func _ask_drain() -> void:
 	_last_drain = Engine.get_physics_frames()
 	if health.is_alive() and health.current < health.maximum:
 		health.current += 1
+
+
+## Добивание вблизи: четверть магазина и две единицы здоровья. Риск окупается.
+func reward_finish() -> void:
+	gun.give(ceili(gun.get_magazine() * 0.25))
+	_ask_finish.rpc_id(1)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_finish() -> void:
+	if not Network.is_host() or (Network.is_online() and multiplayer.get_remote_sender_id() != peer_id):
+		return
+	# Чаще, чем раз в полсекунды, добивать не получается.
+	if Engine.get_physics_frames() - _last_finish < 30:
+		return
+	_last_finish = Engine.get_physics_frames()
+	if health.is_alive():
+		health.current = mini(health.current + FINISH_HEAL, maxi(health.maximum, health.current))
 
 
 ## Прокачка изменилась: пересчитываем то, что от неё зависит.
@@ -892,7 +912,7 @@ func get_view_basis() -> Basis:
 
 func play_move_sound(kind: HeroMoves.Kind) -> void:
 	_sounds.play_move(kind)
-	if is_local and kind == HeroMoves.Kind.MELEE:
+	if is_local and kind in [HeroMoves.Kind.MELEE, HeroMoves.Kind.FINISH]:
 		_view_model.fire(1.6)
 
 

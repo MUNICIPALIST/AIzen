@@ -12,6 +12,8 @@ const CHAIN_TIME: float = 2.5
 const CHAIN_WORDS: Array[String] = ["", "", "Двойное убийство", "Тройное убийство", "Серия", "Серия"]
 
 var _hero: Player
+## «X — добить» рядом с врагом, которого можно добить.
+var _finish_label := Label.new()
 var _chain: int = 0
 var _last_kill: float = -10.0
 var _rewards: Array[String] = []
@@ -23,6 +25,13 @@ var _announce_tween: Tween
 
 
 func _ready() -> void:
+	_finish_label.text = "X — добить"
+	_finish_label.add_theme_font_size_override("font_size", 20)
+	_finish_label.add_theme_constant_override("outline_size", 8)
+	_finish_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_finish_label.modulate = Color(1.0, 0.8, 0.25)
+	_finish_label.hide()
+	$Back.add_child(_finish_label)
 	HudLayout.bind("base", [$Back/WavePanel, $WaveLabel])
 	HudLayout.bind("money", [$Back/ScorePanel, $ScoreLabel])
 	HudLayout.bind("weapon", [$Back/WeaponPanel, $Crosshair/AmmoLabel])
@@ -71,6 +80,7 @@ func watch(player: Player) -> void:
 func _process(_delta: float) -> void:
 	if not is_instance_valid(_hero):
 		return
+	_show_prey()
 	var arsenal: Arsenal = get_tree().get_first_node_in_group("arsenal")
 	$Back/WeaponPanel.visible = arsenal != null and arsenal.is_bar_visible()
 	var ammo: int = _hero.gun.get_ammo()
@@ -88,6 +98,16 @@ func _process(_delta: float) -> void:
 		$Back/ScorePanel.offset_bottom = 90.0 if _score_label.visible or Network.is_bases else 54.0
 	label.text = "Перезарядка" if _hero.gun.is_reloading() else "%d / %d" % [ammo, magazine]
 	label.modulate = Color(1.0, 0.4, 0.3) if ammo <= magazine / 4 and not _hero.gun.is_reloading() else Color.WHITE
+
+
+func _show_prey() -> void:
+	var prey: Robot = null
+	if _hero.health.is_alive() and _hero.is_controlled() and _hero.moves.kind != HeroMoves.Kind.FINISH:
+		prey = _hero.moves.find_prey()
+	_finish_label.visible = prey != null
+	if prey:
+		var point: Vector2 = _hero.get_camera().unproject_position(prey.get_aim_point() + Vector3.UP * 0.5)
+		_finish_label.position = point - _finish_label.size * Vector2(0.5, 1.0)
 
 
 ## Крупное предупреждение посреди боя.

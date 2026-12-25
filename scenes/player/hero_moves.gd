@@ -4,7 +4,7 @@ extends Node
 ## вдоль стены с зажатым Shift) и удар вблизи (X). Одно движение перетекает
 ## в другое: из подката можно прыгнуть, со стены — оттолкнуться.
 
-enum Kind { NONE, SLIDE, ROLL, WALL_LEFT, WALL_RIGHT, MELEE }
+enum Kind { NONE, SLIDE, ROLL, WALL_LEFT, WALL_RIGHT, MELEE, FINISH }
 
 const SLIDE_TIME: float = 0.8
 const SLIDE_SPEED: float = 11.5
@@ -24,6 +24,15 @@ const MELEE_RANGE: float = 2.6
 const MELEE_DAMAGE: int = 6
 ## Моба с такой долей здоровья удар добивает сразу.
 const FINISH_SHARE: float = 0.4
+## Добивание: с такого расстояния герой сам влетает в слабого врага.
+## Великана можно добить, когда у него осталось совсем мало.
+const FINISH_REACH: float = 5.5
+const FINISH_SPEED: float = 22.0
+const FINISH_TIME: float = 0.4
+const GIANT_SHARE: float = 0.2
+## Замедление в миг удара: доля обычной скорости и сколько оно длится.
+const SLOW_SPEED: float = 0.25
+const SLOW_TIME: float = 0.13
 
 var kind: Kind = Kind.NONE
 var _time: float = 0.0
@@ -32,6 +41,7 @@ var _normal: Vector3
 var _roll_wait: float = 0.0
 var _slide_wait: float = 0.0
 var _melee_wait: float = 0.0
+var _prey: Robot
 ## По одной и той же стене второй раз бежать можно, только коснувшись земли.
 var _last_normal: Vector3
 var _lean: float = 0.0
@@ -62,6 +72,8 @@ func advance(delta: float) -> bool:
 			return _run_on_wall(delta)
 		Kind.MELEE:
 			return _strike(delta)
+		Kind.FINISH:
+			return _fly_to_prey(delta)
 	return false
 
 
@@ -76,11 +88,11 @@ func is_low() -> bool:
 
 ## В середине переката в героя не попасть.
 func is_dodging() -> bool:
-	return kind == Kind.ROLL and _time > 0.05 and _time < 0.38
+	return kind == Kind.FINISH or (kind == Kind.ROLL and _time > 0.05 and _time < 0.38)
 
 
 func can_shoot() -> bool:
-	return kind != Kind.ROLL and kind != Kind.MELEE
+	return kind not in [Kind.ROLL, Kind.MELEE, Kind.FINISH]
 
 
 ## Наклон камеры в радианах: по стене и в подкате.
@@ -99,6 +111,11 @@ func _try_start() -> void:
 	var flat: Vector3 = _hero.velocity * Vector3(1, 0, 1)
 	var wish: Vector3 = _get_input()
 	if Input.is_action_just_pressed("melee") and _melee_wait <= 0.0:
+		_prey = find_prey()
+		if _prey:
+			_melee_wait = MELEE_WAIT
+			_begin(Kind.FINISH, _prey.global_position - _hero.global_position)
+			return
 		_begin(Kind.MELEE, -_hero.get_view_basis().z * Vector3(1, 0, 1))
 		_hit()
 	elif _hero.is_on_floor() and Input.is_action_just_pressed("roll") and _roll_wait <= 0.0:
@@ -208,6 +225,60 @@ func _hit() -> void:
 	CameraShake.add(_hero.get_viewport().get_camera_3d(), _hero.global_position, 0.5)
 
 
+## Слабый враг, которого можно добить: он перед героем и ничем не закрыт.
+func find_prey() -> Robot:
+	var look: Vector3 = -_hero.get_view_basis().z
+	var best: Robot = null
+	var best_part: float = 0.8
+	for robot: Robot in _hero.get_tree().get_nodes_in_group("enemies"):
+		if robot.team == _hero.team or not robot.health.is_alive() or robot is Boss or robot.is_cloaked:
+			continue
+		if robot.health.current > robot.health.maximum * (FINISH_SHARE if robot.is_head_deadly else GIANT_SHARE):
+			continue
+		var way: Vector3 = robot.get_aim_point() - _hero.get_aim_point()
+		if way.length() > FINISH_REACH + (0.0 if robot.is_head_deadly else 2.0) or look.dot(way.normalized()) < best_part:
+			continue
+		var wall := PhysicsRayQueryParameters3D.create(_hero.get_aim_point(), robot.get_aim_point(), Player.WORLD_LAYER)
+		if _hero.get_world_3d().direct_space_state.intersect_ray(wall).is_empty():
+			best = robot
+			best_part = look.dot(way.normalized())
+	return best
+
+
+## Герой летит в цель. Долетел — удар, взрыв, немного здоровья и патронов.
+func _fly_to_prey(delta: float) -> bool:
+	_time += delta
+	if not is_instance_valid(_prey) or not _prey.health.is_alive() or _time > FINISH_TIME:
+		stop()
+		return true
+	var way: Vector3 = _prey.get_aim_point() - _hero.get_aim_point()
+	if way.length() > (1.5 if _prey.is_head_deadly else 3.0):
+		_hero.velocity = way.normalized() * FINISH_SPEED
+		return true
+	var push: Vector3 = way.normalized()
+	var point: Vector3 = _prey.get_aim_point()
+	_prey.feel_hit(Robot.Part.BLAST, push, _prey.health.current)
+	_prey.take_damage(_prey.health.maximum)
+	_hero.velocity = push * Vector3(1, 0, 1) * -2.5 + Vector3.UP * 3.5
+	_hero.hit_confirmed.emit(true, false)
+	_hero.reward_finish()
+	Blast.burst(_hero.get_parent(), point, 0.9, Blast.Look.PLASMA)
+	Debris.throw_plates(_hero.get_parent(), point, 6, 1.0, Color(0.42, 0.43, 0.47), push * 5.0 + Vector3.UP * 3.0)
+	CameraShake.add(_hero.get_viewport().get_camera_3d(), _hero.global_position, 0.9)
+	_slow_down()
+	stop()
+	return true
+
+
+## Миг удара видно в замедлении. По сети время у всех общее, там его не трогаем.
+func _slow_down() -> void:
+	if Network.is_online() or Engine.time_scale < 1.0:
+		return
+	Engine.time_scale = SLOW_SPEED
+	await _hero.get_tree().create_timer(SLOW_TIME, true, false, true).timeout
+	Engine.time_scale = 1.0
+
+
 ## Ближайший враг прямо перед героем.
 func find_victim() -> Node3D:
 	var look: Vector3 = -_hero.get_view_basis().z * Vector3(1, 0, 1)
@@ -240,7 +311,7 @@ func _strike(delta: float) -> bool:
 func show(delta: float) -> void:
 	var weight: float = 1.0 - exp(-14.0 * delta)
 	_lean = lerpf(_lean, 1.0 if kind == Kind.WALL_LEFT else -1.0 if kind == Kind.WALL_RIGHT else 0.35 if kind == Kind.SLIDE else 0.0, weight)
-	_tilt = lerpf(_tilt, 0.75 if kind == Kind.SLIDE else -0.5 if kind == Kind.MELEE else 0.0, weight)
+	_tilt = lerpf(_tilt, 0.75 if kind == Kind.SLIDE else -0.5 if kind == Kind.MELEE or kind == Kind.FINISH else 0.0, weight)
 	if kind == Kind.ROLL:
 		_spin += delta * TAU / ROLL_TIME
 	elif _spin > 0.0:
