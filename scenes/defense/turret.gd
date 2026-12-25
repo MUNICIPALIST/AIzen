@@ -51,6 +51,8 @@ const HERO_DAMAGE: Dictionary[Kind, int] = {Kind.GUN: 1, Kind.RAIL: 4, Kind.MORT
 
 ## В метель башни видят хуже. Одно число на все башни.
 static var range_factor: float = 1.0
+## Электростанция запущена: башни стреляют быстрее.
+static var speed_factor: float = 1.0
 
 var kind: Kind = Kind.GUN
 var level: int = 1
@@ -105,7 +107,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var interval: float = INTERVAL[kind] / pow(LEVEL_SPEED, level - 1) / (MANUAL_SPEED if driver != 0 else 1.0)
+	var interval: float = INTERVAL[kind] / pow(LEVEL_SPEED, level - 1) / speed_factor / (MANUAL_SPEED if driver != 0 else 1.0)
 	_cooldown -= delta
 	var wants_fire: bool
 	if is_manual:

@@ -78,6 +78,20 @@ static func get_spent(skills: Dictionary[String, int]) -> int:
 	return sum
 
 
+## На что потратить все очки сразу: сначала самые отстающие навыки, а темп
+## отдельных пушек в последнюю очередь. Возвращает новые ступени.
+static func spread_points(skills: Dictionary[String, int], points: int) -> Dictionary[String, int]:
+	var result: Dictionary[String, int] = {}
+	for is_rate: bool in [false, true]:
+		for rank in 5:
+			for id: String in SKILLS:
+				var now: int = result.get(id, skills.get(id, 0))
+				if points > 0 and id.begins_with("rate_") == is_rate and now == rank and rank < get_max(id):
+					result[id] = rank + 1
+					points -= 1
+	return result
+
+
 ## Что даёт навык на этой ступени, словами.
 static func describe(id: String, rank: int) -> String:
 	var value: float = rank * SKILLS[id][2]

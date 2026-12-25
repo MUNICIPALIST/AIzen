@@ -111,7 +111,10 @@ func _physics_process(delta: float) -> void:
 		_ring.scale = Vector3.ONE * RADIUS * (1.0 - 0.6 * _opened / OPEN_TIME)
 	if not Network.is_host():
 		return
-	if _opened >= OPEN_TIME:
+	if (get_parent() as DefenseWaves).outcome != WaveManager.Outcome.NONE:
+		_is_over = true
+		_finish.rpc(false)
+	elif _opened >= OPEN_TIME:
 		_is_over = true
 		(get_parent() as DefenseWaves).take_supply(reward)
 		_finish.rpc(true)

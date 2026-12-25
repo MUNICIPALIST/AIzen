@@ -71,6 +71,8 @@ func _ready() -> void:
 		card.button_group = group
 		card.pressed.connect(_choose.bind(card))
 	_solo_button.pressed.connect(_play_solo)
+	%LanguageButton.pressed.connect(_switch_language)
+	_show_language()
 	_join_button.pressed.connect(_join)
 	_address.text_submitted.connect(func(_text: String) -> void: _join())
 	%ServerButton.toggled.connect(func(is_on: bool) -> void: _address.visible = is_on)
@@ -366,3 +368,15 @@ func _watch_loading() -> void:
 	var level: Resource = ResourceLoader.load_threaded_get(_loading_path)
 	set_meta("level", level)
 	Network.open_level.call_deferred(get_tree())
+
+
+## Кнопка показывает язык, на который переключит.
+func _show_language() -> void:
+	%LanguageButton.text = "English" if GameSettings.language == PhraseBook.RUSSIAN else "Русский"
+
+
+func _switch_language() -> void:
+	GameSettings.language = PhraseBook.ENGLISH if GameSettings.language == PhraseBook.RUSSIAN else PhraseBook.RUSSIAN
+	PhraseBook.set_language(GameSettings.language)
+	GameSettings.save_file()
+	_show_language()

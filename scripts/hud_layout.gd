@@ -11,6 +11,7 @@ const BLOCKS: Dictionary[String, Dictionary] = {
 	"map": {"title": "Мини-карта", "rect": Rect2(20, 44, 204, 204), "side": Vector2(0, 0), "size": 0.8},
 	"base": {"title": "База и волна", "rect": Rect2(400, 10, 352, 80), "side": Vector2(0.5, 0), "size": 0.85},
 	"money": {"title": "Кредиты", "rect": Rect2(922, 10, 218, 48), "side": Vector2(1, 0), "size": 0.85},
+	"mission": {"title": "Задание", "rect": Rect2(20, 256, 300, 66), "side": Vector2(0, 0), "size": 0.85},
 	"army": {"title": "Армия", "rect": Rect2(20, 256, 204, 40), "side": Vector2(0, 0.4), "size": 0.9},
 	"health": {"title": "Здоровье", "rect": Rect2(20, 566, 268, 62), "side": Vector2(0, 1), "size": 0.85},
 	"tips": {"title": "Отсчёт волны", "rect": Rect2(376, 596, 400, 32), "side": Vector2(0.5, 1), "size": 0.9},

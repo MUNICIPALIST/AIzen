@@ -34,6 +34,7 @@ func _ready() -> void:
 	waves.team_defeated.connect(close)
 	waves.match_restarted.connect(_on_match_restarted)
 	%CloseButton.pressed.connect(close)
+	%LearnAllButton.pressed.connect(waves.request_all_skills)
 	commander.get_node("%SkillsButton").pressed.connect(open)
 	if _hero:
 		watch(_hero)
@@ -156,6 +157,7 @@ func _add_card(kind: HeroAbilities.Kind) -> void:
 func _update(points: int) -> void:
 	%Points.text = "Очки: %d" % points
 	%NextPoint.text = "Следующее очко через %d кредитов заработка команды" % (HeroSkills.POINT_PRICE - waves.earned % HeroSkills.POINT_PRICE)
+	%LearnAllButton.disabled = points <= 0 or _rows.keys().all(func(id: String) -> bool: return _hero.skills.get(id, 0) >= HeroSkills.get_max(id))
 	for id: String in _rows:
 		var rank: int = _hero.skills.get(id, 0)
 		var maximum: int = HeroSkills.get_max(id)

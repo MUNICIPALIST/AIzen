@@ -42,7 +42,7 @@ func _ready() -> void:
 		_add_tab(i)
 	for slot: String in Attachments.SLOTS:
 		_add_slot(slot)
-	for title: String in ["Урон в тело", "Выстрелов в минуту", "Отдача", "Разброс с бедра", "Прицеливание", "Магазин", "Перезарядка"]:
+	for title: String in ["Урон в тело", "Выстрелов в минуту", "Отдача", "Разброс с бедра", "Прицеливание", "Зарядов", "Перезарядка"]:
 		_add_stat(title)
 	waves.bought.connect(_on_bought)
 	waves.credits_changed.connect(func(_credits: int) -> void: _update())
@@ -201,7 +201,7 @@ func _update_stats(parts: int) -> void:
 	_show_stat("Отдача", now.kick, then.kick, "%.2f°", false)
 	_show_stat("Разброс с бедра", now.spread + now.move_spread, then.spread + then.move_spread, "%.1f°", false)
 	_show_stat("Прицеливание", now.aim_time, then.aim_time, "%.2f с", false)
-	_show_stat("Магазин", now.magazine, then.magazine, "%.0f", true)
+	_show_stat("Зарядов", now.magazine, then.magazine, "%.0f", true)
 	_show_stat("Перезарядка", now.reload_time, then.reload_time, "%.1f с", false)
 
 

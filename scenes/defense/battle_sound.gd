@@ -8,15 +8,6 @@ const BOSS_TRACK: AudioStream = preload("res://assets/audio/music_boss.wav")
 ## Ниже этой частоты музыка слышна в передышке, Гц.
 const QUIET_CUTOFF: float = 650.0
 const OPEN_CUTOFF: float = 18000.0
-## Те же фразы для английского диктора: русский есть не в каждой Windows.
-const ENGLISH: Dictionary[String, String] = {
-	"Победа. База спасена": "Victory. The base is safe",
-	"База потеряна": "The base is lost",
-	"Щит пробит!": "Shield is down!",
-	"База гибнет!": "Base critical!",
-	"База повреждена наполовину": "Base at half strength",
-	"База под ударом": "The base is under attack",
-}
 ## Между фразами голоса, секунд.
 const VOICE_GAP: float = 5.0
 
@@ -43,6 +34,7 @@ func _ready() -> void:
 	if Network.mode == Network.Mode.SERVER:
 		set_process(false)
 		return
+	add_to_group("battle_sound")
 	_volume = volume_db
 	_filter = AudioServer.get_bus_effect(AudioServer.get_bus_index("Music"), 0) as AudioEffectLowPassFilter
 	_echo = AudioServer.get_bus_effect(AudioServer.get_bus_index("SFX"), 0) as AudioEffectReverb
@@ -51,18 +43,28 @@ func _ready() -> void:
 	_boss_player.bus = &"Music"
 	_boss_player.volume_db = -80.0
 	add_child(_boss_player)
-	# Голос — обычный диктор Windows. Нет русского — говорит английский.
-	if ProjectSettings.get_setting("audio/general/text_to_speech", false):
-		var voices: PackedStringArray = DisplayServer.tts_get_voices_for_language("ru")
-		_is_russian = not voices.is_empty()
-		if voices.is_empty():
-			voices = DisplayServer.tts_get_voices_for_language("en")
-		if voices:
-			_voice = voices[0]
+	_choose_voice()
 	waves.wave_started.connect(_on_wave_started)
 	waves.match_restarted.connect(func() -> void: _said.clear())
 	waves.all_waves_cleared.connect(say.bind("Победа. База спасена", true))
 	waves.team_defeated.connect(say.bind("База потеряна", true))
+
+
+## Голос — обычный диктор Windows, на языке игры. Русского нет — говорит английский.
+func _choose_voice() -> void:
+	if not ProjectSettings.get_setting("audio/general/text_to_speech", false):
+		return
+	var voices: PackedStringArray = [] if PhraseBook.is_english() else DisplayServer.tts_get_voices_for_language("ru")
+	_is_russian = not voices.is_empty()
+	if voices.is_empty():
+		voices = DisplayServer.tts_get_voices_for_language("en")
+	_voice = voices[0] if voices else ""
+
+
+## Язык сменили прямо в бою.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and Network.mode != Network.Mode.SERVER:
+		_choose_voice()
 
 
 func _exit_tree() -> void:
@@ -149,7 +151,7 @@ func _on_wave_started(_number: int, total: int) -> void:
 	_said.erase("core")
 	if total > 0:
 		var title: String = WaveTwist.KINDS[waves.twist].title
-		say("Волна %d%s" % [waves.wave, ". " + title if title else ""] if _is_russian else "Wave %d. %s" % [waves.wave, WaveTwist.Kind.find_key(waves.twist).to_lower() if title else "Get ready"], true)
+		say("Волна %d%s" % [waves.wave, ". " + title if title else ""], true)
 
 
 func _say_once(id: String, text: String, is_urgent: bool = false) -> void:
@@ -163,4 +165,4 @@ func say(text: String, is_urgent: bool = false) -> void:
 	if _voice.is_empty() or not GameSettings.voice or GameSettings.volume <= 0.0 or (_voice_wait > 0.0 and not is_urgent):
 		return
 	_voice_wait = VOICE_GAP
-	DisplayServer.tts_speak(text if _is_russian else ENGLISH.get(text, text), _voice, roundi(70.0 * GameSettings.volume), 0.9, 1.1, 0, true)
+	DisplayServer.tts_speak(text if _is_russian else PhraseBook.to_english(text), _voice, roundi(70.0 * GameSettings.volume), 0.9, 1.1, 0, true)

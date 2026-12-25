@@ -4,6 +4,7 @@ extends Control
 ## Изменения видны и слышны сразу, в файл пишутся при закрытии.
 
 ## Списки качества картинки: сначала общий, потом по одному на каждую часть.
+var _language: OptionButton
 var _level: OptionButton
 var _target: OptionButton
 var _options: Dictionary[String, OptionButton] = {}
@@ -27,6 +28,15 @@ var _glow_label: Label
 
 func _ready() -> void:
 	hide()
+	_language = _add_row("Язык", ["Русский", "English"])
+	# Названия языков пишем на них самих.
+	_language.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_language.item_selected.connect(_choose_language)
+	# Слева строк и так много: язык стоит справа, под остальными кнопками.
+	var row := HBoxContainer.new()
+	%ShowFps.get_parent().add_child(row)
+	for part: Control in %Rows.get_children().slice(-2):
+		part.reparent(row, false)
 	_level = _add_row("Качество", [Graphics.LEVEL_NAMES[Graphics.TOASTER]] + Graphics.LEVEL_NAMES.slice(0, Graphics.TOASTER))
 	_level.item_selected.connect(_choose_level)
 	for id: String in Graphics.OPTIONS:
@@ -69,6 +79,11 @@ func _add_row(title: String, choices: Array) -> OptionButton:
 		list.add_item(choice)
 	%Rows.add_child(list)
 	return list
+
+
+func _choose_language(index: int) -> void:
+	GameSettings.language = [PhraseBook.RUSSIAN, PhraseBook.ENGLISH][index]
+	PhraseBook.set_language(GameSettings.language)
 
 
 func _choose_level(index: int) -> void:
@@ -125,6 +140,7 @@ func refresh() -> void:
 	_glow.set_value_no_signal(GameSettings.glow)
 	_music.set_value_no_signal(GameSettings.music_volume)
 	_mouse.set_value_no_signal(GameSettings.mouse_speed)
+	_language.select(int(GameSettings.language == PhraseBook.ENGLISH))
 	_level.select((Graphics.get_level() + 1) % Graphics.LEVEL_NAMES.size())
 	_target.select(maxi(Graphics.TARGETS.find(Graphics.target_fps), 0))
 	for id: String in _options:

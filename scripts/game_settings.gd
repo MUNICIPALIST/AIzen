@@ -32,12 +32,16 @@ static var map_style: int = 4
 static var difficulty: int = Difficulty.NORMAL
 ## Как подписать героя для товарищей. Пусто — «Игрок 1».
 static var nickname: String = ""
+## Язык надписей: PhraseBook.RUSSIAN или PhraseBook.ENGLISH.
+static var language: String = PhraseBook.RUSSIAN
 
 
 static func load_file() -> void:
 	var file := ConfigFile.new()
 	if file.load(PATH) != OK:
+		language = PhraseBook.guess_language()
 		return
+	language = str(file.get_value(SECTION, "language", language))
 	fullscreen = bool(file.get_value(SECTION, "fullscreen", fullscreen))
 	vsync = bool(file.get_value(SECTION, "vsync", vsync))
 	show_fps = bool(file.get_value(SECTION, "show_fps", show_fps))
@@ -84,6 +88,7 @@ static func save_file() -> void:
 	file.set_value(SECTION, "difficulty", difficulty)
 	file.set_value(SECTION, "map_style", map_style)
 	file.set_value(SECTION, "nickname", nickname)
+	file.set_value(SECTION, "language", language)
 	file.set_value("graphics", "set", 2)
 	file.set_value("graphics", "toaster", Toaster.is_on)
 	file.set_value("graphics", "target_fps", Graphics.target_fps)

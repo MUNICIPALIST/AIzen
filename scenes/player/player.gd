@@ -170,7 +170,6 @@ var _stance_time_left: float = 0.0
 var _wait_for_trigger_release: bool = false
 ## Насколько камеру можно сдвинуть вбок, не задев стену.
 var _free_shoulder_offset: float = 0.0
-var _fall_tween: Tween
 ## Какие обвесы стоят на каждом оружии: номер оружия -> упакованные номера.
 var _fittings: Dictionary[int, int] = {}
 ## Камера сейчас в глазах героя: выбран такой вид или смотрим в прицел.
@@ -183,6 +182,7 @@ var _burst_left: int = 0
 @onready var _collision: CollisionShape3D = $CollisionShape3D
 @onready var _stand_height: float = (_collision.shape as CapsuleShape3D).height
 @onready var _visual: Node3D = $Visual
+@onready var _fall: HeroFall = $Visual/Model/Robot_Skeleton/Skeleton3D/Fall
 @onready var _camera_pivot: Node3D = $CameraPivot
 @onready var _spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
 @onready var _camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
@@ -297,7 +297,7 @@ func _physics_process(delta: float) -> void:
 		_follow_network(delta)
 		return
 	if not health.is_alive():
-		velocity = Vector3.ZERO
+		_slide_fallen(delta)
 		_publish()
 		return
 
@@ -688,7 +688,7 @@ func _apply_movement(delta: float) -> void:
 		speed = crouch_speed
 	elif Input.is_action_pressed("sprint"):
 		speed = sprint_speed
-	speed *= (1.0 + HeroSkills.get_bonus(skills, "run")) * (1.3 if abilities.is_raging() else 1.0)
+	speed *= (1.0 + HeroSkills.get_bonus(skills, "run")) * (1.3 if abilities.is_raging() else 1.0) * Mission.get_load_factor(self)
 	var acceleration: float = ground_acceleration if is_on_floor() else air_acceleration
 
 	if is_on_floor() and velocity.y <= 0.0:
@@ -1087,6 +1087,13 @@ func respawn() -> void:
 	reset_physics_interpolation()
 
 
+## Погибший не повисает в воздухе: падает на землю и немного скользит.
+func _slide_fallen(delta: float) -> void:
+	var flat: Vector3 = (velocity * Vector3(1, 0, 1)).move_toward(Vector3.ZERO, 16.0 * delta)
+	velocity = flat + Vector3.UP * (0.0 if is_on_floor() else velocity.y - get_gravity_force() * delta)
+	move_and_slide()
+
+
 ## Герой падает. Меню поражения откроет GameMenu.
 func _die() -> void:
 	moves.stop()
@@ -1095,12 +1102,9 @@ func _die() -> void:
 	_is_aiming = false
 	# Об лежащего товарища никто не спотыкается.
 	collision_layer = 0
-	# Замирает в последней позе и падает. Лежачему падать некуда.
 	_animation.active = false
-	if is_prone:
-		return
-	_fall_tween = create_tween()
-	_fall_tween.tween_property(_visual, "rotation:x", PI / 2.0, 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	var ahead: float = velocity.dot(-_visual.global_basis.z)
+	_fall.drop(self, is_prone or ahead > 3.0)
 
 
 ## Герой вернулся в бой: в сетевой игре это бывает с новой волной.
@@ -1109,9 +1113,7 @@ func _stand_up() -> void:
 	killer = ""
 	set_crouching(false)
 	set_prone(false)
-	if _fall_tween:
-		_fall_tween.kill()
-	_visual.rotation.x = 0.0
+	_fall.stand_up()
 	_animation.active = true
 	collision_layer = HERO_LAYER
 
@@ -1126,6 +1128,8 @@ func _update_label() -> void:
 func _apply_slot_look() -> void:
 	_update_label()
 	_name_label.text = get_title()
+	# Ник игрок выбрал сам: его не переводим.
+	_name_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED if nickname else Node.AUTO_TRANSLATE_MODE_ALWAYS
 	_name_label.modulate = get_color()
 	if slot == 0 and not Network.is_bases:
 		return

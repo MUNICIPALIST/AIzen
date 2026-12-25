@@ -29,6 +29,7 @@ func _ready() -> void:
 		return
 	RenderingServer.viewport_set_measure_render_time(get_window().get_viewport_rid(), true)
 	GameSettings.load_file()
+	PhraseBook.set_language(GameSettings.language)
 	GameSettings.apply(get_window())
 	get_tree().node_added.connect(_on_node_added)
 

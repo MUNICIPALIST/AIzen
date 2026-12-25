@@ -11,6 +11,7 @@ const XP_KILL: int = 2 ## Добавка, если добил ты сам.
 const XP_HEAD: int = 1 ## Ещё добавка за голову.
 const XP_WAVE: int = 20
 const XP_BOSS: int = 100
+const XP_MISSION: int = 40
 const XP_WIN: int = 150
 const XP_LOSS: int = 30
 ## Во сколько раз больше опыта на каждой сложности.
@@ -114,6 +115,12 @@ func _pass_wave(number: int) -> void:
 	Progress.stats.best_wave = maxi(Progress.get_stat("best_wave"), number)
 	_give(XP_WAVE)
 	Progress.save_file()
+
+
+## Задание в здании выполнено: зовёт Mission.
+func finish_mission() -> void:
+	count("missions")
+	_give(XP_MISSION)
 
 
 func _on_finished(is_won: bool) -> void:

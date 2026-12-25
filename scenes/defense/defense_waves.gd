@@ -35,6 +35,12 @@ const STRIKE_COST: int = 150
 const STRIKE_COOLDOWN: float = 25.0
 const MAX_TOWERS: int = 40
 const SUPPLY_REWARD: int = 90
+## Задание в здании: через сколько секунд волны и сколько за него дают.
+const MISSION_DELAY: float = 7.0
+const MISSION_REWARD: int = 110
+## Насколько сильнее и на сколько секунд помогают электростанция и склад.
+const POWER_FACTOR: float = 1.5
+const HELP_TIME: float = 60.0
 ## Ближе к порталу башню не поставить.
 const PORTAL_GAP: float = 9.0
 ## Сколько места нужно башне: радиус основания.
@@ -109,6 +115,10 @@ var open_portals: int = 0:
 			if portals[i] is EnemyPortal:
 				portals[i].is_open = value >> i & 1
 
+## Сколько секунд ещё действует помощь из зданий.
+var power_time: float = 0.0
+var ammo_time: float = 0.0
+
 ## Через сколько секунд каждая команда снова может ударить с орбиты.
 var strike_times: Array[float] = [0.0, 0.0]
 
@@ -118,6 +128,9 @@ var _repair: Array[float] = [0.0, 0.0]
 var _towers: Dictionary[int, TowerPad] = {}
 var _last_tower_id: int = 0
 var _supplies_sent: int = 0
+var _missions_sent: int = 0
+## Здания, где задания ещё не было: повторяемся, когда обойдём все.
+var _sites: Array[String] = []
 ## Где мы сами попросили построить башни: ждём ответа сервера.
 var _wished_towers: Array[Vector3] = []
 var _portal_order: Array = []
@@ -143,6 +156,12 @@ func _ready() -> void:
 		watch(hero)
 		hero_joined(hero)
 	super()
+
+
+## Помощь зданий общая для всех пушек: в следующий бой она не переходит.
+func _exit_tree() -> void:
+	Turret.speed_factor = 1.0
+	Blaster.team_bonus = 1.0
 
 
 ## Герой за этим компьютером.
@@ -174,6 +193,10 @@ func hero_left(peer: int) -> void:
 func _physics_process(delta: float) -> void:
 	for team in strike_times.size():
 		strike_times[team] = maxf(strike_times[team] - delta, 0.0)
+	power_time = maxf(power_time - delta, 0.0)
+	ammo_time = maxf(ammo_time - delta, 0.0)
+	Turret.speed_factor = POWER_FACTOR if power_time > 0.0 else 1.0
+	Blaster.team_bonus = POWER_FACTOR if ammo_time > 0.0 else 1.0
 	if not Network.is_host() or not _is_running:
 		return
 	next_wave_time = maxf(next_wave_time - delta, 0.0)
@@ -390,6 +413,7 @@ func _start_next_wave() -> void:
 	if wave > 1:
 		for i in WaveTwist.get_value(twist, "supplies", 1):
 			_send_supply(8.0 + i * 14.0, wave)
+	_send_mission(wave)
 	_timer = create_tween()
 	for i in kinds.size():
 		var gate: Marker3D = gates.pick_random()
@@ -397,7 +421,7 @@ func _start_next_wave() -> void:
 		_timer.tween_interval(spawn_interval)
 
 
-func _send_robot(kind: String, point: Vector3) -> void:
+func _send_robot(kind: String, point: Vector3) -> Robot:
 	var robot: Robot = _spawn_robot(point, SCENES[kind])
 	robot.goal = core
 	robot.health.maximum = maxi(roundi(robot.health.maximum * (1.0 + health_growth * (wave - 1)) * WaveTwist.get_value(twist, "health", 1.0)), 1)
@@ -411,6 +435,7 @@ func _send_robot(kind: String, point: Vector3) -> void:
 	robot.health.died.connect(_pay_bounty.bind(robot))
 	if kind == "boss":
 		robot.called_help.connect(_send_help)
+	return robot
 
 
 ## Моб появился: у всех игроков вешаем полоску здоровья и готовим надпись с наградой.
@@ -491,6 +516,102 @@ func take_supply(reward: int) -> void:
 	earned += reward
 
 
+## Волна началась, и в одном из зданий появляется задание.
+func _send_mission(number: int) -> void:
+	await get_tree().create_timer(MISSION_DELAY, false).timeout
+	if not is_inside_tree() or outcome != Outcome.NONE or wave != number or get_mission():
+		return
+	if _sites.is_empty():
+		_sites.assign(Mission.SITES.keys())
+		_sites.shuffle()
+	var site: String = _sites.pop_back()
+	var house: Building = get_node_or_null("../Buildings/" + site)
+	if house == null:
+		return
+	var point: Vector3 = house.global_position
+	# Пульт и груз ставим там, куда можно дойти, и не вплотную к тайнику.
+	if Mission.SITES[site].kind != Mission.Kind.CLEAR:
+		for i in 10:
+			point = Mission.find_floor(house)
+			if point.is_finite() and point.distance_to(house.get_node("Cache").global_position) > 3.5:
+				break
+		if not point.is_finite():
+			return
+	_missions_sent += 1
+	_start_mission.rpc(_missions_sent, site, point, MISSION_REWARD + 20 * number)
+
+
+## Задание, которое сейчас идёт, или null.
+func get_mission() -> Mission:
+	for mission: Mission in get_tree().get_nodes_in_group("missions"):
+		if mission.is_active() and not mission.is_queued_for_deletion():
+			return mission
+	return null
+
+
+@rpc("authority", "call_local", "reliable")
+func _start_mission(id: int, site: String, point: Vector3, reward: int) -> void:
+	Mission.launch(self, id, site, point, reward)
+
+
+## Кто сидит в засаде. Чем дальше бой, тем больше и опаснее.
+func pick_ambush(squad: int) -> Array[String]:
+	var pool: Array[String] = ["spider", "spider", "robot"]
+	if wave >= 3:
+		pool.append_array(["robot", "bomber"])
+	if wave >= 4:
+		pool.append_array(["phantom", "phantom"])
+	var kinds: Array[String] = []
+	for i in mini(_scale_count("spider", mini(1 + squad + wave / 3, 6)), 10):
+		kinds.append(pool.pick_random())
+	return kinds
+
+
+## Враг из засады: охотится на героев, и волна его не ждёт.
+func send_ambusher(kind: String, point: Vector3) -> Robot:
+	var robot: Robot = _send_robot(kind, point)
+	robot.goal = null
+	robot.health.died.disconnect(_on_robot_died)
+	robot.health.died.connect(func() -> void: score += points_per_robot)
+	return robot
+
+
+## Задание выполнено: награда и помощь, которую даёт здание. Только на сервере.
+func take_mission(bonus: String, reward: int) -> void:
+	take_supply(reward * (2 if bonus == "credits" else 1))
+	match bonus:
+		"power":
+			power_time = HELP_TIME
+		"ammo":
+			ammo_time = HELP_TIME
+		"skill":
+			# Очки прокачки считаются от заработанного.
+			earned += HeroSkills.POINT_PRICE
+		"repair":
+			for structure: Structure in get_cores() + get_tree().get_nodes_in_group("turrets"):
+				if structure.health.is_alive():
+					structure.health.current = mini(structure.health.current + ceili(structure.health.maximum * 0.3), structure.health.maximum)
+		"strikes":
+			var tween: Tween = create_tween()
+			for i in 4:
+				tween.tween_callback(_strike_crowd)
+				tween.tween_interval(1.2)
+
+
+## Бьёт с орбиты туда, где врагов больше всего.
+func _strike_crowd() -> void:
+	var mobs: Array[Node] = get_tree().get_nodes_in_group("enemies").filter(func(robot: Robot) -> bool: return robot.health.is_alive())
+	var best: Robot = null
+	var most: int = 0
+	for robot: Robot in mobs:
+		var count: int = mobs.filter(func(other: Robot) -> bool: return other.global_position.distance_to(robot.global_position) < 6.0).size()
+		if count > most:
+			most = count
+			best = robot
+	if best and outcome == Outcome.NONE:
+		_launch_strike.rpc(best.global_position * Vector3(1, 0, 1), Team.BLUE, true)
+
+
 ## Навыки, которые помогают всей команде: берём лучший у товарищей.
 func _get_team_bonus(id: String, team: int) -> float:
 	var best: float = 0.0
@@ -564,7 +685,11 @@ func stop_match() -> void:
 	fight_time = 0.0
 	next_wave_time = 0.0
 	twist = WaveTwist.Kind.NONE
+	power_time = 0.0
+	ammo_time = 0.0
+	_sites.clear()
 	get_tree().call_group("supplies", "queue_free")
+	get_tree().call_group("missions", "queue_free")
 	for home: Structure in get_cores():
 		home.health.restore()
 		home.guard.reset()
@@ -609,6 +734,11 @@ func request_buy(item: String) -> void:
 
 func request_skill(id: String) -> void:
 	_ask_skill.rpc_id(1, id)
+
+
+## Потратить все очки сразу.
+func request_all_skills() -> void:
+	_ask_all_skills.rpc_id(1)
 
 
 ## Сколько очков прокачки у героя ещё не потрачено.
@@ -758,12 +888,25 @@ func _ask_skill(id: String) -> void:
 		return
 	var rank: int = hero.skills.get(id, 0)
 	if rank < HeroSkills.get_max(id):
-		_answer_skill.rpc_id(hero.peer_id, id, rank + 1)
-		hero.skills[id] = rank + 1
-		if id == "health":
-			hero.health.maximum += roundi(HeroSkills.SKILLS.health[2])
-			if hero.health.is_alive():
-				hero.health.current += roundi(HeroSkills.SKILLS.health[2])
+		_give_skills(hero, {id: rank + 1})
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_all_skills() -> void:
+	var hero: Player = _find_hero(_get_asker())
+	if hero:
+		_give_skills(hero, HeroSkills.spread_points(hero.skills, get_free_points(hero)))
+
+
+func _give_skills(hero: Player, ranks: Dictionary[String, int]) -> void:
+	if ranks.is_empty():
+		return
+	var health: int = roundi((ranks.get("health", hero.skills.get("health", 0)) - hero.skills.get("health", 0)) * HeroSkills.SKILLS.health[2])
+	_answer_skills.rpc_id(hero.peer_id, ranks)
+	hero.skills.merge(ranks, true)
+	hero.health.maximum += health
+	if hero.health.is_alive():
+		hero.health.current += health
 
 
 ## Почему здесь нельзя строить. Пустая строка — можно.
@@ -853,8 +996,9 @@ func _set_driver(id: int, peer: int) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _launch_strike(point: Vector3, team: int) -> void:
-	strike_times[team] = STRIKE_COOLDOWN
+func _launch_strike(point: Vector3, team: int, is_free: bool = false) -> void:
+	if not is_free:
+		strike_times[team] = STRIKE_COOLDOWN
 	var strike: OrbitalStrike = STRIKE.instantiate()
 	strike.position = point
 	strike.team = team
@@ -871,11 +1015,13 @@ func _answer_buy(item: String, count: int) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _answer_skill(id: String, rank: int) -> void:
+func _answer_skills(ranks: Dictionary) -> void:
 	var hero: Player = Player.find_local(get_tree())
-	hero.skills[id] = rank
+	for id: String in ranks:
+		for i in ranks[id] - hero.skills.get(id, 0):
+			skill_learned.emit(id)
+		hero.skills[id] = ranks[id]
 	hero.apply_skills()
-	skill_learned.emit(id)
 
 
 ## Новичку рассказываем, что уже построено.
@@ -889,6 +1035,9 @@ func _receive_state(cores: Array, list: Array, extra: Dictionary) -> void:
 		get_core(team).health.current = cores[team]
 	for tower: Array in list:
 		_add_tower.callv(tower)
+	# Вошли посреди задания: ставим его сразу, остальное пришлёт сервер.
+	if extra.mission:
+		_start_mission.callv(extra.mission)
 
 
 func _describe_cores() -> Array:
@@ -900,7 +1049,8 @@ func _describe_extra() -> Dictionary:
 	var guards: Dictionary = {}
 	for home: Structure in get_cores():
 		guards[home.team] = home.guard.describe()
-	return {"difficulty": Difficulty.level, "guards": guards}
+	var mission: Mission = get_mission()
+	return {"difficulty": Difficulty.level, "guards": guards, "mission": mission.describe() if mission else []}
 
 
 func get_progress_text() -> String:
