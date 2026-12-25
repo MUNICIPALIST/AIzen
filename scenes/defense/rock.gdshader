@@ -62,6 +62,9 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.35;
 	AO = mix(arm.r, 1.0, cover * 0.6);
 	AO_LIGHT_AFFECT = 0.5;
+	// Подножие подсвечено лавой или грибницей.
+	vec4 veins = mix(style_glow_a, style_glow_b, part);
+	EMISSION = veins.rgb * veins.a * smoothstep(1.3, 0.0, world_point.y + lumps.x) * (0.25 + light) * 0.3 * snow;
 	ROUGHNESS = mix(rough, 0.8, cover);
 	SPECULAR = 0.35;
 }

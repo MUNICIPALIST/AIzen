@@ -176,7 +176,7 @@ func _add_levels() -> void:
 ## Стиль карты каждый выбирает себе: на бой он не влияет.
 func _add_styles() -> void:
 	var group := ButtonGroup.new()
-	for style: int in [StyleList.CHANGING, StyleList.SNOW, StyleList.WAR, StyleList.DESERT, StyleList.CITY]:
+	for style: int in [StyleList.CHANGING, StyleList.SNOW, StyleList.WAR, StyleList.DESERT, StyleList.FOREST, StyleList.VOLCANO, StyleList.ALIEN]:
 		var button := Button.new()
 		button.text = StyleList.SHORT_TITLES[style]
 		button.tooltip_text = StyleList.TITLES[style]

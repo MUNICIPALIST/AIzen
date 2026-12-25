@@ -1,5 +1,5 @@
 // Небо: полоса у горизонта, облака, планета, а внизу горы, столовые скалы
-// пустыни или ночной город. Одно плавно переходит в другое.
+// пустыни, вулканы или чужие луны. Одно плавно переходит в другое.
 shader_type sky;
 
 uniform vec3 zenith : source_color = vec3(0.12, 0.24, 0.46);
@@ -7,9 +7,10 @@ uniform vec3 middle : source_color = vec3(0.42, 0.56, 0.74);
 uniform vec3 glow : source_color = vec3(1.0, 0.62, 0.38);
 uniform vec3 clouds : source_color = vec3(0.82, 0.86, 0.94);
 uniform vec3 mountains : source_color = vec3(0.36, 0.46, 0.62);
-// Сколько на горизонте пустыни, города и дыма войны.
+// Сколько на горизонте пустыни, чужих лун, лавы и дыма.
 uniform float mesas = 0.0;
-uniform float city = 0.0;
+uniform float alien = 0.0;
+uniform float lava = 0.0;
 uniform float smoke = 0.0;
 // Вспышка молнии, её направление и рисунок, см. rain.gd.
 uniform float lightning = 0.0;
@@ -45,7 +46,7 @@ float peaks(vec2 p) {
 	return sum;
 }
 
-// Высота горизонта: острые горы, плоские скалы или крыши домов.
+// Высота горизонта: острые горы, плоские скалы или конусы вулканов.
 float skyline(vec2 ring, float angle, float row) {
 	float top = 0.05 - row * 0.014 + (0.15 - row * 0.025) * peaks(ring * (3.2 + row * 2.3) + row * 13.7);
 	if (mesas > 0.0) {
@@ -53,10 +54,13 @@ float skyline(vec2 ring, float angle, float row) {
 		float flat_top = 0.035 + smoothstep(0.52, 0.58, n) * (0.1 - row * 0.02) + smoothstep(0.7, 0.73, n) * 0.035 + noise(ring * 40.0) * 0.008;
 		top = mix(top, flat_top, mesas);
 	}
-	if (city > 0.0) {
-		float cell = floor(angle * (22.0 + row * 9.0) + row * 5.0);
-		float tall = hash(vec2(cell, row + 3.0));
-		top = mix(top, 0.05 + tall * tall * (0.21 - row * 0.045) + noise(ring * 3.0 + row) * 0.05, city);
+	if (lava > 0.0) {
+		// Конусы вулканов со срезанной верхушкой.
+		float cell = angle * (1.3 + row * 0.5) + row * 2.1;
+		float middle_of = fract(cell) - 0.5;
+		float tall = 0.12 + hash(vec2(floor(cell), row)) * 0.1;
+		float cone = min(tall - abs(middle_of) * (0.5 - row * 0.1), tall * 0.86) - row * 0.02 + noise(ring * 60.0) * 0.008;
+		top = mix(top, max(cone, 0.03 + noise(ring * 9.0) * 0.03), lava);
 	}
 	return top;
 }
@@ -76,6 +80,30 @@ void sky() {
 		float lit = clamp(dot(n * r, LIGHT0_DIRECTION) + 0.45, 0.0, 1.0);
 		vec3 face = vec3(0.72, 0.8, 0.95) * (0.75 + 0.25 * noise(vec2(d.y * 40.0, 3.0)));
 		color = mix(color, face, lit * smoothstep(1.0, 0.97, r) * 0.55);
+	}
+	if (alien > 0.0) {
+		// Огромная планета с кольцом, малая луна и сияние.
+		vec3 giant = normalize(vec3(0.12, 0.31, -0.94));
+		vec3 side = normalize(cross(giant, vec3(0.25, 1.0, 0.1)));
+		vec3 top_of = cross(side, giant);
+		vec2 q = vec2(dot(d, side), dot(d, top_of)) / 0.3;
+		if (dot(d, giant) > 0.0) {
+			float far = length(q);
+			vec3 n = vec3(q, sqrt(max(1.0 - far * far, 0.0)));
+			float lit = clamp(dot(n, normalize(vec3(0.7, 0.45, 0.5))) + 0.15, 0.0, 1.0);
+			vec3 face = mix(vec3(0.85, 0.5, 0.62), vec3(0.45, 0.72, 0.85), smoothstep(0.3, 0.7, noise(vec2(q.y * 9.0 + q.x * 1.2, 2.0) + noise(q * 5.0) * 0.4)));
+			color = mix(color, mix(color, face * (0.2 + 0.8 * lit), 0.3 + lit * 0.6), smoothstep(1.0, 0.985, far) * alien);
+			vec2 e = vec2(q.x * 0.98 + q.y * 0.2, (q.y - q.x * 0.2) * 4.6);
+			float disc = length(e);
+			float band = smoothstep(1.35, 1.42, disc) * smoothstep(2.15, 2.05, disc) * (0.55 + 0.45 * sin(disc * 34.0));
+			float behind = step(0.0, q.y - q.x * 0.2) * smoothstep(1.02, 0.98, far);
+			color = mix(color, vec3(0.95, 0.85, 0.9), band * (1.0 - behind) * 0.5 * alien);
+		}
+		float moon = acos(clamp(dot(d, normalize(vec3(0.75, 0.5, -0.3))), -1.0, 1.0)) / 0.055;
+		color = mix(color, vec3(0.7, 0.95, 0.9), smoothstep(1.0, 0.93, moon) * 0.6 * alien);
+		float veil = fbm(vec2(atan(d.z, d.x) * 3.0, TIME * 0.03 + d.y * 1.5));
+		float stripe = pow(0.5 + 0.5 * sin(atan(d.z, d.x) * 22.0 + veil * 14.0), 3.0);
+		color += mix(vec3(0.1, 0.9, 0.6), vec3(0.6, 0.25, 0.9), smoothstep(0.2, 0.6, d.y)) * stripe * smoothstep(0.45, 0.7, veil) * smoothstep(0.1, 0.3, d.y) * smoothstep(0.8, 0.4, d.y) * 0.35 * alien;
 	}
 	// Солнце: небольшой диск и мягкий ореол. Ярче белого почти не бывает,
 	// иначе свечение заливает пол-экрана.
@@ -125,12 +153,11 @@ void sky() {
 			vec3 slope = mix(white, mountains * (0.3 + 0.35 * lit), bare * 0.75);
 			// Слои песчаника.
 			slope = mix(slope, mountains * (0.55 + 0.35 * lit + 0.25 * sin(d.y * 240.0 + grain * 3.0)), mesas);
-			if (city > 0.0) {
-				vec2 grid = vec2(angle * (22.0 + row * 9.0) * 7.0, d.y * (230.0 - row * 30.0));
-				vec2 pane = abs(fract(grid) - 0.5);
-				float on = step(0.62, hash(floor(grid) + row * 31.0)) * step(max(pane.x, pane.y), 0.32);
-				vec3 lamp = mix(vec3(1.0, 0.62, 0.3), vec3(0.35, 0.75, 1.0), step(0.7, hash(floor(grid * 0.15) + 5.0)));
-				slope = mix(slope, mountains * 0.22 + lamp * on * (0.55 + row * 0.35), city);
+			if (lava > 0.0) {
+				// Потоки лавы стекают от верхушки.
+				float flow = abs(noise(vec2(angle * (30.0 + row * 9.0), d.y * 24.0 + row * 7.0)) - 0.5);
+				float hot = smoothstep(0.045, 0.0, flow) * smoothstep(0.05, 0.14, d.y) + smoothstep(0.012, 0.0, top - d.y) * smoothstep(0.1, 0.13, top);
+				slope = mix(slope, mountains * 0.35 + vec3(1.0, 0.3, 0.05) * hot * 1.5, lava);
 			}
 			float haze = 0.72 - row * 0.2 + smoothstep(0.06, 0.0, d.y) * 0.25;
 			color = mix(color, mix(slope, mix(middle, glow, 0.3 * to_sun), clamp(haze, 0.0, 1.0)), mask);

@@ -1,16 +1,19 @@
 class_name MapStyle
 extends Node3D
-## Стиль карты: снежная база, военная база, красная пустыня или ночной город.
+## Стиль карты: снежная база, военная база, красная пустыня, лес,
+## вулкан или чужая планета.
 ## Игрок выбирает один или «Меняется в бою»: тогда каждые две волны новый
-## стиль расходится кругом от середины карты, скалы уходят под землю, а на их
-## месте вырастают дома. Это только вид: стены, пути и места башен прежние.
+## стиль расходится кругом от середины карты, вещи старого уходят под землю,
+## а на их месте вырастают новые. Это только вид: стены, пути и места башен прежние.
 
 const SNOW: int = StyleList.SNOW
 const WAR: int = StyleList.WAR
 const DESERT: int = StyleList.DESERT
-const CITY: int = StyleList.CITY
+const FOREST: int = StyleList.FOREST
+const VOLCANO: int = StyleList.VOLCANO
+const ALIEN: int = StyleList.ALIEN
 ## Порядок в режиме «Меняется в бою».
-const ORDER: Array[int] = [WAR, DESERT, CITY, SNOW]
+const ORDER: Array[int] = [FOREST, WAR, VOLCANO, DESERT, ALIEN, SNOW]
 const WAVES_PER_STYLE: int = 2
 ## В «Двух базах» волн нет, там стиль меняется по времени.
 const SECONDS_PER_STYLE: float = 150.0
@@ -18,12 +21,11 @@ const SECONDS_PER_STYLE: float = 150.0
 const FRONT_SPEED: float = 20.0
 const FRONT_END: float = 155.0
 const GROW_TIME: float = 1.1
-const KIT: PackedScene = preload("res://assets/models/style/style_kit.glb")
-const FACADE: Shader = preload("res://scenes/defense/facade.gdshader")
-const SCREEN: Shader = preload("res://scenes/defense/city_screen.gdshader")
+const KITS: Array[PackedScene] = [preload("res://assets/models/style/style_kit.glb"), preload("res://assets/models/style/style_kit2.glb")]
+const FOLIAGE: Shader = preload("res://scenes/defense/foliage.gdshader")
+const LAVA: Shader = preload("res://scenes/defense/lava.gdshader")
 const STONE: Material = preload("res://scenes/defense/rock_cliff.tres")
 const CONCRETE: Material = preload("res://assets/models/snow_base/base_concrete.tres")
-const WALL: Texture2D = preload("res://assets/textures/concrete_wall_008_albedo.jpg")
 ## Замечает только герой: см. HeroBounds.
 const HERO_ONLY_LAYER: int = 16
 ## Числа для шейдеров, смысл описан в map_style.gdshaderinc.
@@ -41,8 +43,16 @@ const NUMBERS: Array[Dictionary] = [
 		"paint": Vector4(0.62, 0.44, 0.27, 0.7), "glow": Vector4(1, 0.5, 0.1, 0), "extra": Vector4(0, 0, 0.95, 0),
 	},
 	{
-		"cover": Vector4(0.2, 0.22, 0.26, 0), "stone": Vector4(0.4, 0.43, 0.5, 0), "ground": Vector4(0.05, 0.055, 0.065, 1),
-		"paint": Vector4(0.2, 0.23, 0.29, 0.75), "glow": Vector4(0.1, 0.75, 1, 1), "extra": Vector4(1.6, 0, 0.42, 0),
+		"cover": Vector4(0.24, 0.4, 0.1, 0.88), "stone": Vector4(0.78, 0.76, 0.66, 0), "ground": Vector4(0.12, 0.095, 0.05, -0.07),
+		"paint": Vector4(0.42, 0.43, 0.34, 0.5), "glow": Vector4(0.45, 1, 0.45, 0), "extra": Vector4(0.12, 0, 0.72, 0),
+	},
+	{
+		"cover": Vector4(0.16, 0.14, 0.14, 0.4), "stone": Vector4(0.42, 0.4, 0.42, 0), "ground": Vector4(0.06, 0.055, 0.058, 0),
+		"paint": Vector4(0.27, 0.23, 0.22, 0.75), "glow": Vector4(1, 0.3, 0.05, 1), "extra": Vector4(0, 0, 0.5, 0),
+	},
+	{
+		"cover": Vector4(0.2, 0.42, 0.42, 0.66), "stone": Vector4(0.62, 0.5, 0.86, 0), "ground": Vector4(0.13, 0.09, 0.19, -0.04),
+		"paint": Vector4(0.5, 0.47, 0.62, 0.5), "glow": Vector4(0.2, 1, 0.8, 0.4), "extra": Vector4(0.5, 0, 0.72, 0),
 	},
 ]
 ## Свет и небо каждого стиля. Чего здесь нет, берётся из Weather.LOOKS.
@@ -68,31 +78,66 @@ const LOOKS: Dictionary[int, Dictionary] = {
 		}],
 		"storm": {"sun": Color(1.0, 0.6, 0.3), "fog": Color(0.6, 0.33, 0.17), "zenith": Color(0.36, 0.2, 0.12), "middle": Color(0.52, 0.29, 0.16), "glow": Color(0.66, 0.38, 0.2)},
 	},
-	CITY: {
+	FOREST: {
 		"calm": [{
-			"sun": Color(0.55, 0.68, 1.0), "power": 0.85, "ambient": 0.5, "fog": Color(0.1, 0.15, 0.26), "mist": 0.008,
-			"zenith": Color(0.01, 0.015, 0.045), "middle": Color(0.05, 0.08, 0.17), "glow": Color(0.5, 0.2, 0.42), "snow": 0.6, "gale": 0.0,
+			"sun": Color(1.0, 0.95, 0.82), "power": 2.4, "ambient": 0.62, "fog": Color(0.6, 0.72, 0.7), "mist": 0.0042,
+			"zenith": Color(0.1, 0.28, 0.6), "middle": Color(0.44, 0.63, 0.8), "glow": Color(1.0, 0.92, 0.74), "snow": 0.1, "gale": 0.0,
 		}, {
-			"sun": Color(0.75, 0.55, 1.0), "power": 0.8, "ambient": 0.48, "fog": Color(0.17, 0.1, 0.25), "mist": 0.009,
-			"zenith": Color(0.02, 0.012, 0.05), "middle": Color(0.1, 0.06, 0.18), "glow": Color(0.2, 0.42, 0.62), "snow": 0.35, "gale": 0.0,
+			"sun": Color(1.0, 0.74, 0.42), "power": 2.2, "ambient": 0.5, "fog": Color(0.66, 0.6, 0.44), "mist": 0.0065,
+			"zenith": Color(0.13, 0.24, 0.46), "middle": Color(0.5, 0.52, 0.52), "glow": Color(1.0, 0.66, 0.3), "snow": 0.16, "gale": 0.0,
 		}],
-		"storm": {"sun": Color(0.5, 0.62, 1.0), "power": 0.6, "fog": Color(0.12, 0.17, 0.27), "zenith": Color(0.05, 0.07, 0.12), "middle": Color(0.09, 0.13, 0.21), "glow": Color(0.2, 0.2, 0.34), "ambient": 0.55},
+		"storm": {"fog": Color(0.34, 0.41, 0.38), "zenith": Color(0.12, 0.17, 0.18), "middle": Color(0.27, 0.33, 0.33), "glow": Color(0.4, 0.44, 0.38), "rain": 1.0},
+	},
+	VOLCANO: {
+		"calm": [{
+			"sun": Color(1.0, 0.8, 0.66), "power": 2.0, "ambient": 0.62, "fog": Color(0.27, 0.2, 0.185), "mist": 0.0055,
+			"zenith": Color(0.1, 0.085, 0.1), "middle": Color(0.25, 0.17, 0.155), "glow": Color(0.95, 0.42, 0.18), "snow": 0.45, "gale": 0.0,
+		}, {
+			"sun": Color(1.0, 0.58, 0.38), "power": 1.8, "ambient": 0.45, "fog": Color(0.24, 0.13, 0.11), "mist": 0.0075,
+			"zenith": Color(0.05, 0.03, 0.04), "middle": Color(0.23, 0.085, 0.06), "glow": Color(1.0, 0.3, 0.07), "snow": 0.6, "gale": 0.0,
+		}],
+		"storm": {"sun": Color(1.0, 0.5, 0.3), "fog": Color(0.26, 0.17, 0.14), "zenith": Color(0.12, 0.08, 0.075), "middle": Color(0.21, 0.13, 0.1), "glow": Color(0.42, 0.2, 0.1)},
+	},
+	ALIEN: {
+		"calm": [{
+			"sun": Color(0.94, 0.86, 1.0), "power": 2.1, "ambient": 0.6, "fog": Color(0.5, 0.46, 0.68), "mist": 0.0055,
+			"zenith": Color(0.12, 0.14, 0.44), "middle": Color(0.42, 0.42, 0.72), "glow": Color(1.0, 0.62, 0.78), "snow": 0.22, "gale": 0.0,
+		}, {
+			"sun": Color(0.62, 0.95, 1.0), "power": 1.7, "ambient": 0.55, "fog": Color(0.22, 0.42, 0.5), "mist": 0.0075,
+			"zenith": Color(0.05, 0.1, 0.27), "middle": Color(0.16, 0.38, 0.5), "glow": Color(0.62, 1.0, 0.8), "snow": 0.35, "gale": 0.0,
+		}],
+		"storm": {"sun": Color(0.7, 0.8, 1.0), "fog": Color(0.32, 0.26, 0.45), "zenith": Color(0.13, 0.1, 0.24), "middle": Color(0.25, 0.21, 0.4), "glow": Color(0.5, 0.36, 0.6), "rain": 0.8},
 	},
 }
 ## Мелочь на земле: что, сколько, насколько большое и далеко ли видно.
 const LITTER: Dictionary[int, Array] = {
 	WAR: [["Grass", 420, 0.9, 38.0], ["Ammo", 26, 1.0, 45.0]],
 	DESERT: [["Shrub", 230, 1.0, 45.0]],
-	CITY: [["Trash", 34, 1.0, 42.0], ["Cone", 30, 1.0, 38.0]],
+	FOREST: [["Meadow", 1700, 1.0, 38.0], ["Fern", 170, 1.1, 46.0], ["Flowers", 130, 1.0, 36.0]],
+	VOLCANO: [["Cinder", 130, 1.1, 42.0]],
+	ALIEN: [["Frond", 360, 1.0, 38.0], ["Sprouts", 110, 1.1, 42.0]],
 }
 ## Большие вещи у края карты: что, сколько, сколько места нужно.
 const LANDMARKS: Dictionary[int, Array] = {
 	WAR: [["Wreck", 3, 3.0], ["Hedgehog", 14, 1.2], ["Wire", 10, 1.6], ["DeadTree", 12, 0.8]],
 	DESERT: [["Ribs", 2, 4.5], ["Spire", 5, 2.6], ["Solar", 9, 1.4]],
-	CITY: [["Sign", 14, 0.9]],
+	FOREST: [["Temple", 2, 6.0], ["Column", 5, 2.4], ["Tree", 13, 2.0], ["Pine", 26, 1.3], ["PineB", 20, 1.2], ["Log", 5, 2.6]],
+	VOLCANO: [["Vent", 3, 4.2], ["Basalt", 5, 3.4], ["Obsidian", 9, 1.6], ["Burnt", 9, 0.9]],
+	ALIEN: [["Shroom", 5, 2.6], ["ShroomB", 7, 1.9], ["Tentacle", 7, 2.0], ["Pods", 7, 1.8]],
 }
-const SHELTERS: Dictionary[int, String] = {WAR: "Sandbags", DESERT: "StoneWall", CITY: "CityFence"}
-const NEON: Array[Color] = [Color(0.1, 0.75, 1.0), Color(1.0, 0.12, 0.55)]
+## Что растёт за краем карты, где ходить нельзя: что, сколько, размер.
+const BACKDROP: Dictionary[int, Array] = {
+	FOREST: [["Pine", 110, 1.5], ["PineB", 60, 1.6]],
+	VOLCANO: [["Basalt", 26, 2.4]],
+	ALIEN: [["Shroom", 24, 3.4], ["Tentacle", 20, 2.6]],
+}
+## Материалы, сквозь которые герой проходит: листва и цветы.
+const SOFT: Array[String] = ["needle", "leaf", "fern", "grass_green", "petal", "petal2", "glow_grass", "moss"]
+const SHELTERS: Dictionary[int, String] = {WAR: "Sandbags", DESERT: "StoneWall", FOREST: "LogWall", VOLCANO: "BasaltWall", ALIEN: "Coral"}
+## Здесь вместо кристаллов стоят камни.
+const NO_CRYSTALS: Array[int] = [WAR, FOREST]
+const LAVA_LIGHT := Color(1.0, 0.38, 0.1)
+const SPORE_LIGHT := Color(0.25, 1.0, 0.82)
 
 @export var waves: WaveManager
 
@@ -140,10 +185,11 @@ func _ready() -> void:
 	_send("a", style)
 	_send("b", style)
 	RenderingServer.global_shader_parameter_set("style_front", 0.0)
-	var kit: Node = KIT.instantiate()
-	for mesh: MeshInstance3D in kit.find_children("*", "MeshInstance3D", true, false):
-		_meshes[String(mesh.name)] = _dress(mesh.mesh)
-	kit.free()
+	for scene in KITS:
+		var kit: Node = scene.instantiate()
+		for mesh: MeshInstance3D in kit.find_children("*", "MeshInstance3D", true, false):
+			_meshes[String(mesh.name)] = _dress(mesh.mesh)
+		kit.free()
 	for light: Light3D in get_parent().get_node("Decor").find_children("*", "Light3D", true, false):
 		if "IceLight" in light.name or "CrystalLight" in light.name:
 			_crystal_lights.append(light)
@@ -156,6 +202,7 @@ func _ready() -> void:
 	_swap_decor()
 	_place_landmarks()
 	_place_litter()
+	_place_backdrop()
 	_grow(0.0, true)
 	_tint_crystals(1.0)
 
@@ -228,11 +275,13 @@ static func get_look(of_style: int, id: String) -> Dictionary:
 			for key: String in ["fog", "zenith", "middle", "sun"]:
 				look[key] = look[key].lerp(calm[key], 0.4)
 	look["mesas"] = float(of_style == DESERT)
-	look["city"] = float(of_style == CITY)
-	look["smoke"] = float(of_style == WAR)
-	look["rain"] = maxf(look.snow, 0.45) if of_style == CITY else look.get("rain", 0.0)
-	look["flakes"] = 0.0 if of_style == CITY else look.snow
-	look["dust"] = [Color(1, 1, 1), Color(0.42, 0.41, 0.4), Color(0.85, 0.52, 0.3), Color(0.6, 0.75, 1.0)][of_style]
+	look["alien"] = float(of_style == ALIEN)
+	look["lava"] = float(of_style == VOLCANO)
+	look["smoke"] = float(of_style in [WAR, VOLCANO])
+	look["rain"] = look.get("rain", 0.0)
+	look["flakes"] = look.snow
+	# Снег, пепел, пыль, пыльца, искры или споры.
+	look["dust"] = [Color(1, 1, 1), Color(0.42, 0.41, 0.4), Color(0.85, 0.52, 0.3), Color(0.95, 0.95, 0.6), Color(1.0, 0.42, 0.12), Color(0.5, 1.0, 0.9)][of_style]
 	return look
 
 
@@ -245,9 +294,8 @@ func _tint_crystals(part: float) -> void:
 	var glow: Vector4 = NUMBERS[style].glow
 	for i in _crystal_lights.size():
 		_crystal_lights[i].light_color = _crystal_from.lerp(Color(glow.x, glow.y, glow.z), part)
-		# На военной базе кристаллов нет, светить нечему.
-		var before: float = 0.0 if _from == WAR else 1.0
-		_crystal_lights[i].light_energy = _crystal_power[i] * lerpf(before, 0.0 if style == WAR else 1.0, part)
+		# Где кристаллов нет, светить нечему.
+		_crystal_lights[i].light_energy = _crystal_power[i] * lerpf(float(_from not in NO_CRYSTALS), float(style not in NO_CRYSTALS), part)
 
 
 ## Растит вещи, до которых дошёл круг, и убирает чужие.
@@ -290,58 +338,21 @@ func _add(kind: String, place: Transform3D, in_style: int) -> MeshInstance3D:
 	return node
 
 
-## Скалы и заграждения карты есть не в каждом стиле: на их месте другое.
+## Заграждения и кристаллы карты есть не в каждом стиле: на их месте другое.
 func _swap_decor() -> void:
-	var towers: int = 0
 	for node: Node3D in get_parent().get_node("Decor").get_children():
-		var file: String = node.scene_file_path.get_file()
-		if file == "barricade.glb":
+		if node.scene_file_path.get_file() == "barricade.glb":
 			_register(node, [SNOW])
 			for id: int in SHELTERS:
 				_add(SHELTERS[id], Transform3D(node.global_basis.orthonormalized(), node.global_position), id)
-		elif file in ["cliff.glb", "boulder.glb", "rocks.glb"]:
-			_register(node, [SNOW, WAR, DESERT])
-			if file == "cliff.glb" and "Ridge" not in node.name:
-				var box: AABB = _get_box(node)
-				var spot := Vector3(box.get_center().x, 0, box.get_center().z)
-				# Дом стоит лицом к карте: на круглой к середине, на длинной вбок.
-				var inward: Vector3 = Vector3(-signf(spot.x), 0, 0) if Network.is_bases else -spot.normalized()
-				spot -= inward * 2.0
-				_add("Tower%d" % (towers * 3 % 4), Transform3D(Basis.looking_at(-inward) * Basis.from_scale(Vector3(1, _random.randf_range(0.8, 1.15), 1)), spot), CITY)
-				towers += 1
-	# На военной базе вместо кристаллов камни.
+	var with_crystals: Array = ORDER.filter(func(id: int) -> bool: return id not in NO_CRYSTALS)
 	for crystal: Node3D in get_parent().get_node("Crystals").get_children():
-		_register(crystal, [SNOW, DESERT, CITY])
-	# Камни и сугробы разложил MapDressing, в городе их нет.
-	for batch: Node3D in _dressing.get_children():
-		if batch.has_meta("center"):
-			var thing: Thing = _register(batch, [SNOW, WAR, DESERT])
-			var center: Vector2 = batch.get_meta("center")
-			thing.away = center.length()
+		_register(crystal, with_crystals)
 	for body: Node in get_parent().get_node("Geometry").get_children():
 		if body is CSGBox3D and ("IceBody" in body.name or "CrystalBody" in body.name):
 			var low: Vector3 = body.global_position - Vector3.UP * (body.size.y * 0.5 + 0.3)
-			_add("Spire", Transform3D(body.global_basis * Basis.from_scale(body.size * 1.25 / Vector3(5.0, 10.5, 5.0)), low), WAR)
-	for body: Node in get_parent().get_node("Geometry").get_children():
-		if body is not CSGBox3D or "Ridge" not in body.name:
-			continue
-		var place := Transform3D(body.global_basis, body.global_position - Vector3.UP * body.size.y * 0.5)
-		var is_long: bool = body.size.z > 15.0
-		var size: Vector3 = body.size / (Vector3(6.5, 5.9, 27.0) if is_long else Vector3(4.2, 2.6, 4.2))
-		place.origin.y = 0.0
-		var house: MeshInstance3D = _add("Block" if is_long else "Hut", place * Transform3D(Basis.from_scale(size), Vector3.ZERO), CITY)
-		# Скала уже дома: углы дома держат только своего героя.
-		_block_hero(_things.back(), house)
-		if is_long:
-			for i in 2:
-				_add_lamp(house, Vector3((i * 2 - 1) * 4.2, 3.2, 5.0 - i * 10.0), NEON[i], 11.0)
-
-
-func _get_box(node: Node3D) -> AABB:
-	var box := AABB(node.global_position, Vector3.ZERO)
-	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-		box = box.merge(mesh.global_transform * mesh.get_aabb())
-	return box
+			for id in NO_CRYSTALS:
+				_add("Spire", Transform3D(body.global_basis * Basis.from_scale(body.size * 1.25 / Vector3(5.0, 10.5, 5.0)), low), id)
 
 
 func _add_lamp(parent: Node3D, spot: Vector3, color: Color, reach: float) -> void:
@@ -374,10 +385,26 @@ func _place_landmarks() -> void:
 				if row[0] == "Wreck":
 					_add_smoke(node, Vector3(0.3, 2.2, 0.4), Color(0.06, 0.055, 0.05, 0.75), 2.6)
 					_add_lamp(node, Vector3(0.3, 2.9, 0.4), Color(1.0, 0.42, 0.12), 7.0)
-				elif row[0] == "Sign":
-					_add_lamp(node, Vector3(0.6, 4.0, 1.2), NEON[i % 2], 7.0)
-					if i % 3 == 0:
-						_add_smoke(node, Vector3(1.6, 0.0, 0.6), Color(0.55, 0.62, 0.75, 0.22), 1.3)
+				elif row[0] == "Vent":
+					_add_smoke(node, Vector3(0, 3.0, 0), Color(0.12, 0.07, 0.06, 0.7), 3.4)
+					_add_lamp(node, Vector3(0, 3.9, 0), LAVA_LIGHT, 11.0)
+				elif row[0] == "Shroom":
+					_add_lamp(node, Vector3(0.7, 5.0, 0), SPORE_LIGHT, 9.0)
+
+
+## Лес, базальт или грибы за краем карты: оттуда видно только верхушки.
+func _place_backdrop() -> void:
+	for id: int in BACKDROP:
+		for row: Array in BACKDROP[id]:
+			var places: Array[Transform3D] = []
+			for i in int(row[1]):
+				var spot: Vector3
+				if Network.is_bases and not Network.is_four:
+					spot = Vector3((_random.randi_range(0, 1) * 2 - 1) * _random.randf_range(44.0, 78.0), -1.0, _random.randf_range(-70.0, 70.0))
+				else:
+					spot = Vector3(0, -1.0, _random.randf_range(134.0, 178.0)).rotated(Vector3.UP, _random.randf() * TAU)
+				places.append(Transform3D(Basis(Vector3.UP, _random.randf() * TAU) * Basis.from_scale(Vector3.ONE * row[2] * _random.randf_range(0.75, 1.3)), spot))
+			_add_batch(row[0], places, Vector3.ZERO, 0.0, id)
 
 
 ## Сюда приземляются с прыжковых платформ: ставить ничего нельзя.
@@ -423,7 +450,17 @@ func _block_hero(thing: Thing, node: MeshInstance3D) -> void:
 ## Точная форма вещи. Одинаковым вещам хватает одной.
 func _get_solid(mesh: Mesh) -> Shape3D:
 	if not _solids.has(mesh):
-		_solids[mesh] = mesh.create_trimesh_shape()
+		# Листва не держит: берём только ствол, камень и прочее твёрдое.
+		var faces := PackedVector3Array()
+		for i in mesh.get_surface_count():
+			if String(mesh.surface_get_material(i).get_meta("kind", "")) in SOFT:
+				continue
+			var arrays: Array = mesh.surface_get_arrays(i)
+			for index: int in arrays[Mesh.ARRAY_INDEX]:
+				faces.append(arrays[Mesh.ARRAY_VERTEX][index])
+		var solid := ConcavePolygonShape3D.new()
+		solid.set_faces(faces)
+		_solids[mesh] = solid
 	return _solids[mesh]
 
 
@@ -510,24 +547,22 @@ func _get_material(id: String) -> Material:
 		return _materials[id]
 	var material: Material
 	match id:
-		"facade":
-			material = ShaderMaterial.new()
-			material.shader = FACADE
-			material.set_shader_parameter("albedo_texture", WALL)
-			material.set_shader_parameter("mask_texture", MapDressing.MASK)
-		"screen":
-			material = ShaderMaterial.new()
-			material.shader = SCREEN
 		"stone":
 			material = STONE
 		"concrete":
 			material = CONCRETE
-		"neon", "neon2", "beacon":
-			material = StandardMaterial3D.new()
-			material.albedo_color = Color.BLACK
-			material.emission_enabled = true
-			material.emission = {"neon": NEON[0], "neon2": NEON[1], "beacon": Color(1, 0.1, 0.05)}[id]
-			material.emission_energy_multiplier = 3.5
+		"ruin", "basalt":
+			material = STONE.duplicate()
+			material.set_shader_parameter("tint", Vector3(1.25, 1.2, 1.05) if id == "ruin" else Vector3(0.75, 0.72, 0.74))
+			material.set_shader_parameter("snow", 0.5 if id == "ruin" else 0.25)
+		"lava":
+			material = ShaderMaterial.new()
+			material.shader = LAVA
+			material.set_shader_parameter("noise_texture", MapDressing.MASK)
+		"needle", "leaf", "fern", "grass_green", "glow_grass":
+			material = _make_foliage(id)
+		"petal", "petal2", "moss", "obsidian", "stem", "stem2", "cap", "gill", "spot":
+			material = _make_plain(id)
 		"grass", "dry", "dark", "panel":
 			material = StandardMaterial3D.new()
 			material.albedo_color = {"grass": Color(0.24, 0.2, 0.1), "dry": Color(0.4, 0.25, 0.13), "dark": Color(0.02, 0.015, 0.01), "panel": Color(0.02, 0.04, 0.11)}[id]
@@ -537,5 +572,55 @@ func _get_material(id: String) -> Material:
 				material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_:
 			material = _dressing.get_worn(id, 0)
+	material.set_meta("kind", id)
 	_materials[id] = material
+	return material
+
+
+## Тёмный и светлый оттенок, размах качания, высота растения,
+## сколько листиков на веточке и какой они толщины.
+func _make_foliage(id: String) -> ShaderMaterial:
+	var look: Array = {
+		"needle": [Color(0.025, 0.07, 0.035), Color(0.11, 0.23, 0.08), 0.008, 11.0, 13.0, 0.5],
+		"leaf": [Color(0.05, 0.1, 0.02), Color(0.27, 0.4, 0.07), 0.012, 8.0, 4.0, 0.85],
+		"fern": [Color(0.04, 0.1, 0.02), Color(0.2, 0.36, 0.06), 0.06, 0.5, 7.0, 0.7],
+		"grass_green": [Color(0.06, 0.12, 0.02), Color(0.32, 0.45, 0.1), 0.16, 0.4, 0.0, 1.0],
+		"glow_grass": [Color(0.06, 0.05, 0.16), Color(0.2, 0.42, 0.45), 0.16, 0.5, 0.0, 1.0],
+	}[id]
+	var material := ShaderMaterial.new()
+	material.shader = FOLIAGE
+	material.set_shader_parameter("dark", look[0])
+	material.set_shader_parameter("light", look[1])
+	material.set_shader_parameter("sway", look[2])
+	material.set_shader_parameter("tall", look[3])
+	material.set_shader_parameter("rows", look[4])
+	material.set_shader_parameter("fill", look[5])
+	if id == "glow_grass":
+		material.set_shader_parameter("glow", Color(0.05, 0.5, 0.4))
+	return material
+
+
+func _make_plain(id: String) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = {
+		"petal": Color(0.85, 0.8, 0.95), "petal2": Color(0.95, 0.55, 0.12), "moss": Color(0.13, 0.21, 0.05), "obsidian": Color(0.012, 0.01, 0.016),
+		"stem": Color(0.68, 0.62, 0.78), "stem2": Color(0.24, 0.13, 0.36), "cap": Color(0.36, 0.1, 0.4), "gill": Color(0.02, 0.1, 0.09), "spot": Color(0.1, 0.12, 0.1),
+	}[id]
+	material.roughness = {"obsidian": 0.07, "cap": 0.35, "stem2": 0.4}.get(id, 0.85)
+	if id in ["petal", "petal2", "gill"]:
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if id in ["gill", "spot"]:
+		material.emission_enabled = true
+		material.emission = SPORE_LIGHT if id == "gill" else Color(1.0, 0.72, 0.95)
+		material.emission_energy_multiplier = 1.6 if id == "gill" else 0.7
+	if id in ["cap", "stem", "stem2"]:
+		# Мякоть чуть светится по краю, как живая.
+		material.rim_enabled = true
+		material.rim = 0.7
+		material.rim_tint = 0.5
+		material.normal_enabled = true
+		material.normal_texture = MapDressing.SNOW_NORMAL
+		material.normal_scale = 0.5
+		material.uv1_triplanar = true
+		material.uv1_scale = Vector3.ONE * 0.6
 	return material

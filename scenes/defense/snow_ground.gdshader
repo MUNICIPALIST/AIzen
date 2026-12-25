@@ -42,7 +42,7 @@ void fragment() {
 	vec4 cover = mix(style_cover_a, style_cover_b, part);
 	vec4 earth = mix(style_ground_a, style_ground_b, part);
 	vec4 extra = mix(style_extra_a, style_extra_b, part);
-	vec4 neon = mix(style_glow_a, style_glow_b, part);
+	vec4 veins = mix(style_glow_a, style_glow_b, part);
 	float sand = mix(style_stone_a.a, style_stone_b.a, part);
 	float lane = texture(lanes, (p - area.xy) / area.zw).r;
 	float broad = texture(noise_texture, p * 0.021 + 0.3).r;
@@ -151,19 +151,11 @@ void fragment() {
 	// Искры на чистом снегу, только вблизи.
 	float near = 1.0 - smoothstep(6.0, 20.0, length(VERTEX));
 	EMISSION = vec3(0.8, 0.9, 1.0) * spark(p * 26.0 + floor(VIEW.xz * 3.0)) * near * (1.0 - road) * (1.0 - slush) * (1.0 - bald) * 0.8 * extra.g;
-	if (neon.a > 0.01) {
-		// Неон вдоль дорог. Картинка дорог крупная, поэтому край берём
-		// сглаженный и меряем расстояние до него в метрах.
-		vec2 east = vec2(0.9, 0.0);
-		vec2 south = vec2(0.0, 0.9);
-		float e = texture(lanes, (p + east - area.xy) / area.zw).r;
-		float w = texture(lanes, (p - east - area.xy) / area.zw).r;
-		float n = texture(lanes, (p - south - area.xy) / area.zw).r;
-		float q = texture(lanes, (p + south - area.xy) / area.zw).r;
-		float steep = length(vec2(e - w, q - n)) / 1.8;
-		float away = abs((lane + e + w + n + q) / 5.0 - 0.5) / max(steep, 0.05);
-		float line = smoothstep(0.09, 0.03, away) * 2.6 + smoothstep(0.9, 0.0, away) * 0.22;
-		EMISSION += neon.rgb * neon.a * line * smoothstep(0.08, 0.2, steep) * (0.65 + 0.35 * sin(length(p) * 0.8 - TIME * 2.5));
+	if (veins.a > 0.01) {
+		vec2 crack = style_cracks(noise_texture, p) * (1.0 - road * 0.9) * veins.a;
+		// Вокруг трещины спёкшаяся тёмная корка.
+		ALBEDO *= 1.0 - crack.y * 0.75;
+		EMISSION += veins.rgb * (crack.x * 3.2 + crack.y * crack.y * 0.35);
 	}
 	EMISSION += style_rim(p);
 }

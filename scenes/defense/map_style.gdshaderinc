@@ -1,4 +1,5 @@
-// Стиль карты: снег, военная база, пустыня или город. Числа одни на все
+// Стиль карты: снег, военная база, пустыня, лес, вулкан
+// или чужая планета. Числа одни на все
 // материалы, их меняет map_style.gd. Набор a — прежний стиль, b — новый.
 // Новый расходится от середины карты кругом, style_front — радиус круга.
 
@@ -14,7 +15,7 @@ global uniform vec4 style_ground_b;
 // Краска построек и насколько она меняет свой цвет.
 global uniform vec4 style_paint_a;
 global uniform vec4 style_paint_b;
-// Свечение: цвет и сила неоновых полос.
+// Свечение: цвет кристаллов и трещин в земле, четвёртое число — сила трещин.
 global uniform vec4 style_glow_a;
 global uniform vec4 style_glow_b;
 // Лужи, искры на снегу, яркость дорог.
@@ -33,6 +34,18 @@ float style_edge(vec2 p) {
 // 0 — ещё прежний стиль, 1 — уже новый.
 float style_part(vec2 p) {
 	return smoothstep(-1.2, 1.2, style_edge(p));
+}
+
+// Светящиеся трещины: лава вулкана или нити грибницы. p — метры, x — сама
+// трещина, y — отсвет вокруг.
+vec2 style_cracks(sampler2D image, vec2 p) {
+	float wide = textureLod(image, p * 0.045 + 0.13, 1.0).r;
+	float fine = textureLod(image, p * 0.17 + wide * 0.25, 1.0).r;
+	float away = abs(wide + (fine - 0.5) * 0.4 - 0.5);
+	float beat = 0.75 + 0.25 * sin(TIME * 0.9 + wide * 20.0);
+	// Трещины собраны в поля, между ними чистая земля.
+	float field = smoothstep(0.46, 0.6, textureLod(image, p * 0.013 + 0.4, 0.0).r);
+	return field * vec2(smoothstep(0.022, 0.004, away) * beat, smoothstep(0.09, 0.0, away));
 }
 
 // Светящаяся кромка круга.

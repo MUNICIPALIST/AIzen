@@ -13,11 +13,11 @@ const LINES: float = 300.0
 ## Дальше этого мелкие вещи не рисуем: доля от их размера.
 const FAR_PER_METER: float = 26.0
 ## Какой параметр материала считать его цветом.
-const COLOR_NAMES: Array[String] = ["tint", "color", "color_a", "pale"]
+const COLOR_NAMES: Array[String] = ["light", "tint", "color", "color_a", "pale"]
 ## Земля и небо для каждого стиля карты.
-const GROUNDS: Array[Color] = [Color(0.8, 0.85, 0.92), Color(0.36, 0.35, 0.31), Color(0.72, 0.45, 0.27), Color(0.13, 0.14, 0.18)]
-const ROADS: Array[Color] = [Color(0.38, 0.4, 0.44), Color(0.22, 0.22, 0.22), Color(0.5, 0.33, 0.22), Color(0.22, 0.25, 0.32)]
-const SKIES: Array[Color] = [Color(0.55, 0.68, 0.85), Color(0.42, 0.46, 0.5), Color(0.85, 0.6, 0.42), Color(0.07, 0.06, 0.16)]
+const GROUNDS: Array[Color] = [Color(0.8, 0.85, 0.92), Color(0.36, 0.35, 0.31), Color(0.72, 0.45, 0.27), Color(0.27, 0.4, 0.16), Color(0.14, 0.12, 0.12), Color(0.24, 0.4, 0.42)]
+const ROADS: Array[Color] = [Color(0.38, 0.4, 0.44), Color(0.22, 0.22, 0.22), Color(0.5, 0.33, 0.22), Color(0.34, 0.31, 0.26), Color(0.25, 0.23, 0.23), Color(0.36, 0.32, 0.46)]
+const SKIES: Array[Color] = [Color(0.55, 0.68, 0.85), Color(0.42, 0.46, 0.5), Color(0.85, 0.6, 0.42), Color(0.5, 0.68, 0.85), Color(0.35, 0.16, 0.12), Color(0.45, 0.4, 0.72)]
 
 ## Врагов и героев видно издалека: у каждого свой цвет.
 const HERO_COLOR := Color(0.88, 0.9, 0.95)
@@ -114,7 +114,7 @@ static func strip_world(world: WorldEnvironment) -> void:
 
 
 static func _get_style() -> int:
-	return clampi(GameSettings.map_style, 0, 3) if GameSettings.map_style < 4 else 0
+	return GameSettings.map_style if GameSettings.map_style < StyleList.CHANGING else 0
 
 
 static func _simplify_mesh(node: GeometryInstance3D) -> void:
@@ -169,6 +169,9 @@ static func _is_rock(node: MeshInstance3D) -> bool:
 	if path.contains("cliff") or path.contains("boulder"):
 		return true
 	var source: Material = node.get_active_material(0)
+	# Колонны и базальт тоже из камня, но форма у них своя.
+	if source and source.get_meta("kind", "") in ["ruin", "basalt"]:
+		return false
 	return source is ShaderMaterial and source.shader and source.shader.resource_path.ends_with("/rock.gdshader")
 
 

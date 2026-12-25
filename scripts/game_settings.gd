@@ -29,7 +29,7 @@ static var mouse_speed: float = 1.0
 static var last_mode: String = "defense"
 static var last_team: int = -1
 ## Стиль карты (MapStyle) или «Меняется в бою».
-static var map_style: int = 4
+static var map_style: int = StyleList.CHANGING
 static var difficulty: int = Difficulty.NORMAL
 ## Как подписать героя для товарищей. Пусто — «Игрок 1».
 static var nickname: String = ""
@@ -65,7 +65,9 @@ static func load_file() -> void:
 		for address: Variant in saved:
 			servers.append(str(address))
 	difficulty = clampi(int(file.get_value(SECTION, "difficulty", difficulty)), 0, Difficulty.LEVELS.size() - 1)
-	map_style = clampi(int(file.get_value(SECTION, "map_style", map_style)), 0, 4)
+	# До 0.23.0 номер 4 значил «Меняется в бою», а на месте леса был город.
+	var old_style: int = int(file.get_value(SECTION, "map_style", 4))
+	map_style = clampi(int(file.get_value(SECTION, "style", StyleList.CHANGING if old_style >= 4 else old_style)), 0, StyleList.CHANGING)
 	# Номера уровней поменялись в 0.16.1: старый выбор начинаем заново.
 	if int(file.get_value("graphics", "set", 0)) < 2:
 		Graphics.set_level(Graphics.DEFAULT_LEVEL)
@@ -96,7 +98,7 @@ static func save_file() -> void:
 	file.set_value(SECTION, "last_team", last_team)
 	file.set_value(SECTION, "servers", servers)
 	file.set_value(SECTION, "difficulty", difficulty)
-	file.set_value(SECTION, "map_style", map_style)
+	file.set_value(SECTION, "style", map_style)
 	file.set_value(SECTION, "nickname", nickname)
 	file.set_value(SECTION, "language", language)
 	file.set_value("graphics", "set", 2)
