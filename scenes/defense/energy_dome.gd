@@ -33,9 +33,7 @@ var _hit_time: float = 10.0
 
 func _ready() -> void:
 	add_to_group("domes")
-	if Network.mode != Network.Mode.SERVER:
-		_mesh.mesh = _get_shell(8 if radius < 8.0 else 13)
-	_mesh.scale = Vector3.ONE * radius
+	_fit_shell()
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_material.shader = SHADER
 	_material.set_shader_parameter("color", color)
@@ -47,9 +45,23 @@ func _ready() -> void:
 	add_child(_sound)
 
 
-func set_radius(value: float) -> void:
-	radius = value
+## Накрывает постройку: на земле круг шириной ground, верх на высоте top.
+## Высокой постройке мало полушария, поэтому шар приподнят, а земля его срезает.
+func cover(ground: float, top: float) -> void:
+	if top > ground:
+		radius = (ground * ground + top * top) / (2.0 * top)
+		position.y = top - radius
+	else:
+		radius = ground
+		position.y = 0.0
+	_fit_shell()
+
+
+func _fit_shell() -> void:
+	if Network.mode != Network.Mode.SERVER:
+		_mesh.mesh = _get_shell(8 if radius < 8.0 else (13 if radius < 11.5 else 17), position.y > 0.0)
 	_mesh.scale = Vector3.ONE * radius
+	_material.set_shader_parameter("low", -position.y / radius)
 
 
 func _process(delta: float) -> void:
@@ -128,10 +140,13 @@ static func take_blast(world_tree: SceneTree, point: Vector3, reach: float, team
 
 
 ## Шар из ровных шестиугольных сот. Каждый угол треугольника помнит свой цвет:
-## где два цвета поровну, там проходит граница соты. Нижняя половина не нужна.
-static func _get_shell(parts: int) -> ArrayMesh:
-	if _shells.has(parts):
-		return _shells[parts]
+## где два цвета поровну, там проходит граница соты. Нижняя половина нужна
+## только приподнятому шару (is_raised).
+static func _get_shell(parts: int, is_raised: bool) -> ArrayMesh:
+	var key: int = parts * 2 + int(is_raised)
+	if _shells.has(key):
+		return _shells[key]
+	var low: float = -0.8 if is_raised else 0.0
 	var t: float = (1.0 + sqrt(5.0)) / 2.0
 	var corners: Array[Vector3] = [
 		Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t), Vector3(0, 1, t),
@@ -150,9 +165,9 @@ static func _get_shell(parts: int) -> ArrayMesh:
 		for i in parts:
 			for j in parts - i:
 				var at: Vector3 = a + right * i + down * j
-				_add_triangle(points, colors, [at, at + right, at + down])
+				_add_triangle(points, colors, [at, at + right, at + down], low)
 				if j < parts - i - 1:
-					_add_triangle(points, colors, [at + right, at + right + down, at + down])
+					_add_triangle(points, colors, [at + right, at + right + down, at + down], low)
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
@@ -160,12 +175,12 @@ static func _get_shell(parts: int) -> ArrayMesh:
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var shell := ArrayMesh.new()
 	shell.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_shells[parts] = shell
+	_shells[key] = shell
 	return shell
 
 
-static func _add_triangle(points: PackedVector3Array, colors: PackedColorArray, corners: Array[Vector3]) -> void:
-	if corners.all(func(corner: Vector3) -> bool: return corner.y < 0.0):
+static func _add_triangle(points: PackedVector3Array, colors: PackedColorArray, corners: Array[Vector3], low: float) -> void:
+	if corners.all(func(corner: Vector3) -> bool: return corner.normalized().y < low):
 		return
 	for i in 3:
 		points.append(corners[i].normalized())

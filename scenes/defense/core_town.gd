@@ -29,6 +29,8 @@ const SOLIDS: Array[Array] = [
 const PYLON := Vector3(3.05, 6.5, 3.05)
 const PYLON_SIZE: float = 1.75
 const HEIGHT: Array[float] = [5.0, 8.0, 8.0, 13.0, 13.0]
+## Верх щита над землёй: чуть выше самой высокой детали уровня.
+const TOP: Array[float] = [9.0, 15.0, 15.0, 19.5, 22.5]
 ## Что открывает уровень.
 const NEWS: Array[String] = [
 	"",
@@ -189,7 +191,7 @@ func _apply() -> void:
 		_cabin = bridge.get_place() if bridge.is_open() else Transform3D()
 		if is_inside_tree() and _core.is_inside_tree():
 			get_tree().call_group("navigation_area", "rebuild")
-	_core.guard.fit(_core.radius)
+	_core.guard.fit(_core.radius, TOP[level - 1] * factor)
 	bridge.fit()
 	_show_nests()
 	refresh_boosts()

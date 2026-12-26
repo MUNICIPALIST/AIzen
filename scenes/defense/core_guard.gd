@@ -65,10 +65,10 @@ func _ready() -> void:
 	add_child(dome)
 
 
-## База стала шире: купол и стражи раздвигаются.
-func fit(radius: float) -> void:
+## База стала шире или выше: купол и стражи раздвигаются.
+func fit(radius: float, top: float) -> void:
 	_orbit = maxf(ORBIT, radius + 1.8)
-	dome.set_radius(maxf(SHIELD_RADIUS, radius + 4.0))
+	dome.cover(maxf(SHIELD_RADIUS, radius + 4.0), top)
 
 
 static func get_price(item: String, owned: int) -> int:

@@ -549,7 +549,8 @@ func _use_power(id: String, point: Vector3, who: NodePath, luck: int) -> void:
 			dome.life_time = DOME_TIME
 			dome.color = Color(0.4, 0.85, 1.0)
 			get_tree().current_scene.add_child(dome)
-			dome.global_position = town.global_position
+			dome.cover(DOME_RADIUS * scale.x, CoreTown.TOP[town.level - 1] * town.get_scale_factor() + 1.5)
+			dome.global_position = town.global_position + Vector3.UP * dome.position.y
 		"cannon":
 			town.shoot_cannon(point)
 	if is_manual:
