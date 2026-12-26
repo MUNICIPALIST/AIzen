@@ -3,6 +3,9 @@
 [ext_resource type="Script" path="res://scenes/weapons/blaster.gd" id="1_blaster"]
 [ext_resource type="AudioStream" path="res://assets/audio/hero_shoot.wav" id="snd_hero_shoot"]
 
+[ext_resource type="AudioStream" path="res://assets/audio/shot_tail.wav" id="snd_tail"]
+[ext_resource type="Shader" path="res://scenes/defense/fx_puff.gdshader" id="5_puff"]
+[ext_resource type="Texture2D" path="res://assets/textures/fx/puffs.png" id="6_puffs"]
 [ext_resource type="Resource" path="res://scenes/weapons/data/blaster.tres" id="3_data"]
 
 [ext_resource type="Shader" path="res://scenes/defense/fx_flash.gdshader" id="4_flash"]
@@ -21,6 +24,46 @@ random_pitch = 1.08
 streams_count = 1
 stream_0/stream = ExtResource("snd_hero_shoot")
 
+[sub_resource type="Gradient" id="wisp_g"]
+offsets = PackedFloat32Array(0, 0.2, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.5, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="wisp_t"]
+gradient = SubResource("wisp_g")
+
+[sub_resource type="Curve" id="wisp_c"]
+_data = [Vector2(0, 0.25), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="wisp_s"]
+width = 32
+curve = SubResource("wisp_c")
+
+[sub_resource type="ShaderMaterial" id="wisp_m"]
+shader = ExtResource("5_puff")
+shader_parameter/puffs = ExtResource("6_puffs")
+shader_parameter/smoke = Color(0.62, 0.62, 0.64, 1)
+shader_parameter/density = 0.3
+shader_parameter/soft = 0.3
+
+[sub_resource type="QuadMesh" id="wisp_q"]
+material = SubResource("wisp_m")
+size = Vector2(0.2, 0.2)
+
+[sub_resource type="ParticleProcessMaterial" id="wisp_p"]
+direction = Vector3(0, 1, 0)
+spread = 12.0
+initial_velocity_min = 0.2
+initial_velocity_max = 0.45
+gravity = Vector3(0, 0.25, 0)
+scale_min = 0.5
+scale_max = 1.0
+scale_curve = SubResource("wisp_s")
+color_ramp = SubResource("wisp_t")
+angle_min = -180.0
+angle_max = 180.0
+anim_offset_max = 1.0
+
 [node name="Blaster" type="Node3D"]
 script = ExtResource("1_blaster")
 weapon = ExtResource("3_data")
@@ -38,7 +81,7 @@ material_override = SubResource("flash_m")
 [node name="Light" type="OmniLight3D" parent="Flash"]
 light_color = Color(1, 0.3, 0.2, 1)
 light_energy = 2.0
-omni_range = 4.0
+omni_range = 6.0
 
 [node name="ShotSound" type="AudioStreamPlayer3D" parent="."]
 stream = SubResource("Randomizer_hero_shoot")
@@ -48,3 +91,24 @@ bus = &"SFX"
 unit_size = 8.0
 max_distance = 50.0
 panning_strength = 0.5
+
+[node name="TailSound" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("snd_tail")
+volume_db = -20.0
+max_polyphony = 2
+bus = &"SFX"
+unit_size = 8.0
+max_distance = 60.0
+panning_strength = 0.4
+
+[node name="Smoke" type="GPUParticles3D" parent="."]
+physics_interpolation_mode = 2
+top_level = true
+cast_shadow = 0
+emitting = false
+amount = 14
+lifetime = 0.9
+local_coords = false
+visibility_aabb = AABB(-2, -2, -2, 4, 4, 4)
+process_material = SubResource("wisp_p")
+draw_pass_1 = SubResource("wisp_q")

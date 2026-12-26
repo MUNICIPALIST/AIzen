@@ -24,7 +24,7 @@ var _tween: Tween
 
 
 ## Показывает попадание в точку. normal — куда смотрит поверхность.
-static func burst(tree: SceneTree, point: Vector3, normal: Vector3) -> void:
+static func burst(tree: SceneTree, point: Vector3, normal: Vector3, power: float = 1.0) -> void:
 	if not is_visible_here() or tree == null or tree.current_scene == null:
 		return
 	_pool = _pool.filter(func(old: Variant) -> bool: return is_instance_valid(old) and old.is_inside_tree())
@@ -42,15 +42,17 @@ static func burst(tree: SceneTree, point: Vector3, normal: Vector3) -> void:
 		tree.current_scene.add_child(impact)
 	_pool.erase(impact)
 	_pool.append(impact)
-	impact.play(point, normal)
+	impact.play(point, normal, power)
 
 
-func play(point: Vector3, normal: Vector3) -> void:
+## power: 1 — обычный выстрел, у тяжёлой пушки искр и света больше.
+func play(point: Vector3, normal: Vector3, power: float = 1.0) -> void:
 	var up: Vector3 = Vector3.RIGHT if absf(normal.y) > 0.99 else Vector3.UP
 	# Чуть отступаем от поверхности, искры летят от неё.
 	var origin: Vector3 = point + normal * 0.03
 	look_at_from_position(origin, origin + normal, up)
 	if not Toaster.is_on:
+		_sparks.amount_ratio = clampf(power * 0.5, 0.3, 1.0)
 		_sparks.restart()
 	_puff.visible = Graphics.values.detail >= 1
 	if _puff.visible:
@@ -59,12 +61,13 @@ func play(point: Vector3, normal: Vector3) -> void:
 	if _tween:
 		_tween.kill()
 	_flash.show()
+	_flash.scale = Vector3.ONE * power
 	_flash.set_instance_shader_parameter("fade", 1.0)
 	_flash.set_instance_shader_parameter("seed", randf() * TAU)
 	_light.visible = not Toaster.is_on
 	_tween = create_tween().set_parallel()
 	_tween.tween_property(_flash, "instance_shader_parameters/fade", 0.0, 0.09)
-	_tween.tween_property(_light, "light_energy", 0.0, 0.15).from(2.0)
+	_tween.tween_property(_light, "light_energy", 0.0, 0.15).from(2.0 * power)
 	_tween.chain().tween_callback(func() -> void:
 		_flash.hide()
 		_light.hide())
@@ -99,6 +102,7 @@ static func leave_mark(parent: Node, point: Vector3, normal: Vector3, size: floa
 	mark.rotate_object_local(Vector3.FORWARD, randf() * TAU)
 	mark.scale = Vector3.ONE * clampf(size, 0.7, 2.2) * randf_range(0.8, 1.2)
 	mark.set_instance_shader_parameter("heat", 1.0)
+	mark.set_instance_shader_parameter("fade", 1.0)
 	var tween: Tween = mark.create_tween()
 	tween.tween_property(mark, "instance_shader_parameters/heat", 0.0, 0.9)
 	tween.tween_interval(MARK_TIME)

@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="AudioStream" path="res://assets/audio/gun_bolt.wav" id="snd_gun_bolt"]
+[ext_resource type="AudioStream" path="res://assets/audio/gun_low.wav" id="snd_gun_low"]
 [ext_resource type="Script" path="res://scenes/player/hero_jet.gd" id="jet"]
 [ext_resource type="Script" path="res://scenes/player/hero_fall.gd" id="fall"]
 [ext_resource type="Script" path="res://scenes/player/hero_boons.gd" id="boons"]
@@ -151,6 +153,18 @@ bus = &"SFX"
 stream = ExtResource("snd_reload_in")
 volume_db = -7.0
 max_polyphony = 1
+bus = &"SFX"
+
+[node name="Bolt" type="AudioStreamPlayer" parent="Gun"]
+stream = ExtResource("snd_gun_bolt")
+volume_db = -10.0
+max_polyphony = 1
+bus = &"SFX"
+
+[node name="Low" type="AudioStreamPlayer" parent="Gun"]
+stream = ExtResource("snd_gun_low")
+volume_db = -16.0
+max_polyphony = 3
 bus = &"SFX"
 
 [node name="Empty" type="AudioStreamPlayer" parent="Gun"]

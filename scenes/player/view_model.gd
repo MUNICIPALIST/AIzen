@@ -60,6 +60,19 @@ var _climb: float = 0.0
 ## Где ладонь на краю относительно камеры.
 var climb_hand := Transform3D(Basis(Vector3.UP, 2.4) * Basis(Vector3.RIGHT, 1.5), Vector3(-0.17, -0.16, -0.45))
 var _sway: Vector2 = Vector2.ZERO
+var _sway_speed: Vector2 = Vector2.ZERO
+## Отдача вбок: каждый выстрел чуть уводит ствол.
+var _side: float = 0.0
+var _side_speed: float = 0.0
+## Прыжок и приземление: пушка подлетает и проседает.
+var _drop: float = 0.0
+var _drop_speed: float = 0.0
+var _fall_speed: float = 0.0
+var _was_on_floor: bool = true
+## Шаг вбок наклоняет пушку.
+var _lean: float = 0.0
+## Насколько пушка тяжёлая, от 0 до 1: тяжёлая возвращается медленнее.
+var _heft: float = 0.0
 
 
 func set_weapon(weapon: WeaponData) -> void:
@@ -79,6 +92,7 @@ func set_weapon(weapon: WeaponData) -> void:
 	_mag = _model.find_child("Mag")
 	_bolt = _model.find_child("Bolt")
 	_mag_rest = _mag.position
+	_heft = clampf((weapon.kick - 0.5) / 4.0, 0.0, 1.0)
 	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in mesh.mesh.get_surface_count():
@@ -140,16 +154,19 @@ func _get_relief() -> float:
 func fire(strength: float) -> void:
 	_kick_speed += 9.0 + strength * 11.0
 	_roll = randf_range(-1.0, 1.0) * minf(strength, 1.5)
+	_side_speed += randf_range(-1.0, 1.0) * (0.5 + strength * 0.9)
 	_spin_velocity = SPIN_SPEED
 	_since_shot = 0.0
 	_run = 0.0
 
 
 func add_sway(mouse_delta: Vector2) -> void:
-	_sway = (_sway + mouse_delta * 0.0004).limit_length(0.05)
+	_sway_speed = (_sway_speed + mouse_delta * 0.011).limit_length(1.4)
 
 
-func update(speed: float, on_floor: bool, aim: float, reload: float, delta: float) -> void:
+func update(speed: float, on_floor: bool, aim: float, reload: float, delta: float, way: Vector3 = Vector3.ZERO) -> void:
+	_feel_floor(on_floor, way.y)
+	_lean = lerpf(_lean, clampf(way.x / 6.0, -1.0, 1.0), 1.0 - exp(-7.0 * delta))
 	_since_shot += delta
 	_reload = reload
 	_aim = smoothstep(0.0, 1.0, aim)
@@ -159,16 +176,37 @@ func update(speed: float, on_floor: bool, aim: float, reload: float, delta: floa
 	_step += delta * (5.0 + speed * 0.9)
 	# Отдача — пружина: толкнули, вернулась и чуть качнулась.
 	var steps: int = maxi(ceili(delta / 0.008), 1)
+	var step: float = delta / steps
+	# Лёгкая пушка дрожит часто, тяжёлая отходит назад медленно и весомо.
+	var stiffness: float = lerpf(620.0, 300.0, _heft)
+	var damping: float = lerpf(33.0, 21.0, _heft)
 	for i in steps:
-		_kick_speed += (-_kick * 520.0 - _kick_speed * 34.0) * delta / steps
-		_kick += _kick_speed * delta / steps
-	_sway = _sway.lerp(Vector2.ZERO, 1.0 - exp(-9.0 * delta))
+		_kick_speed += (-_kick * stiffness - _kick_speed * damping) * step
+		_kick += _kick_speed * step
+		_side_speed += (-_side * 380.0 - _side_speed * 20.0) * step
+		_side += _side_speed * step
+		_drop_speed += (-_drop * 170.0 - _drop_speed * 15.0) * step
+		_drop += _drop_speed * step
+		# Пушка догоняет взгляд и чуть проскакивает мимо.
+		_sway_speed += (-_sway * 190.0 - _sway_speed * 19.0) * step
+		_sway += _sway_speed * step
+	_sway = _sway.limit_length(0.05)
 	_switch = lerpf(_switch, 0.0, 1.0 - exp(-8.0 * delta))
 	_climb = move_toward(_climb, float(is_climbing), delta * 7.0)
 	_place_gun()
 	_move_parts(delta)
 	if _mark:
 		_mark.set_shader_parameter("through", smoothstep(0.35, 0.9, aim))
+
+
+## Оттолкнулись — пушка отстаёт, приземлились — проседает тем глубже, чем выше прыгали.
+func _feel_floor(on_floor: bool, fall: float) -> void:
+	if on_floor and not _was_on_floor:
+		_drop_speed -= clampf(-_fall_speed * 0.09, 0.15, 1.3)
+	elif not on_floor and _was_on_floor and fall > 1.0:
+		_drop_speed -= 0.3
+	_was_on_floor = on_floor
+	_fall_speed = fall
 
 
 func _place_gun() -> void:
@@ -185,14 +223,16 @@ func _place_gun() -> void:
 	var tilt: float = smoothstep(0.0, REACH_END, _reload) * (1.0 - smoothstep(BOLT_END, 1.0, _reload)) if _reload > 0.0 else 0.0
 	var bump: float = _pulse(IN_END, 0.07) + _pulse(BOLT_END, 0.06) * 0.7
 	var place: Vector3 = REST.lerp(RUN, _run).lerp(aim_place, _aim)
-	place += swing + Vector3(-_sway.x, _sway.y - _switch * 0.4, _kick * 0.13 * (1.0 - _aim * 0.45))
+	place += swing + Vector3(-_sway.x + _side * 0.12 * calm, _sway.y - _switch * 0.4 + _drop * calm, _kick * 0.13 * (1.0 - _aim * 0.45))
 	place += Vector3(-0.03, 0.05, 0.03) * tilt + Vector3(0.0, 0.018, 0.0) * bump
 	place += Vector3(0.05, -0.12, 0.04) * smoothstep(0.0, 1.0, _climb)
 	position = place
 	var turn: Vector3 = RUN_TURN * _run * (1.0 - _aim)
 	turn += Vector3(0.3, -0.12, -0.42) * tilt + Vector3(0.05, 0.0, 0.03) * bump
 	turn.x += _kick * 0.13 * (1.0 - _aim * 0.8) - _switch * 0.9 + _sway.y
-	turn.y += -_sway.x * 1.5 + 0.035 * (1.0 - _aim)
+	turn.x += _drop * 1.3 * calm
+	turn.y += -_sway.x * 1.5 + _side * 0.5 * calm + 0.035 * (1.0 - _aim)
+	turn.z += -_lean * 0.055 * calm + _side * 0.4 * calm
 	turn.z += sin(_step) * 0.014 * _bob * calm + _kick * _roll * 0.07 * (1.0 - _aim * 0.7) + _switch * 0.35
 	turn += Vector3(-0.25, 0.5, -0.5) * smoothstep(0.0, 1.0, _climb)
 	rotation = turn

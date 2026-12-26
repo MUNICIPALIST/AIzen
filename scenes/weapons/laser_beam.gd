@@ -23,6 +23,9 @@ func show_between(from: Vector3, to: Vector3) -> void:
 	# Модель луча длиной 1 метр, растягиваем её до цели.
 	scale = Vector3(1.0, 1.0, length)
 
-	var tween: Tween = create_tween()
-	tween.tween_property(self, "scale", Vector3(0.05, 0.05, length), fade_time)
+	# Хвост догоняет голову: луч не гаснет на месте, а улетает к цели.
+	var tween: Tween = create_tween().set_parallel()
+	tween.tween_property(self, "global_position", to, fade_time).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(self, "scale", Vector3(0.3, 0.3, 0.02), fade_time).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.chain()
 	tween.tween_callback(queue_free)

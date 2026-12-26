@@ -41,6 +41,9 @@ var weight: float = 0.0
 var pitch: float = 0.0
 ## От первого лица камера стоит на месте головы, поэтому голову прячем.
 var is_head_hidden: bool = false
+## Отдача: насколько пушку толкнуло к плечу. Пружина, поэтому возвращается сама.
+var _kick: float = 0.0
+var _kick_speed: float = 0.0
 ## Конец ствола и место левой ладони относительно рукояти, в метрах.
 var barrel_tip := Vector3(0.0, 0.146, -0.735)
 var support := Vector3(0.0, 0.072, -0.4)
@@ -66,10 +69,19 @@ func _ready() -> void:
 	_shoulder = _skeleton.get_bone_global_pose(_right.upper).origin
 
 
-func _process_modification_with_delta(_delta: float) -> void:
+## Выстрел толкает пушку, а она — плечо. strength: 0.5 — бластер, 2 — снайперка.
+func kick(strength: float) -> void:
+	_kick_speed += 7.0 + strength * 9.0
+
+
+func _process_modification_with_delta(delta: float) -> void:
+	var step: float = minf(delta, 0.05) / 4.0
+	for i in 4:
+		_kick_speed += (-_kick * 420.0 - _kick_speed * 27.0) * step
+		_kick += _kick_speed * step
 	if is_head_hidden:
 		_skeleton.set_bone_pose_scale(_neck, Vector3.ONE * 0.001)
-	_turn(_chest, Quaternion(Vector3.UP, -TWIST))
+	_turn(_chest, Quaternion(Vector3.UP, -TWIST - _kick * 0.12) * Quaternion(Vector3.RIGHT, -_kick * 0.07))
 	# Модель смотрит вдоль плюс Z, поэтому «вверх» — это минус вокруг X.
 	_turn(_neck, Quaternion(Vector3.UP, TWIST) * Quaternion(Vector3.RIGHT, -pitch * HEAD_FOLLOW * weight))
 	_shoulder = _skeleton.get_bone_global_pose(_right.upper).origin
@@ -105,12 +117,13 @@ func get_gun_in_hand() -> Transform3D:
 
 
 func _get_gun_pose() -> Transform3D:
-	var aimed := Basis.looking_at(Vector3(0.0, sin(pitch), cos(pitch)))
+	var lifted: float = pitch + _kick * 0.2
+	var aimed := Basis.looking_at(Vector3(0.0, sin(lifted), cos(lifted)))
 	var carried := Basis.looking_at(CARRY_DIRECTION)
 	var turn := Basis(Quaternion(carried).slerp(Quaternion(aimed), weight))
 	# Плечо — ось: при наклоне пушка идёт по дуге вокруг него.
 	var lean := Basis(Vector3.RIGHT, -pitch * weight)
-	return Transform3D(turn.scaled_local(Vector3.ONE / _scale), _shoulder + lean * CARRY_PLACE.lerp(AIM_PLACE, weight))
+	return Transform3D(turn.scaled_local(Vector3.ONE / _scale), _shoulder + lean * (CARRY_PLACE.lerp(AIM_PLACE, weight) + Vector3(0.0, 0.02, -0.14) * _kick))
 
 
 ## Сгибает руку так, чтобы кисть оказалась в нужном месте. pole — куда локоть.

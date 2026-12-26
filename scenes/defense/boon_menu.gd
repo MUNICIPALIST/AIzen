@@ -17,6 +17,7 @@ var _waiting: int = 0
 
 func _ready() -> void:
 	hide()
+	add_to_group(BattleSave.GROUP)
 	waves.match_restarted.connect(_reset)
 	var hero: Player = Player.find_local(get_tree())
 	if hero:
@@ -26,6 +27,23 @@ func _ready() -> void:
 ## В сетевой игре герой появляется не сразу и сам зовёт этот метод.
 func watch(hero: Player) -> void:
 	_hero = hero
+
+
+func get_save() -> Dictionary:
+	# Сохраняемся в тот же миг, когда волна отбита: выбор ещё не предложили.
+	var is_new: bool = waves.wave > _offered and waves.is_preparing()
+	return {"owned": _hero.boons.owned, "waiting": _waiting + int(is_new)}
+
+
+func load_save(state: Dictionary) -> void:
+	_offered = waves.wave
+	_waiting = state.waiting
+	for id: String in state.owned:
+		if HeroBoons.BOONS.has(id):
+			_hero.boons.owned[id] = state.owned[id]
+	_hero.boons.changed.emit()
+	if _waiting > 0:
+		_deal()
 
 
 func _process(_delta: float) -> void:

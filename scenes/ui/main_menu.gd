@@ -68,6 +68,9 @@ func _ready() -> void:
 	_show_language()
 	_join_button.pressed.connect(func() -> void: %ServerBrowser.open(_card.mode))
 	%ServerBrowser.chosen.connect(_join)
+	%ContinueButton.pressed.connect(%SavesPanel.open)
+	%SavesPanel.chosen.connect(_continue)
+	%SavesPanel.changed.connect(_show_saves)
 	%QuitButton.pressed.connect(get_tree().quit)
 	%SettingsButton.pressed.connect(%SettingsPanel.open)
 	%ControlsButton.pressed.connect(%ControlsPanel.show)
@@ -131,6 +134,7 @@ func _choose(card: Button, is_instant: bool = false) -> void:
 	_solo_button.text = "Против компьютера" if _is_versus(card) else ("Играть одному" if card.has_online else "Играть")
 	_solo_button.add_theme_font_size_override("font_size", 19 if _is_versus(card) else 22)
 	_join_button.visible = card.has_online
+	_show_saves()
 	%LevelRow.modulate.a = 1.0 if card.mode != "arena" else 0.0
 	%StyleRow.modulate.a = 1.0 if card.mode != "arena" else 0.0
 	_show_picture(is_instant)
@@ -245,7 +249,22 @@ func _skip_update() -> void:
 		_updater = null
 
 
+## Кнопка появляется, если есть что продолжать.
+func _show_saves() -> void:
+	var saves: Array[Dictionary] = Saves.get_list() if _card.mode == "defense" else ([] as Array[Dictionary])
+	%ContinueButton.visible = not saves.is_empty()
+	if saves:
+		%ContinueButton.text = "Продолжить бой: волна %d" % (saves[0].wave + 1)
+
+
+func _continue(state: Dictionary) -> void:
+	Network.set_kind("defense")
+	Saves.prepare(state)
+	_open(Network.Mode.SOLO)
+
+
 func _play_solo() -> void:
+	Saves.pending = {}
 	Network.set_kind(_card.mode)
 	_open(Network.Mode.SOLO)
 

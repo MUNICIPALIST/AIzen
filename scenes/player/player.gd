@@ -78,6 +78,7 @@ extends CharacterBody3D
 
 ## Ниже этой высоты считаем, что герой выпал с уровня.
 const FALL_LIMIT: float = -20.0
+const TRIGGER_MEMORY: float = 0.16
 const BASE_HEALTH: int = 10
 ## Саморемонт: сколько секунд без урона ждать и как часто лечить.
 const REGEN_DELAY: float = 5.0
@@ -188,6 +189,11 @@ var _last_flash: int = 0
 var _spawn_transform: Transform3D
 ## Курсор захвачен игрой, значит, игрок управляет героем.
 var _is_controlled: bool = false
+## Сколько секунд ещё помним нажатие: щёлкнул чуть раньше, чем пушка готова, —
+## выстрел всё равно будет.
+var _trigger_memory: float = 0.0
+## Угол обзора без толчка от выстрела.
+var _calm_fov: float = 75.0
 var _is_aiming: bool = false
 var _stance_time_left: float = 0.0
 ## Клик по кнопке меню не должен стрелять, когда игра продолжится.
@@ -288,6 +294,8 @@ static func find_local(tree: SceneTree) -> Player:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and _is_controlled:
 		_rotate_camera(event.screen_relative)
+	elif event.is_action_pressed("shoot") and _is_controlled:
+		_trigger_memory = TRIGGER_MEMORY
 	elif event.is_action_pressed("toggle_view") and _is_controlled:
 		is_first_person = not is_first_person
 		_apply_view()
@@ -314,7 +322,10 @@ func _process(delta: float) -> void:
 	_update_pointer()
 	if is_in_eyes():
 		_view_model.is_climbing = climb.is_active
-		_view_model.update(Vector2(velocity.x, velocity.z).length(), is_on_floor(), gun.aim, gun.get_reload_part(), delta)
+		_view_model.update(Vector2(velocity.x, velocity.z).length(), is_on_floor(), gun.aim, gun.get_reload_part(), delta, _camera_pivot.global_basis.inverse() * velocity)
+		_blaster.place_smoke(_view_model.get_barrel_tip())
+	else:
+		_blaster.place_smoke(_animation.get_barrel_tip())
 
 
 ## Вызывается ровно 60 раз в секунду. Всё движение считаем здесь.
@@ -921,7 +932,8 @@ func _update_weapon(delta: float) -> void:
 	var target_pitch: float = _spring_arm.rotation.x if _is_in_combat_stance() else 0.0
 	_blaster.rotation.x = lerp_angle(_blaster.rotation.x, target_pitch, 1.0 - exp(-turn_speed * delta))
 
-	var is_pulled: bool = Input.is_action_pressed("shoot")
+	_trigger_memory = maxf(_trigger_memory - delta, 0.0)
+	var is_pulled: bool = Input.is_action_pressed("shoot") or _trigger_memory > 0.0
 	if not is_pulled:
 		_wait_for_trigger_release = false
 	if climb.is_active or not moves.can_shoot() or not _is_controlled or not gun.can_fire():
@@ -943,10 +955,12 @@ func _update_weapon(delta: float) -> void:
 		_blaster.is_last_shot = gun.get_ammo() == 1 and gun.get_magazine() > 1
 		_blaster.shoot(_find_aim_point(), body_point, barrel_tip, [get_rid()], gun.get_spread())
 		var weapon: WeaponData = _blaster.weapon
+		_trigger_memory = 0.0
 		_burst_left = (_burst_left if _burst_left > 0 else weapon.burst) - 1
 		if _burst_left > 0:
 			_blaster.hurry(weapon.burst_interval)
 		_view_model.fire(0.35 + _blaster.weapon.kick * 0.3)
+		_animation.kick(_blaster.weapon.kick)
 		gun.fire()
 		CameraShake.add(_camera, _camera.global_position, 0.12 + _blaster.weapon.kick * 0.06)
 
@@ -1149,11 +1163,20 @@ func _show_shot(to: Vector3, has_hit: bool, normal: Vector3) -> void:
 	if multiplayer.get_remote_sender_id() != peer_id or not health.is_alive():
 		return
 	_animation.raise_gun(_motion.net_pitch)
+	_animation.kick(_blaster.weapon.kick * 0.4)
 	# У дробовика много лучей за раз, а вспышка и звук одни.
 	var is_new_shot: bool = Time.get_ticks_msec() - _last_flash > 45
 	if is_new_shot:
 		_last_flash = Time.get_ticks_msec()
 	_blaster.show_shot(_animation.get_barrel_tip(), to, has_hit, normal, is_new_shot)
+
+
+## Смотрит ли прицел на врага. По грубой форме: это только подсветка.
+func is_foe_ahead() -> bool:
+	var from: Vector3 = _spring_arm.global_position
+	var to: Vector3 = from - _camera.global_basis.z * minf(_blaster.weapon.max_range, AIM_RANGE)
+	var hit: Dictionary = Team.cast_ray(get_world_3d(), from, to, Blaster.HIT_LAYERS, [get_rid()], team, false)
+	return not hit.is_empty() and "robot" in hit.collider and hit.collider.robot.health.is_alive() and not hit.collider.robot.is_cloaked
 
 
 ## Находит точку в мире, на которую указывает прицел.
@@ -1206,7 +1229,9 @@ func _update_camera_zoom(delta: float) -> void:
 		return
 	var distance: float = aim_camera_distance if _is_aiming else camera_distance
 	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, distance, weight)
-	_camera.fov = lerpf(_camera.fov, aim_camera_fov if _is_aiming else camera_fov, weight)
+	# Со стороны толчок тоже виден: картинка чуть сжимается и сразу отпускает.
+	_calm_fov = lerpf(_calm_fov, aim_camera_fov if _is_aiming else camera_fov, weight)
+	_camera.fov = _calm_fov * squeeze
 	# От стены отодвигаемся сразу, обратно возвращаемся плавно.
 	var offset: float = lerpf(_spring_arm.position.x, _free_shoulder_offset, weight)
 	_spring_arm.position.x = minf(offset, _free_shoulder_offset)
@@ -1273,7 +1298,7 @@ func _apply_view() -> void:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if _was_in_eyes else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_view_model.visible = _was_in_eyes
 	# Рука с пушкой совсем близко: обычная камера её бы срезала.
-	_blaster.set_flash_size(0.35 if _was_in_eyes else 1.0)
+	_blaster.set_flash_size(0.5 if _was_in_eyes else 0.85)
 	_camera.near = 0.03 if _was_in_eyes else 0.05
 	if _was_in_eyes:
 		_spring_arm.spring_length = 0.0

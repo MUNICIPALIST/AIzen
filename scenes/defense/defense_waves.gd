@@ -170,6 +170,10 @@ var strike_times: Array[float] = [0.0, 0.0]
 var _first_waves: Array[String] = []
 ## Сколько мобов волны ещё не вышло из порталов.
 var _unsent: int = 0
+## Те же мобы по порядку: [вид, доля здоровья]. Нужны сохранению.
+var _queue: Array = []
+## Кто остался от волны, прерванной сохранением: придут только они.
+var _rest: Array = []
 var _check_time: float = 0.0
 var _wrong_time: float = 0.0
 ## Дробная часть починки базы, по команде.
@@ -185,6 +189,8 @@ var _wished_towers: Array[Vector3] = []
 var _portal_order: Array = []
 ## Налёты между волнами. В «Двух базах» их нет.
 var _raids: Raids
+## Сохранение боя: только в одиночной обороне.
+var saver: BattleSave
 ## Кого уже встретили в этом бою: подсказку показываем один раз.
 var _met: PackedStringArray = []
 ## Что купил каждый игрок: номер игрока -> предмет -> сколько ступеней.
@@ -217,6 +223,9 @@ func _ready() -> void:
 	if not Network.is_bases:
 		_raids = Raids.new(self)
 		add_child(_raids)
+		if not Network.is_online():
+			saver = BattleSave.new(self)
+			add_child(saver)
 	core.health.died.connect(_blow_up_core.bind(core))
 	if Network.is_host():
 		core.health.died.connect(func() -> void: _finish(Outcome.DEFEAT))
@@ -484,13 +493,19 @@ func _read_wave(text: String) -> Array[String]:
 
 
 func _schedule_next_wave() -> void:
-	next_wave_time = first_delay if wave == 0 else wave_delay
-	_timer = create_tween()
-	_timer.tween_interval(next_wave_time)
-	_timer.tween_callback(_start_next_wave)
+	_wait_for_wave(first_delay if wave == 0 else wave_delay)
 	twist = _pick_twist()
 	_open_next_portals()
 	_raids.plan(wave)
+	if saver and wave > 0:
+		saver.save_checkpoint()
+
+
+func _wait_for_wave(time: float) -> void:
+	next_wave_time = time
+	_timer = create_tween()
+	_timer.tween_interval(time)
+	_timer.tween_callback(_start_next_wave)
 
 
 ## В «Двух базах» волн нет, поэтому и условий нет.
@@ -523,9 +538,13 @@ func _start_next_wave() -> void:
 	next_wave_time = 0.0
 	if outcome != Outcome.NONE:
 		return
-	var kinds: Array[String] = _read_wave(waves[wave])
+	var is_resumed: bool = not _rest.is_empty()
+	var groups: Array = _group_rest() if is_resumed else _group_wave(_read_wave(waves[wave]), wave + 1)
 	wave += 1
-	_robots_left = _count_robots(kinds, wave)
+	_queue.clear()
+	for group: Array in groups:
+		_queue.append_array(group)
+	_robots_left = _queue.size()
 	for hero: Player in get_tree().get_nodes_in_group("player"):
 		if hero.health.is_alive():
 			hero.health.restore()
@@ -534,27 +553,61 @@ func _start_next_wave() -> void:
 		turret.health.restore()
 	MapRuin.heal(get_tree())
 	var gates: Array[Marker3D] = get_open_portals()
-	if wave > 1:
+	if wave > 1 and not is_resumed:
 		for i in WaveTwist.get_value(twist, "supplies", 1):
 			_send_supply(8.0 + i * 14.0, wave)
-	_send_mission(wave)
+	# Груз и задание этой волны уже были до сохранения.
+	if not is_resumed:
+		_send_mission(wave)
 	_unsent = _robots_left
 	_timer = create_tween()
-	for i in kinds.size():
+	for group: Array in groups:
 		var gate: Marker3D = gates.pick_random()
-		if kinds[i] == "squad":
-			var size: int = _get_squad_size(wave)
-			_timer.tween_callback(_send_squad.bind(gate.global_position, size))
-			# Десант Дредноута выходит сверх волны, поэтому вычитаем здесь, а не в _send_squad.
-			_timer.tween_callback(func() -> void: _unsent -= size)
-		else:
-			_timer.tween_callback(_send_from_gate.bind(kinds[i], gate.global_position))
+		_timer.tween_callback(_send_group.bind(group, gate.global_position))
 		_timer.tween_interval(spawn_interval)
 
 
-func _send_from_gate(kind: String, point: Vector3) -> void:
-	_send_robot(kind, point)
-	_unsent -= 1
+## Кто с кем выходит: солдаты отрядом, остальные по одному.
+func _group_wave(kinds: Array[String], number: int) -> Array:
+	var groups: Array = []
+	for kind: String in kinds:
+		if kind == "squad":
+			groups.append(_make_squad(_get_squad_size(number)))
+		else:
+			groups.append([[kind, 1.0]])
+	return groups
+
+
+func _make_squad(size: int) -> Array:
+	return SQUAD.slice(0, size).map(func(kind: String) -> Array: return [kind, 1.0])
+
+
+## То же для врагов, которые остались от прерванной волны.
+func _group_rest() -> Array:
+	var groups: Array = []
+	var soldiers: Array = _rest.filter(func(row: Array) -> bool: return row[0] in SQUAD)
+	for row: Array in _rest:
+		if row[0] not in SQUAD:
+			groups.append([row])
+	for i in range(0, soldiers.size(), SQUAD.size()):
+		groups.append(soldiers.slice(i, i + SQUAD.size()))
+	_rest = []
+	return groups
+
+
+func _send_group(group: Array, point: Vector3) -> void:
+	if group[0][0] in SQUAD:
+		_send_squad(point, group)
+	else:
+		_wound(_send_robot(group[0][0], point), group[0][1])
+	# Десант Дредноута выходит сверх волны, поэтому вычитаем здесь, а не в _send_squad.
+	_unsent -= group.size()
+	_queue = _queue.slice(group.size())
+
+
+func _wound(robot: Robot, share: float) -> void:
+	if share < 1.0:
+		robot.health.current = maxi(roundi(robot.health.maximum * share), 1)
 
 
 ## Сверяет счёт с теми, кто на самом деле жив. Если моб пропал без следа или
@@ -585,11 +638,12 @@ func _check_wave(delta: float) -> void:
 
 
 ## Отряд выходит весь сразу, тесной группой, и дальше действует сообща.
-func _send_squad(point: Vector3, size: int) -> void:
+func _send_squad(point: Vector3, group: Array) -> void:
 	var squad := Squad.new()
-	for i in size:
+	for i in group.size():
 		var place: Vector3 = point + Vector3(1.3 * (i % 3 - 1), 0.0, 1.3 * (i / 3 - 0.5))
-		var trooper: Robot = _send_robot(SQUAD[i], place)
+		var trooper: Robot = _send_robot(group[i][0], place)
+		_wound(trooper, group[i][1])
 		if trooper is Trooper:
 			squad.add(trooper)
 
@@ -599,7 +653,7 @@ func _drop_squad(point: Vector3) -> void:
 	if outcome != Outcome.NONE or get_tree().get_nodes_in_group("enemies").size() > 60:
 		return
 	_robots_left += 3
-	_send_squad(NavigationServer3D.map_get_closest_point(get_viewport().find_world_3d().navigation_map, point * Vector3(1, 0, 1)), 3)
+	_send_squad(NavigationServer3D.map_get_closest_point(get_viewport().find_world_3d().navigation_map, point * Vector3(1, 0, 1)), _make_squad(3))
 
 
 func _send_robot(kind: String, point: Vector3) -> Robot:
@@ -897,6 +951,93 @@ func stop_match() -> void:
 		home.town.reset()
 		home.health.restore()
 	super()
+
+
+# --- Сохранение боя ---
+
+## Всё, что нужно, чтобы продолжить бой с этого места.
+func describe_battle() -> Dictionary:
+	var hero: Player = Player.find_local(get_tree())
+	var rest: Array = _rest if is_preparing() else _find_rest()
+	# Волну, которую не добили, играем ещё раз, но только с оставшимися.
+	var passed: int = wave if is_preparing() else wave - 1
+	return {
+		"difficulty": Difficulty.level, "wave": passed, "rest": rest, "is_endless": is_endless,
+		"score": score, "credits": credits, "kills": kills, "hero_kills": hero_kills, "earned": earned, "fight_time": fight_time,
+		"twist": twist, "portals": open_portals, "portal_order": _portal_order, "sites": _sites, "met": _met,
+		"strike_time": strike_times[0], "power_time": power_time, "ammo_time": ammo_time,
+		"core": [core.health.current, core.health.maximum], "guard": core.guard.describe(), "town": core.town.describe(),
+		"towers": _describe_towers(), "purchases": _purchases.get(hero.peer_id, {}),
+		"rovers": get_tree().get_nodes_in_group("rovers").filter(func(rover: Node) -> bool: return rover.is_owned).map(func(rover: Node) -> String: return rover.name),
+		"skills": hero.skills, "health": hero.health.maximum, "has_regen": hero.has_regen, "ability": hero.abilities.selected,
+	}
+
+
+func get_towers() -> Dictionary[int, TowerPad]:
+	return _towers
+
+
+## Живые враги волны и те, кто ещё не вышел. Засады и налёты не считаем.
+func _find_rest() -> Array:
+	var rest: Array = _queue.duplicate()
+	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
+		if robot.health.is_alive() and robot.health.died.is_connected(_on_robot_died):
+			rest.append([robot.scene_file_path.get_file().get_basename(), float(robot.health.current) / robot.health.maximum])
+	# Боссы, как всегда, первыми.
+	return rest.filter(func(row: Array) -> bool: return row[0] in BOSSES) + rest.filter(func(row: Array) -> bool: return row[0] not in BOSSES)
+
+
+## Продолжает сохранённый бой. Перед волной есть время осмотреться.
+func resume_battle(state: Dictionary) -> void:
+	_timer.kill()
+	is_endless = state.is_endless
+	_count_waves()
+	while waves.size() <= state.wave:
+		_add_endless_wave()
+	twist = state.twist
+	_portal_order = state.portal_order
+	open_portals = state.portals
+	_rest = state.rest.filter(func(row: Array) -> bool: return SCENES.has(row[0]))
+	_sites.assign(state.sites)
+	_met = state.met
+	core.guard.restore(state.guard)
+	# За мостиком пока никого нет.
+	core.town.restore([state.town[0], state.town[1], 0])
+	core.health.current = clampi(state.core[0], 1, core.health.maximum)
+	for row: Array in state.towers:
+		row[6] = 0
+		_last_tower_id = maxi(_last_tower_id, row[0])
+		if Turret.COSTS.has(row[1]):
+			_add_tower.callv(row)
+	for rover: Node in get_tree().get_nodes_in_group("rovers"):
+		rover.is_owned = rover.is_owned or str(rover.name) in state.rovers
+	var hero: Player = Player.find_local(get_tree())
+	_purchases[hero.peer_id] = state.purchases
+	for id: String in state.skills:
+		if HeroSkills.SKILLS.has(id):
+			hero.skills[id] = state.skills[id]
+	hero.apply_skills()
+	hero.abilities.selected = state.ability
+	hero.has_regen = state.has_regen
+	hero.health.maximum = state.health
+	hero.health.restore()
+	strike_times[0] = state.strike_time
+	power_time = state.power_time
+	ammo_time = state.ammo_time
+	kills = state.kills
+	hero_kills = state.hero_kills
+	earned = state.earned
+	fight_time = state.fight_time
+	score = state.score
+	credits = state.credits
+	# Сначала опыт: иначе за прошлую волну заплатили бы ещё раз.
+	get_tree().call_group("progress", "skip_to", state.wave)
+	_wait_for_wave(first_delay)
+	# Молча: эта волна уже была, объявлять её не нужно.
+	set_block_signals(true)
+	wave = state.wave
+	set_block_signals(false)
+	get_tree().call_group("hud", "show_resumed", wave + 1)
 
 
 # --- Просьбы игроков ---

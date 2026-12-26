@@ -18,6 +18,10 @@ const BODY_FACTOR: float = 1.5
 const WEAK_SPOT_FACTOR: float = 3.0
 ## Урон, который убивает кого угодно.
 const DEADLY: float = 100000.0
+## С какого нагрева идёт дымок.
+const SMOKE_HEAT: float = 0.45
+## Попадания чаще этого складываются в одно число.
+const NUMBER_TIME: float = 0.45
 const HEAD_COLOR := Color(1.0, 0.13, 0.1)
 
 
@@ -66,9 +70,15 @@ var is_precise: bool = false
 var _rest: float = 0.0
 var _rest_owner: int = 0
 var _flash_tween: Tween
+var _flash_size: float = 1.0
+## Насколько раскалён ствол, от 0 до 1. Нужно только для дымка.
+var _heat: float = 0.0
+## Числа урона, которые ещё видны: враг -> [надпись, сколько всего, когда].
+var _numbers: Dictionary[int, Array] = {}
 
 @onready var _muzzle: Marker3D = $Muzzle
 @onready var _flash: Node3D = $Flash
+@onready var _smoke: GPUParticles3D = $Smoke
 @onready var _shot_sound: AudioStreamPlayer3D = $ShotSound
 
 
@@ -78,11 +88,19 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_cooldown -= delta
+	_heat = maxf(_heat - delta * 0.35, 0.0)
+	_smoke.emitting = _heat > SMOKE_HEAT and Graphics.values.detail >= 1 and not Toaster.is_on
+
+
+## Дымок тянется от горячего ствола. Рука движется, поэтому место обновляем.
+func place_smoke(point: Vector3) -> void:
+	if _smoke.emitting:
+		_smoke.global_position = point
 
 
 ## Глазами героя вспышка совсем рядом и заслоняла бы цель, поэтому её уменьшаем.
 func set_flash_size(size: float) -> void:
-	$Flash/Mesh.scale = Vector3.ONE * size
+	_flash_size = size
 
 
 func set_weapon(value: WeaponData) -> void:
@@ -96,6 +114,8 @@ func set_weapon(value: WeaponData) -> void:
 		randomizer.add_stream(0, weapon.sound)
 		_shot_sound.stream = randomizer
 	_shot_sound.volume_db = weapon.volume_db - (12.0 if weapon.is_silent else 0.0)
+	$TailSound.volume_db = weapon.volume_db - 15.0 + minf(weapon.kick, 5.0) * 1.4
+	_heat = 0.0
 
 
 ## Следующий выстрел очереди раньше обычного.
@@ -113,7 +133,9 @@ func can_shoot() -> bool:
 ## barrel_tip: откуда рисовать лазер и вспышку. Рука качается на бегу, поэтому
 ## попадание считаем от неподвижной точки Muzzle, а рисуем от настоящего ствола.
 func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude: Array[RID], spread: float = 0.0) -> void:
-	_cooldown = weapon.fire_interval / fire_speed
+	# Кадр физики длится 1/60 секунды. Остаток переносим на следующий выстрел,
+	# иначе скорострельная пушка стреляла бы реже, чем написано.
+	_cooldown = maxf(_cooldown, -1.0 / 60.0) + weapon.fire_interval / fire_speed
 	_has_hit_robot = false
 	var from: Vector3 = _muzzle.global_position
 
@@ -157,7 +179,7 @@ func _shoot_ray(from: Vector3, direction: Vector3, barrel_tip: Vector3, exclude:
 		if i == weapon.pierce - 1 or hit.collider is EnergyDome or hit.collider is Cover or not hit.collider.has_method("take_damage"):
 			end = hit.position
 			break
-		_spawn_impact(hit.position, hit.normal)
+		_spawn_impact(hit.position, hit.normal, direction)
 		skipped.append(hit.rid)
 	var normal: Vector3 = hit.normal if hit else Vector3.UP
 	if weapon.blast_radius > 0.0:
@@ -306,15 +328,29 @@ func _hurt(victim: Object, hit: Hit) -> void:
 	if victim is Robot:
 		_has_hit_robot = true
 	if victim is Robot or victim is Player:
-		_show_number(hit, damage, is_critical, is_kill)
+		_show_number(victim, hit, damage, is_critical, is_kill)
 	hit_confirmed.emit(is_kill, hit.is_head)
 	if boons and victim is Robot and damage > 0:
 		boons.on_hit(victim, damage, is_kill, hit.is_head)
 
 
 ## Число у места попадания: белое — тело, красное — голова, оранжевое — крит.
-func _show_number(hit: Hit, damage: int, is_critical: bool, is_kill: bool) -> void:
+func _show_number(victim: Object, hit: Hit, damage: int, is_critical: bool, is_kill: bool) -> void:
+	var id: int = victim.get_instance_id()
+	var now: float = Time.get_ticks_msec() * 0.001
+	for old: int in _numbers.keys():
+		if now - _numbers[old][2] > NUMBER_TIME or not is_instance_valid(_numbers[old][0]):
+			_numbers.erase(old)
+	# Очередь по одному врагу — одно растущее число, а не каша из цифр.
+	var is_plain: bool = not is_critical and not hit.is_head
+	if is_plain and _numbers.has(id):
+		damage += _numbers[id][1]
+		_numbers[id][0].queue_free()
 	var label := Label3D.new()
+	if is_plain:
+		_numbers[id] = [label, damage, now]
+	else:
+		_numbers.erase(id)
 	label.text = str(damage)
 	label.modulate = Color(1.0, 1.0, 1.0, 0.95)
 	label.font_size = 30
@@ -338,6 +374,8 @@ func _show_number(hit: Hit, damage: int, is_critical: bool, is_kill: bool) -> vo
 	label.global_position = hit.point + Vector3(randf_range(-0.25, 0.25), 0.35, 0.0)
 	label.reset_physics_interpolation()
 	var tween: Tween = label.create_tween().set_parallel()
+	# Число выпрыгивает и садится на место.
+	tween.tween_property(label, "scale", Vector3.ONE, 0.16).from(Vector3.ONE * 1.55).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "global_position:y", label.global_position.y + 0.7, 0.55)
 	tween.tween_property(label, "modulate:a", 0.0, 0.55).set_ease(Tween.EASE_IN)
 	tween.tween_property(label, "outline_modulate:a", 0.0, 0.55).set_ease(Tween.EASE_IN)
@@ -355,15 +393,18 @@ func show_shot(from: Vector3, to: Vector3, has_hit: bool, normal: Vector3, with_
 		_spawn_beam(from, to)
 	if with_flash:
 		_flash.global_position = from
+		_smoke.global_position = from
 		_shot_sound.play()
+		_heat = minf(_heat + 0.05 + weapon.kick * 0.05, 1.0)
 		if not weapon.is_silent:
+			$TailSound.play()
 			_show_flash()
 	if weapon.shell > 0:
 		return
 	if weapon.blast_radius > 0.0 and with_flash and Impact.is_visible_here():
 		Blast.burst(get_tree().current_scene, to, 0.7)
 	elif has_hit:
-		_spawn_impact(to, normal)
+		_spawn_impact(to, normal, from.direction_to(to))
 
 
 ## Невидимый луч: что первым встретится на пути? Пустой словарь — ничего.
@@ -391,8 +432,10 @@ func _spawn_beam(from: Vector3, to: Vector3) -> void:
 	beam.show_between(from, to)
 
 
-func _spawn_impact(point: Vector3, normal: Vector3) -> void:
-	Impact.burst(get_tree(), point, normal)
+## Искры отскакивают в сторону от луча, а не прямо из стены.
+func _spawn_impact(point: Vector3, normal: Vector3, direction: Vector3) -> void:
+	var away: Vector3 = (normal + direction.bounce(normal) * 0.6).normalized() if direction.dot(normal) < -0.05 else normal
+	Impact.burst(get_tree(), point, away, clampf(weapon.beam_width * (0.6 + weapon.kick * 0.12), 0.6, 1.8))
 
 
 func _show_flash() -> void:
@@ -400,6 +443,11 @@ func _show_flash() -> void:
 		_flash_tween.kill()
 	_flash.show()
 	$Flash/Mesh.set_instance_shader_parameter("seed", randf() * TAU)
-	_flash_tween = create_tween()
-	_flash_tween.tween_interval(0.05)
-	_flash_tween.tween_callback(_flash.hide)
+	# Каждая вспышка чуть другая и гаснет плавно.
+	$Flash/Mesh.scale = Vector3.ONE * _flash_size * randf_range(0.8, 1.25)
+	$Flash/Mesh.set_instance_shader_parameter("fade", 1.0)
+	var power: float = 2.0 + minf(weapon.kick, 5.0) * 0.6
+	_flash_tween = create_tween().set_parallel()
+	_flash_tween.tween_property($Flash/Mesh, "instance_shader_parameters/fade", 0.0, 0.065).from(1.0).set_ease(Tween.EASE_IN)
+	_flash_tween.tween_property($Flash/Light, "light_energy", 0.0, 0.09).from(power)
+	_flash_tween.chain().tween_callback(_flash.hide)

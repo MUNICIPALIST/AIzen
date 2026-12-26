@@ -51,6 +51,7 @@ func _ready() -> void:
 	HudLayout.bind("weapon", [%Weapons])
 	add_to_group("player_ui")
 	add_to_group("arsenal")
+	add_to_group(BattleSave.GROUP)
 	%Shop.hide()
 	%Shop.add_to_group("menu_window")
 	%Bar.hide()
@@ -207,6 +208,26 @@ func _on_bought(item: String, count: int) -> void:
 		_hero.set_gear_levels(levels)
 	if %Shop.visible:
 		show_item(_selected)
+
+
+## Для сохранения боя: что куплено и что в руках.
+func get_save() -> Dictionary:
+	var parts: Dictionary = {}
+	for weapon: int in _owned:
+		parts[weapon] = _hero.get_fitting(weapon)
+	return {"owned": _owned, "index": _index, "levels": levels, "nukes": _nukes, "parts": parts}
+
+
+func load_save(state: Dictionary) -> void:
+	_owned.assign(state.owned)
+	_index = clampi(state.index, 0, _owned.size() - 1)
+	_nukes = state.nukes
+	for item: String in levels:
+		levels[item] = state.levels.get(item, 0)
+	for weapon: int in state.parts:
+		_hero.set_fitting(weapon, state.parts[weapon])
+	_hero.set_weapon(HeroGear.WEAPONS[_owned[_index]])
+	_hero.set_gear_levels(levels)
 
 
 ## Новый сетевой бой: покупки прошлого боя пропадают.

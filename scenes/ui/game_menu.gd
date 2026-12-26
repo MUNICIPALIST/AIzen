@@ -36,7 +36,9 @@ func _ready() -> void:
 	%SettingsButton.pressed.connect(%SettingsPanel.open)
 	%ControlsButton.pressed.connect(%ControlsPanel.show)
 	%BestiaryButton.pressed.connect(%BestiaryPanel.open)
-	_quit_button.pressed.connect(get_tree().quit)
+	_quit_button.pressed.connect(_quit)
+	%SaveButton.pressed.connect(_save)
+	%RetryButton.pressed.connect(_retry)
 	%StyleButton.pressed.connect(_next_style)
 	_show_style()
 
@@ -91,6 +93,14 @@ func _open(title: String, can_resume: bool) -> void:
 	_resume_button.visible = can_resume
 	%StyleButton.visible = get_tree().has_group("map_style") and can_resume
 	_restart_button.visible = not Network.is_online()
+	var saver: BattleSave = _get_saver()
+	var is_saved: bool = saver != null and can_resume and saver.can_save()
+	%SaveButton.visible = is_saved
+	%SaveButton.text = "Сохранить бой"
+	_main_menu_button.text = "Сохранить и выйти в меню" if is_saved else "В главное меню"
+	%RetryButton.visible = saver != null and _waves.outcome == WaveManager.Outcome.DEFEAT and not saver.checkpoint.is_empty()
+	if %RetryButton.visible:
+		%RetryButton.text = "Повторить волну %d" % (saver.checkpoint.wave + 1)
 	show()
 	_give_control(false)
 	# Останавливает всё, кроме узлов с Process Mode = Always.
@@ -135,7 +145,34 @@ func _on_match_restarted() -> void:
 	_resume()
 
 
+## Сохранение есть только в одиночной обороне.
+func _get_saver() -> BattleSave:
+	return _waves.saver if _waves is DefenseWaves else null
+
+
+func _save() -> bool:
+	var saver: BattleSave = _get_saver()
+	if saver == null or not saver.can_save():
+		return true
+	var is_good: bool = saver.save()
+	%SaveButton.text = "Бой сохранён" if is_good else "Не удалось сохранить бой"
+	return is_good
+
+
+func _quit() -> void:
+	if _save():
+		get_tree().quit()
+
+
+## Проиграли: возвращаемся к началу этой волны.
+func _retry() -> void:
+	_get_saver().retry()
+	_restart()
+
+
 func _go_to_main_menu() -> void:
+	if not _save():
+		return
 	# Откладываем: нельзя убрать уровень, пока выполняется его же код.
 	Network.open_menu.call_deferred(get_tree())
 

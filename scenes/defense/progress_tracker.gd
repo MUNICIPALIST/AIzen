@@ -29,6 +29,7 @@ var _passed: int = 0
 
 func _ready() -> void:
 	add_to_group("progress")
+	add_to_group(BattleSave.GROUP)
 	add_to_group("player_ui")
 	Progress.load_file()
 	first_level = Progress.get_level()
@@ -115,6 +116,20 @@ func _pass_wave(number: int) -> void:
 	Progress.stats.best_wave = maxi(Progress.get_stat("best_wave"), number)
 	_give(XP_WAVE)
 	Progress.save_file()
+
+
+## Бой продолжен из сохранения: за прошлые волны уже заплачено.
+func skip_to(number: int) -> void:
+	_passed = maxi(_passed, number)
+
+
+func get_save() -> Dictionary:
+	return {"passed": _passed, "gained": gained}
+
+
+func load_save(state: Dictionary) -> void:
+	_passed = state.passed
+	gained = state.gained
 
 
 ## Задание в здании выполнено: зовёт Mission.

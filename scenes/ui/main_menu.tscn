@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/bestiary_panel.tscn" id="bestiary"]
 [ext_resource type="PackedScene" path="res://scenes/ui/mode_card.tscn" id="5_card"]
 [ext_resource type="PackedScene" path="res://scenes/ui/server_browser.tscn" id="8_servers"]
+[ext_resource type="PackedScene" path="res://scenes/ui/saves_panel.tscn" id="9_saves"]
 [ext_resource type="Theme" path="res://scenes/ui/menu_theme.tres" id="6_theme"]
 [ext_resource type="Texture2D" path="res://assets/menu/defense.jpg" id="p_defense"]
 [ext_resource type="Texture2D" path="res://assets/menu/bases.jpg" id="p_bases"]
@@ -357,6 +358,14 @@ custom_minimum_size = Vector2(84, 0)
 theme_type_variation = &"Caption"
 text = "Вид карты"
 
+[node name="ContinueButton" type="Button" parent="Start/Box"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(0, 46)
+theme_override_font_sizes/font_size = 20
+text = "Продолжить бой"
+
 [node name="PlayRow" type="HBoxContainer" parent="Start/Box"]
 layout_mode = 2
 theme_override_constants/separation = 10
@@ -417,6 +426,11 @@ visible = false
 layout_mode = 1
 
 [node name="ServerBrowser" parent="." instance=ExtResource("8_servers")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="SavesPanel" parent="." instance=ExtResource("9_saves")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

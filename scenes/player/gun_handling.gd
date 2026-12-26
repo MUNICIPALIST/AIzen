@@ -9,6 +9,13 @@ const RECOVER_DELAY: float = 0.12
 ## Чем дальше оптика, тем заметнее дрожит рука. С этой кратности.
 const SWAY_ZOOM: float = 4.0
 const BREATH_TIME: float = 4.0
+## Магазин уже вставлен после этой доли перезарядки. Дальше только затвор:
+## если сменить оружие в этот миг, заряды останутся.
+const INSERT_PART: float = 0.62
+## Зарядов ещё не ноль — затвор взводить не нужно, и перезарядка короче.
+const TACTICAL_FACTOR: float = 0.82
+## С какой доли магазина слышно, что он кончается.
+const LOW_PART: float = 0.3
 
 ## 0 — от бедра, 1 — прицел поднят.
 var aim: float = 0.0
@@ -26,6 +33,9 @@ var magazine_factor: float = 1.0
 var breath: float = 1.0
 
 var _weapon: WeaponData
+## Сколько длится нынешняя перезарядка и вставлен ли уже магазин.
+var _reload_time: float = 1.0
+var _is_inserted: bool = false
 var _ammo: Dictionary[String, int] = {}
 var _bloom: float = 0.0
 var _shots: int = 0
@@ -64,6 +74,11 @@ func get_magazine() -> int:
 	return roundi(_weapon.magazine * magazine_factor)
 
 
+## Магазин почти пуст.
+func is_low() -> bool:
+	return get_magazine() > 3 and get_ammo() <= get_magazine() * LOW_PART
+
+
 func is_reloading() -> bool:
 	return reload_left > 0.0
 
@@ -75,7 +90,9 @@ func can_fire() -> bool:
 func reload() -> void:
 	if is_reloading() or get_ammo() >= get_magazine():
 		return
-	reload_left = _weapon.reload_time * reload_factor
+	_reload_time = _weapon.reload_time * reload_factor * (TACTICAL_FACTOR if get_ammo() > 0 else 1.0)
+	reload_left = _reload_time
+	_is_inserted = false
 	$ReloadOut.play()
 
 
@@ -96,9 +113,12 @@ func update(delta: float, wants_aim: bool, speed: float, is_flying: bool, is_low
 	breath = clampf(breath + (-delta / BREATH_TIME if _is_holding_breath else delta / BREATH_TIME * 0.7), 0.0, 1.0)
 	if is_reloading():
 		reload_left -= delta
-		if reload_left <= 0.0:
+		if not _is_inserted and get_reload_part() >= INSERT_PART:
+			_is_inserted = true
 			_ammo[_weapon.title] = get_magazine()
 			$ReloadIn.play()
+		if reload_left <= 0.0:
+			$Bolt.play()
 
 
 ## Возвращает заряды в магазин, но не больше, чем в него влезает.
@@ -128,13 +148,17 @@ func fire() -> void:
 	$Punch.play()
 	if get_ammo() <= 0:
 		$Empty.play()
+	elif is_low():
+		# Чем меньше осталось, тем выше щелчок: слышно, не глядя на цифры.
+		$Low.pitch_scale = lerpf(1.5, 0.9, get_ammo() / (get_magazine() * LOW_PART))
+		$Low.play()
 
 
 ## На сколько повернуть камеру в этом кадре: x — вбок, y — вверх.
 func take_turn(delta: float) -> Vector2:
 	punch *= exp(-14.0 * delta)
 	roll *= exp(-11.0 * delta)
-	var step: Vector2 = _push * (1.0 - exp(-32.0 * delta))
+	var step: Vector2 = _push * (1.0 - exp(-42.0 * delta))
 	_push -= step
 	_climb += step
 	if _since_shot > RECOVER_DELAY:
@@ -175,7 +199,7 @@ func get_sway(delta: float) -> Vector2:
 
 ## Доля пройденной перезарядки, от 0 до 1.
 func get_reload_part() -> float:
-	return 1.0 - reload_left / (_weapon.reload_time * reload_factor) if is_reloading() else 0.0
+	return 1.0 - reload_left / _reload_time if is_reloading() else 0.0
 
 
 ## Упор: лёжа и вприсядку пушку держать легче, а с сошками — ещё легче.

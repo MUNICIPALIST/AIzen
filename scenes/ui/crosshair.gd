@@ -24,6 +24,10 @@ var _shift: Vector2 = Vector2.ZERO
 var _threats: Array[Array] = []
 ## Полоска топлива видна, пока джетпак не полон.
 var _fuel_alpha: float = 0.0
+## Под прицелом враг: чёрточки краснеют. Проверяем десять раз в секунду.
+var _is_on_foe: bool = false
+var _foe_glow: float = 0.0
+var _foe_wait: float = 0.0
 
 @onready var _scope: ColorRect = $Scope
 
@@ -54,12 +58,17 @@ func _process(delta: float) -> void:
 		threat[1] -= delta
 	_threats = _threats.filter(func(threat: Array) -> bool: return threat[1] > 0.0)
 	_hit_left = maxf(_hit_left - delta, 0.0)
+	_foe_glow = move_toward(_foe_glow, float(_is_on_foe), delta * 9.0)
 	if is_instance_valid(_hero):
 		# Градусы разброса переводим в точки экрана: чем уже обзор, тем их больше.
 		var half: float = tan(deg_to_rad(_hero.get_camera_fov() * 0.5))
 		var target: float = tan(deg_to_rad(_hero.gun.get_spread())) / half * size.y * 0.5
 		_spread = lerpf(_spread, target, 1.0 - exp(-25.0 * delta))
 		_update_scope(delta)
+		_foe_wait -= delta
+		if _foe_wait <= 0.0:
+			_foe_wait = 0.1
+			_is_on_foe = _hero.vehicle == null and _hero.is_foe_ahead()
 	queue_redraw()
 
 
@@ -90,6 +99,7 @@ func _draw() -> void:
 		_draw_cross(center)
 	if is_instance_valid(_hero):
 		_draw_reload(center)
+		_draw_low(center)
 		_draw_fuel(center)
 		_draw_distance(center)
 	for threat: Array in _threats:
@@ -99,13 +109,14 @@ func _draw() -> void:
 
 
 func _draw_cross(center: Vector2) -> void:
-	QuickDraw.dot(self, center, thickness, color)
+	var tint: Color = color.lerp(Color(1.0, 0.3, 0.2), _foe_glow)
+	QuickDraw.dot(self, center, thickness, tint)
 	for direction: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		var start: Vector2 = center + direction * (gap + _spread)
 		var end: Vector2 = start + direction * line_length
 		# Тёмная обводка, чтобы прицел был виден и на светлом фоне.
 		draw_line(start - direction, end + direction, Color(0.0, 0.0, 0.0, 0.6), thickness + 2.0)
-		draw_line(start, end, color, thickness)
+		draw_line(start, end, tint, thickness)
 
 
 func _draw_reload(center: Vector2) -> void:
@@ -117,6 +128,18 @@ func _draw_reload(center: Vector2) -> void:
 		draw_rect(bar, Color(0.0, 0.0, 0.0, 0.5))
 		bar.size.x *= _hero.gun.breath
 		draw_rect(bar, Color(0.6, 0.85, 1.0, 0.9))
+
+
+## Магазин почти пуст: остаток виден прямо у прицела, глаза отводить не надо.
+func _draw_low(center: Vector2) -> void:
+	if not _hero.gun.is_low() or _hero.gun.is_reloading() or _hero.vehicle:
+		return
+	var left: int = _hero.gun.get_ammo()
+	var place: Vector2 = center + Vector2(26.0, 34.0)
+	var font: Font = ThemeDB.fallback_font
+	var tint := Color(1.0, 0.75, 0.3) if left > 2 else Color(1.0, 0.35, 0.25)
+	draw_string_outline(font, place, str(left), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0.0, 0.0, 0.0, 0.7))
+	draw_string(font, place, str(left), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, tint)
 
 
 ## Топливо джетпака: дуга справа от прицела.
@@ -157,10 +180,13 @@ func _draw_threat(center: Vector2, from: Vector3, part: float) -> void:
 
 func _draw_hit(center: Vector2) -> void:
 	var fade: float = clampf(_hit_left / HIT_TIME, 0.0, 1.0)
-	var shift: float = 9.0 + 6.0 * (1.0 - fade) + (4.0 if _is_kill else 0.0)
+	# Крестик выпрыгивает крупным и сразу сжимается. При убийстве он разлетается.
+	var age: float = HIT_TIME * (1.6 if _is_kill else 1.0) - _hit_left
+	var pop: float = 1.0 + 0.7 * exp(-age * 34.0)
+	var shift: float = (7.0 + (22.0 * smoothstep(0.05, 0.35, age) + 4.0 if _is_kill else 0.0)) * pop
 	for corner: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 		var from: Vector2 = center + corner * shift
-		var to: Vector2 = from + corner * 8.0 * _hit_size
+		var to: Vector2 = from + corner * 8.0 * _hit_size * pop
 		draw_line(from, to, Color(0, 0, 0, 0.5 * fade), thickness + 3.0)
 		draw_line(from, to, Color(_hit_color, fade), thickness + 0.5)
 	if _is_kill:

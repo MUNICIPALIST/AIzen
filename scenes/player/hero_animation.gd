@@ -76,6 +76,11 @@ func raise_gun(pitch: float) -> void:
 	advance(0.0)
 
 
+## Отдача: руки и плечо вздрагивают.
+func kick(strength: float) -> void:
+	hero_aim.kick(strength)
+
+
 ## Прячет голову, когда смотрим глазами героя.
 func set_head_hidden(value: bool) -> void:
 	hero_aim.is_head_hidden = value

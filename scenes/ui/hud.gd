@@ -15,6 +15,8 @@ var _hero: Player
 ## «X — добить» рядом с врагом, которого можно добить.
 var _finish_label := Label.new()
 var _chain: int = 0
+var _hit_streak: int = 0
+var _last_hit: float = 0.0
 var _last_kill: float = -10.0
 var _rewards: Array[String] = []
 var _news_tween: Tween
@@ -225,6 +227,11 @@ func _on_hit_confirmed(is_kill: bool, is_head: bool) -> void:
 	elif is_kill:
 		$KillSound.play()
 	else:
+		# Попадания подряд звучат всё выше: слышно, что очередь ложится в цель.
+		var now: float = Time.get_ticks_msec() * 0.001
+		_hit_streak = mini(_hit_streak + 1, 9) if now - _last_hit < 0.6 else 0
+		_last_hit = now
+		$HitSound.pitch_scale = 1.0 + _hit_streak * 0.04
 		$HitSound.play()
 
 
@@ -249,6 +256,12 @@ func _on_wave_started(number: int, total: int) -> void:
 		show_news(twist.hint, twist.color)
 	_announce("Волна %d" % number + (": %s" % twist.title if twist.get("title") else ""))
 	$WaveSound.play()
+
+
+## Бой продолжен из сохранения.
+func show_resumed(number: int) -> void:
+	_wave_label.text = "Подготовка"
+	_announce("Бой продолжен: волна %d" % number)
 
 
 func _on_match_restarted() -> void:

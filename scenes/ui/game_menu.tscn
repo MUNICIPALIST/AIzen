@@ -63,14 +63,29 @@ horizontal_alignment = 1
 
 [node name="ResumeButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 35)
 layout_mode = 2
 focus_mode = 0
 text = "Продолжить"
 
+[node name="RetryButton" type="Button" parent="Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 35)
+visible = false
+layout_mode = 2
+focus_mode = 0
+text = "Повторить волну"
+
+[node name="SaveButton" type="Button" parent="Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 35)
+layout_mode = 2
+focus_mode = 0
+text = "Сохранить бой"
+
 [node name="EndlessButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 35)
 visible = false
 layout_mode = 2
 focus_mode = 0
@@ -78,49 +93,49 @@ text = "Дальше: бесконечные волны"
 
 [node name="RestartButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 35)
 layout_mode = 2
 focus_mode = 0
 text = "Начать заново"
 
 [node name="SettingsButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 35)
 layout_mode = 2
 focus_mode = 0
 text = "Настройки"
 
 [node name="StyleButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 35)
 layout_mode = 2
 focus_mode = 0
 text = "Карта"
 
 [node name="ControlsButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 35)
 layout_mode = 2
 focus_mode = 0
 text = "Управление"
 
 [node name="BestiaryButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 35)
 layout_mode = 2
 focus_mode = 0
 text = "Энциклопедия врагов"
 
 [node name="MainMenuButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 35)
 layout_mode = 2
 focus_mode = 0
 text = "В главное меню"
 
 [node name="QuitButton" type="Button" parent="Center/Panel/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 35)
 layout_mode = 2
 focus_mode = 0
 text = "Выйти из игры"
