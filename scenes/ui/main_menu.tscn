@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/ui/hero_panel.tscn" id="hero_panel"]
 [ext_resource type="Script" path="res://scenes/ui/main_menu.gd" id="1_menu"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="2_settings"]
 [ext_resource type="PackedScene" path="res://scenes/ui/credits_panel.tscn" id="3_credits"]
@@ -244,6 +245,22 @@ offset_bottom = 0.0
 mouse_filter = 2
 show_percentage = false
 
+[node name="HeroButton" type="Button" parent="."]
+unique_name_in_owner = true
+theme_type_variation = &"Chip"
+layout_mode = 1
+anchor_left = 1.0
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 0.0
+offset_left = -300.0
+offset_top = 152.0
+offset_right = -40.0
+offset_bottom = 212.0
+theme_override_font_sizes/font_size = 15
+tooltip_text = "Выбрать бойца и раскрасить костюм"
+text = "Боец"
+
 [node name="Cards" type="VBoxContainer" parent="."]
 layout_mode = 1
 anchor_left = 0.0
@@ -423,6 +440,10 @@ layout_mode = 1
 [node name="ProgressPanel" parent="." instance=ExtResource("7_progress")]
 unique_name_in_owner = true
 visible = false
+layout_mode = 1
+
+[node name="HeroPanel" parent="." instance=ExtResource("hero_panel")]
+unique_name_in_owner = true
 layout_mode = 1
 
 [node name="ServerBrowser" parent="." instance=ExtResource("8_servers")]

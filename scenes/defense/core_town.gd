@@ -363,7 +363,7 @@ func _place_guns() -> void:
 		extra.queue_free()
 	for i in wished.size():
 		if i == _guns.size():
-			var turret: Turret = TowerPad.TURRET.instantiate()
+			var turret: Turret = load(TowerPad.TURRET).instantiate()
 			turret.name = "Gun%d" % i
 			turret.kind = wished[i][0]
 			turret.team = _core.team

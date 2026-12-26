@@ -33,6 +33,9 @@ static var map_style: int = StyleList.CHANGING
 static var difficulty: int = Difficulty.NORMAL
 ## Как подписать героя для товарищей. Пусто — «Игрок 1».
 static var nickname: String = ""
+## Выбранный боец и вид каждого, см. HeroSkins.pack. У каждого свои цвета.
+static var skin: int = HeroSkins.DEFAULT
+static var looks: Array[int] = []
 ## Адреса серверов, которые игрок добавил сам.
 static var servers: Array[String] = []
 ## Язык надписей: PhraseBook.RUSSIAN или PhraseBook.ENGLISH.
@@ -78,7 +81,24 @@ static func load_file() -> void:
 		Graphics.set_option(id, int(file.get_value("graphics", id, Graphics.values[id])))
 	if bool(file.get_value("graphics", "toaster", Toaster.is_needed())):
 		Graphics.set_level(Graphics.TOASTER)
+	skin = clampi(int(file.get_value(SECTION, "skin", skin)), 0, HeroSkins.LIST.size() - 1)
+	var saved_looks: Variant = file.get_value(SECTION, "looks", [])
+	looks.clear()
+	for i in HeroSkins.LIST.size():
+		var look: int = int(saved_looks[i]) if saved_looks is Array and i < saved_looks.size() else -1
+		looks.append(HeroSkins.clean(look & ~7 | i) if look >= 0 else -1)
 	nickname = Nickname.clean(str(file.get_value(SECTION, "nickname", nickname)))
+
+
+## Как выглядит боец с этим номером. Минус один в списке — игрок его не менял.
+static func get_look(index: int = skin) -> int:
+	return looks[index] if index < looks.size() and looks[index] >= 0 else HeroSkins.get_default(index)
+
+
+static func set_look(index: int, look: int) -> void:
+	while looks.size() < HeroSkins.LIST.size():
+		looks.append(-1)
+	looks[index] = look
 
 
 static func save_file() -> void:
@@ -100,6 +120,8 @@ static func save_file() -> void:
 	file.set_value(SECTION, "difficulty", difficulty)
 	file.set_value(SECTION, "style", map_style)
 	file.set_value(SECTION, "nickname", nickname)
+	file.set_value(SECTION, "skin", skin)
+	file.set_value(SECTION, "looks", looks)
 	file.set_value(SECTION, "language", language)
 	file.set_value("graphics", "set", 2)
 	file.set_value("graphics", "toaster", Toaster.is_on)

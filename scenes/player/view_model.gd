@@ -76,6 +76,16 @@ var _was_on_floor: bool = true
 var _lean: float = 0.0
 ## Насколько пушка тяжёлая, от 0 до 1: тяжёлая возвращается медленнее.
 var _heft: float = 0.0
+## Чьи руки держат пушку (HeroSkins) и цвет команды.
+var _look: int = 0
+var _team_color := Color.TRANSPARENT
+
+
+func set_look(value: int, team_color: Color) -> void:
+	_look = value
+	_team_color = team_color
+	if _weapon:
+		set_weapon(_weapon)
 
 
 func set_weapon(weapon: WeaponData) -> void:
@@ -100,6 +110,7 @@ func set_weapon(weapon: WeaponData) -> void:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(i, _get_near_material(mesh.mesh.surface_get_material(i), weapon.paint if _model.is_ancestor_of(mesh) else 0))
+	HeroSkins.dress_arms(_arms, _look, FOV, _team_color)
 	_add_mark()
 	# Новая пушка поднимается снизу.
 	_switch = 1.0

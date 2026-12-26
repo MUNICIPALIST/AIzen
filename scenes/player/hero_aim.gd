@@ -29,6 +29,9 @@ class Arm:
 	var upper: int
 	var lower: int
 	var hand: int
+	## Лишние суставы робота между локтем и кистью. У людей предплечье цельное,
+	## поэтому под костюмом их держим прямыми.
+	var links: Dictionary[int, Quaternion] = {}
 	## Кисть относительно пушки.
 	var hold: Transform3D
 	## Кости ладони и пальцев и их согнутое положение.
@@ -64,9 +67,20 @@ var _scale: float = 1.0
 
 
 func _ready() -> void:
+	measure()
+
+
+## Запоминает длину рук и хватку. Зовём заново, когда боец сменил костюм:
+## суставы у него на других местах.
+func measure() -> void:
+	if not is_node_ready() and _skeleton == null:
+		return
 	_right = _create_arm("R")
 	_left = _create_arm("L")
 	_shoulder = _skeleton.get_bone_global_pose(_right.upper).origin
+	var mount: Node = _skeleton.get_node_or_null("WeaponMount")
+	for model: Node3D in mount.get_children() if mount else []:
+		model.transform = get_gun_in_hand()
 
 
 ## Выстрел толкает пушку, а она — плечо. strength: 0.5 — бластер, 2 — снайперка.
@@ -128,6 +142,8 @@ func _get_gun_pose() -> Transform3D:
 
 ## Сгибает руку так, чтобы кисть оказалась в нужном месте. pole — куда локоть.
 func _reach(arm: Arm, target: Transform3D, pole: Vector3) -> void:
+	for link: int in arm.links:
+		_skeleton.set_bone_pose_rotation(link, arm.links[link])
 	var start: Vector3 = _skeleton.get_bone_global_pose(arm.upper).origin
 	var elbow: Vector3 = _skeleton.get_bone_global_pose(arm.lower).origin
 	var hand: Vector3 = _skeleton.get_bone_global_pose(arm.hand).origin
@@ -166,6 +182,13 @@ func _create_arm(side: String) -> Arm:
 	arm.hand = _skeleton.find_bone("hand." + side)
 	var hand: Transform3D = _get_place("hand." + side)
 	_scale = hand.basis.get_scale().x
+	if _skeleton.has_node(HeroSkins.SUIT):
+		var link: int = _skeleton.get_bone_parent(arm.hand)
+		while link != arm.lower:
+			var parent: int = _skeleton.get_bone_parent(link)
+			var turn: Transform3D = _get_place(_skeleton.get_bone_name(parent)).affine_inverse() * _get_place(_skeleton.get_bone_name(link))
+			arm.links[link] = turn.basis.orthonormalized().get_rotation_quaternion()
+			link = parent
 	var knuckle: Vector3 = _get_place("f_middle.01." + side).origin
 	var palm: Vector3 = _get_place("palm." + side).origin
 	var on_gun: Transform3D

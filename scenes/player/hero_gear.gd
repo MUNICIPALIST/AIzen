@@ -99,6 +99,22 @@ static func unpack_levels(value: int) -> Dictionary[String, int]:
 
 ## Надевает детали нужных ступеней и снимает лишние.
 static func wear(skeleton: Skeleton3D, levels: Dictionary[String, int]) -> void:
+	var suit: Node = skeleton.get_node_or_null(HeroSkins.SUIT)
+	var who: String = suit.get_meta("file") if suit else ""
+	if skeleton.get_meta("gear_for", who) != who:
+		# Детали подогнаны под прежний костюм: снимаем все и надеваем заново.
+		for mount: Node in skeleton.get_children():
+			if mount.name.begins_with("Gear_"):
+				mount.name = "Old"
+				mount.queue_free()
+	skeleton.set_meta("gear_for", who)
+	if suit:
+		# Детали брони сделаны под большого робота и на человеке висят в воздухе.
+		# Костюм показывает покупки сам: плёнкой, кольцами на сапогах и светом.
+		for item: String in ["armor", "speed", "regen"]:
+			suit.get_meta("material").set_shader_parameter(item, float(levels.get(item, 0)))
+		_wear_jetpack(skeleton, levels.get("jetpack", 0) > 0)
+		return
 	var parts: Node = null
 	for part: String in PLACES:
 		var place: Array = PLACES[part]
@@ -174,7 +190,9 @@ static func _attach(skeleton: Skeleton3D, part: String, bone: String, source: Me
 
 
 static func get_bind_pose(skeleton: Skeleton3D, bone: String) -> Transform3D:
-	for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+	# Костюм бойца важнее спрятанного под ним робота.
+	var suit: Node = skeleton.get_node_or_null(HeroSkins.SUIT)
+	for mesh: MeshInstance3D in [suit] if suit else skeleton.find_children("*", "MeshInstance3D", true, false):
 		if mesh.skin == null:
 			continue
 		var skin: Skin = mesh.skin

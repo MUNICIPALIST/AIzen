@@ -291,6 +291,7 @@ func _open_stages() -> void:
 	aim.name = "Aim"
 	aim.weight = 1.0
 	_doll.add_child(aim)
+	HeroSkins.dress(_doll, _hero.look if _hero else GameSettings.get_look())
 	var player: AnimationPlayer = model.get_node("AnimationPlayer")
 	player.get_animation("Idlecombat").loop_mode = Animation.LOOP_LINEAR
 	player.play("Idlecombat")

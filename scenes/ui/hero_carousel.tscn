@@ -1,0 +1,116 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/hero_carousel.gd" id="1"]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.018, 0.024, 0.036, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.55, 0.66, 0.9, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 3
+tonemap_white = 4.0
+glow_enabled = true
+glow_intensity = 0.5
+glow_bloom = 0.03
+fog_enabled = true
+fog_light_color = Color(0.03, 0.045, 0.07, 1)
+fog_density = 0.0
+fog_mode = 1
+fog_depth_begin = 5.6
+fog_depth_end = 9.5
+fog_sky_affect = 0.0
+
+[sub_resource type="CylinderMesh" id="floor"]
+top_radius = 9.0
+bottom_radius = 9.0
+height = 0.1
+radial_segments = 96
+
+[sub_resource type="StandardMaterial3D" id="floor_mat"]
+albedo_color = Color(0.05, 0.058, 0.072, 1)
+metallic = 0.1
+roughness = 0.6
+
+[sub_resource type="CylinderMesh" id="stand"]
+top_radius = 0.78
+bottom_radius = 0.86
+height = 0.08
+radial_segments = 64
+
+[sub_resource type="StandardMaterial3D" id="stand_mat"]
+albedo_color = Color(0.09, 0.1, 0.12, 1)
+metallic = 0.7
+roughness = 0.35
+
+[sub_resource type="TorusMesh" id="ring"]
+inner_radius = 0.79
+outer_radius = 0.83
+rings = 96
+ring_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="ring_mat"]
+resource_local_to_scene = true
+albedo_color = Color(0, 0, 0, 1)
+emission_enabled = true
+emission = Color(0.1, 0.7, 1, 1)
+emission_energy_multiplier = 2.2
+
+[node name="HeroCarousel" type="SubViewport"]
+own_world_3d = true
+msaa_3d = 2
+size = Vector2i(1280, 720)
+render_target_update_mode = 2
+script = ExtResource("1")
+
+[node name="Camera" type="Camera3D" parent="."]
+physics_interpolation_mode = 2
+position = Vector3(0, 1.1, 4.7)
+rotation_degrees = Vector3(-3, 0, 0)
+h_offset = 0.1
+v_offset = -0.2
+fov = 31.0
+near = 0.05
+environment = SubResource("env")
+
+[node name="Key" type="SpotLight3D" parent="."]
+position = Vector3(2.2, 3.6, 3.4)
+rotation_degrees = Vector3(-37, 33, 0)
+light_color = Color(1, 0.94, 0.86, 1)
+light_energy = 17.0
+spot_range = 9.0
+spot_angle = 19.0
+spot_angle_attenuation = 0.6
+shadow_enabled = true
+
+[node name="Fill" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-20, -50, 0)
+light_color = Color(0.6, 0.76, 1, 1)
+light_energy = 0.3
+light_specular = 0.0
+
+[node name="Rim" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-24, -155, 0)
+light_color = Color(0.6, 0.8, 1, 1)
+light_energy = 1.1
+light_specular = 0.12
+
+[node name="Back" type="OmniLight3D" parent="."]
+position = Vector3(-1.1, 1.7, -1.2)
+light_energy = 3.0
+omni_range = 4.0
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.13, -2.5)
+mesh = SubResource("floor")
+material_override = SubResource("floor_mat")
+
+[node name="Stand" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.04, 0)
+mesh = SubResource("stand")
+material_override = SubResource("stand_mat")
+
+[node name="Ring" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.02, 0)
+mesh = SubResource("ring")
+material_override = SubResource("ring_mat")

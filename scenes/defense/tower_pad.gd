@@ -3,8 +3,8 @@ extends Marker3D
 ## Башня вместе с основанием. Появляется там, где её поставил командир.
 ## Создаёт и убирает её DefenseWaves, сразу у всех игроков.
 
-const TURRET: PackedScene = preload("res://scenes/defense/turret.tscn")
 ## Не preload: сцены ссылаются друг на друга по кругу, и он иногда даёт пустую.
+const TURRET: String = "res://scenes/defense/turret.tscn"
 const WRECK: String = "res://scenes/enemies/robot_wreck.tscn"
 ## Высота основания: роботы на него не заходят.
 const HEIGHT: float = 0.4
@@ -20,7 +20,7 @@ func _ready() -> void:
 
 
 func build(kind: Turret.Kind, team: int = Team.BLUE) -> Turret:
-	turret = TURRET.instantiate()
+	turret = load(TURRET).instantiate()
 	turret.name = "Turret"
 	turret.kind = kind
 	turret.team = team

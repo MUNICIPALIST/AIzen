@@ -123,6 +123,10 @@ const MOVE_SHIFT: int = 6
 const GEAR_SHIFT: int = 9
 ## Снаряжение занимает 29 бит, дальше — «сопла джетпака горят».
 const GEAR_MASK: int = 0x1FFFFFFF
+## Вид бойца (HeroSkins) едет в старших разрядах. Прежние версии игры их
+## не замечают, поэтому сетевые правила остались прежними.
+const LOOK_SHIFT: int = 41
+const LOOK_MASK: int = (1 << HeroSkins.BITS) - 1
 const FLAG_JET: int = 1 << 40
 
 ## Чем ранили: от выстрелов и от ударов вблизи защищают разные навыки.
@@ -140,6 +144,9 @@ var slot: int = 0
 var nickname: String = ""
 ## За кого играет, см. Team.
 var team: int = Team.BLUE
+## Кто из бойцов и как раскрашен, см. HeroSkins.pack. Ноль — прежний робот:
+## таким видно игрока со старой версией игры.
+var look: int = 0
 ## Этим героем управляют на этом компьютере.
 var is_local: bool = true
 
@@ -244,7 +251,10 @@ var _burst_left: int = 0
 ## Вызывается один раз, когда герой появился в игре.
 func _ready() -> void:
 	is_local = not Network.is_online() or peer_id == multiplayer.get_unique_id()
+	HeroSkins.is_enabled = Network.mode != Network.Mode.SERVER
 	PARTS.apply($Visual/Model)
+	if is_local:
+		look = GameSettings.get_look()
 	_pointer.hide()
 	_spawn_transform = global_transform
 	# У каждого героя своя форма тела: иначе присели бы сразу все.
@@ -265,6 +275,7 @@ func _ready() -> void:
 	_blaster.hit_confirmed.connect(hit_confirmed.emit)
 	_blaster.boons = boons
 	_blaster.attack_landed.connect(_drain_life)
+	_view_model.set_look(look, _get_team_color())
 	_view_model.set_weapon(_blaster.weapon)
 	gun.set_weapon(_blaster.weapon)
 	_animation.set_weapon(_blaster.weapon)
@@ -553,6 +564,9 @@ func _follow_network(delta: float) -> void:
 	if gear != _gear:
 		_apply_gear(gear)
 	jet.is_burning = bool(_motion.net_flags & FLAG_JET)
+	var seen: int = _motion.net_flags >> LOOK_SHIFT & LOOK_MASK
+	if seen != look and _motion.net_flags != 0:
+		set_look(seen)
 	_animation.update(local_velocity, on_floor, in_combat, _motion.net_pitch, delta, is_crouching, is_prone, _get_grip())
 	_sounds.update(velocity, on_floor)
 
@@ -576,6 +590,7 @@ func _publish() -> void:
 	flags |= _gear << GEAR_SHIFT
 	if jet.is_burning:
 		flags |= FLAG_JET
+	flags |= look << LOOK_SHIFT
 	_motion.publish(self, _visual.rotation.y, _spring_arm.rotation.x, flags)
 
 
@@ -1439,6 +1454,21 @@ func _update_label() -> void:
 	_name_label.visible = not (is_local or _is_foe())
 
 
+## Боец сменил вид: по сети он приходит с первым сообщением о герое.
+func set_look(value: int) -> void:
+	look = HeroSkins.clean(value)
+	paint_armor($Visual/Model)
+	_animation.wear(HeroGear.unpack_levels(_gear))
+	var pack: Node3D = _animation.hero_aim.get_skeleton().get_node_or_null("Gear_jetpack/Jetpack")
+	if pack:
+		jet.attach_flames(pack)
+	_view_model.set_look(look, _get_team_color())
+	if is_local:
+		_apply_view()
+	if is_hidden:
+		set_hidden(true)
+
+
 ## Красит броню в цвет игрока и подписывает товарищей.
 func _apply_slot_look() -> void:
 	_update_label()
@@ -1451,6 +1481,8 @@ func _apply_slot_look() -> void:
 
 ## Красит броню любой фигуры этого героя: его самого и водителя на ховербайке.
 func paint_armor(model: Node3D) -> void:
+	var skeleton: Skeleton3D = model.get_node("Robot_Skeleton/Skeleton3D")
+	HeroSkins.dress(skeleton, look, _get_team_color())
 	if slot == 0 and not Network.is_bases:
 		return
 	var armor: StandardMaterial3D = ARMOR.duplicate()
@@ -1459,6 +1491,11 @@ func paint_armor(model: Node3D) -> void:
 		for i in mesh.mesh.get_surface_count():
 			if mesh.mesh.surface_get_material(i) == ARMOR:
 				mesh.set_surface_override_material(i, armor)
+
+
+## Цвет команды для костюма. Прозрачный — команд нет.
+func _get_team_color() -> Color:
+	return get_color() if Network.is_bases else Color.TRANSPARENT
 
 
 ## Цвет героя: в «Двух базах» — цвет команды.

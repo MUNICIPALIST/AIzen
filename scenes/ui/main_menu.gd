@@ -78,6 +78,9 @@ func _ready() -> void:
 	%ProgressButton.pressed.connect(%ProgressPanel.open)
 	%ProgressPanel.closed.connect(_show_progress)
 	%BestiaryButton.pressed.connect(%BestiaryPanel.open)
+	%HeroButton.pressed.connect(%HeroPanel.open)
+	%HeroPanel.closed.connect(_show_hero)
+	_show_hero()
 	_show_progress()
 	_skip_button.pressed.connect(_skip_update)
 	_add_levels()
@@ -208,6 +211,12 @@ func _show_progress() -> void:
 	%ProgressButton.text = "Уровень %d · %s\nЗадания дня: %d из %d" % [Progress.get_level(), Progress.get_title(), Progress.get_done_quests(), Progress.QUESTS_PER_DAY]
 	%LevelBar.max_value = Progress.get_need(Progress.get_level())
 	%LevelBar.value = Progress.get_level_xp()
+
+
+## Кем играем: видно сразу, нажатие открывает карусель.
+func _show_hero() -> void:
+	var row: Dictionary = HeroSkins.LIST[GameSettings.skin]
+	%HeroButton.text = "Боец: %s\n%s" % [row.title, row.role]
 
 
 func _is_versus(card: Button) -> bool:
