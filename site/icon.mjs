@@ -12,7 +12,7 @@ writeFileSync('../icon.png', await draw(icon, 512));
 writeFileSync('public/favicon.png', await draw(mark(96, 1.75), 64));
 writeFileSync('public/apple-touch-icon.png', await draw(mark(0, 1.42), 180));
 writeFileSync('src/assets/wordmark.svg', word);
-const logo = await sharp(word, { density: 144 }).resize(560).png().toBuffer();
+const logo = await sharp(word, { density: 144 }).resize(760).png().toBuffer();
 await sharp({ create: { width: 1920, height: 1080, channels: 3, background: '#0a0a0b' } })
   .composite([{ input: logo }]).png().toFile(brand + 'splash.png');
 const sizes = [16, 24, 32, 48, 64, 128, 256];

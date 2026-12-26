@@ -3,11 +3,11 @@ export type Lang = 'en' | 'ru';
 
 /** Версия и размер на случай, если latest.json не ответит. Свежие числа страница берёт сама. */
 export const RELEASE = { version: '0.27.0', size: 570 };
-export const DOWNLOAD = '/AIzen.zip';
+export const DOWNLOAD = '/GrimSpire.zip';
 export const REPO = 'https://github.com/MUNICIPALIST/AIzen';
 
 const en = {
-  title: 'AIzen: a shooter and tower defence in one',
+  title: 'GrimSpire: a shooter and tower defence in one',
   description: 'Fight in third or first person, build towers from orbit, hold the base alone or with three friends. Free for Windows.',
   nav: { game: 'The game', fighters: 'Fighters', shots: 'Screenshots', updates: 'Updates', start: 'How to play' },
   menu: 'Menu',
@@ -16,7 +16,7 @@ const en = {
   meta: 'Version {v}, {s} MB. Free.',
   hero: {
     head: 'Hold the base. On\u00a0foot and from\u00a0orbit.',
-    text: 'AIzen is a sci-fi shooter mixed with tower defence. Take a blaster and meet the wave yourself, then rise above the map and build the towers that hold the rest. Alone or with up to three friends online.',
+    text: 'GrimSpire is a sci-fi shooter mixed with tower defence. Take a blaster and meet the wave yourself, then rise above the map and build the towers that hold the rest. Alone or with up to three friends online.',
     worlds: 'Same spot, six worlds. Pick one, or let it change mid-battle.',
   },
   worlds: { snow: 'Snow base', base: 'Military base', desert: 'Red desert', forest: 'Forest', volcano: 'Volcano', alien: 'Alien planet' },
@@ -93,7 +93,7 @@ const en = {
     head: 'How to play',
     steps: [
       ['Download and unpack', 'It is a normal ZIP archive. Put the folder anywhere, no installation needed.'],
-      ['Run AIzen.exe', 'Windows may say the publisher is unknown, because the game has no paid signature. Click “More info”, then “Run anyway”.'],
+      ['Run GrimSpire.exe', 'Windows may say the publisher is unknown, because the game has no paid signature. Click “More info”, then “Run anyway”.'],
       ['Pick a mode', '“Play solo” starts at once. To play with friends, open “Servers” and join the same one.'],
     ],
     keys: 'Main keys',
@@ -102,7 +102,7 @@ const en = {
     phone: 'The game runs on Windows computers. On a phone, save this page and open it on your PC.',
   },
   footer: {
-    made: 'AIzen is a free game in development, made with Godot.',
+    made: 'GrimSpire is a free game in development, made with Godot.',
     code: 'Source code on GitHub',
     credits: 'Credits',
     creditText: 'Robot, original hero, part of the scenery and sounds: © 2018 Juan Linietsky, Fernando Miguel Calabró, {tps}, {cc}, modified. Some enemy models: Quaternius. Rocks and materials: Poly Haven. Music: “Hunter-class Lifeform” by Vitalezzz. Font: Sofia Sans, OFL.',
@@ -111,7 +111,7 @@ const en = {
 };
 
 const ru: typeof en = {
-  title: 'AIzen: шутер и оборона башнями в одной игре',
+  title: 'GrimSpire: шутер и оборона башнями в одной игре',
   description: 'Сражайся от третьего или первого лица, строй башни с орбиты, держи базу один или с тремя друзьями. Бесплатно, для Windows.',
   nav: { game: 'Игра', fighters: 'Бойцы', shots: 'Скриншоты', updates: 'Обновления', start: 'Как играть' },
   menu: 'Меню',
@@ -120,7 +120,7 @@ const ru: typeof en = {
   meta: 'Версия {v}, {s} МБ. Бесплатно.',
   hero: {
     head: 'Держи базу. С\u00a0земли и\u00a0с\u00a0орбиты.',
-    text: 'AIzen — фантастический шутер с обороной башнями. Возьми бластер и встреть волну сам, а потом поднимись над картой и построй башни, которые удержат остальных. Один или с друзьями по сети, до четырёх игроков.',
+    text: 'GrimSpire — фантастический шутер с обороной башнями. Возьми бластер и встреть волну сам, а потом поднимись над картой и построй башни, которые удержат остальных. Один или с друзьями по сети, до четырёх игроков.',
     worlds: 'Одно место, шесть миров. Выбери свой или пусть меняется прямо в бою.',
   },
   worlds: { snow: 'Снежная база', base: 'Военная база', desert: 'Красная пустыня', forest: 'Лес', volcano: 'Вулкан', alien: 'Чужая планета' },
@@ -197,7 +197,7 @@ const ru: typeof en = {
     head: 'Как играть',
     steps: [
       ['Скачай и распакуй', 'Это обычный архив ZIP. Папку положи куда угодно, устанавливать ничего не нужно.'],
-      ['Запусти AIzen.exe', 'Windows может сказать, что издатель неизвестен: у игры нет платной подписи. Нажми «Подробнее», затем «Выполнить в любом случае».'],
+      ['Запусти GrimSpire.exe', 'Windows может сказать, что издатель неизвестен: у игры нет платной подписи. Нажми «Подробнее», затем «Выполнить в любом случае».'],
       ['Выбери режим', '«Играть одному» начинает сразу. Чтобы играть с друзьями, откройте «Серверы» и зайдите на один и тот же.'],
     ],
     keys: 'Главные клавиши',
@@ -206,7 +206,7 @@ const ru: typeof en = {
     phone: 'Игра работает на компьютере с Windows. С телефона сохрани эту страницу и открой её на компьютере.',
   },
   footer: {
-    made: 'AIzen — бесплатная игра в разработке, сделана на Godot.',
+    made: 'GrimSpire — бесплатная игра в разработке, сделана на Godot.',
     code: 'Исходный код на GitHub',
     credits: 'Авторы',
     creditText: 'Робот, первый герой, часть окружения и звуков: © 2018 Juan Linietsky, Fernando Miguel Calabró, {tps}, {cc}, с изменениями. Часть врагов: Quaternius. Камни и материалы: Poly Haven. Музыка: «Hunter-class Lifeform», автор Vitalezzz. Шрифт: Sofia Sans, OFL.',

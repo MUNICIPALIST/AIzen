@@ -68,7 +68,7 @@ func _collect() -> void:
 	_left.clear()
 	_right.clear()
 	var view: RID = get_window().get_viewport_rid()
-	_add(_left, "AIzen %s" % Network.get_version(), TITLE)
+	_add(_left, "GrimSpire %s" % Network.get_version(), TITLE)
 	_add(_left, tr("%d FPS, худший 1%%: %d") % [Engine.get_frames_per_second(), get_low_fps()])
 	_add(_left, tr("Кадр: процессор %.1f мс, видеокарта %.1f мс") % [
 		RenderingServer.viewport_get_measured_render_time_cpu(view) + RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(view)])

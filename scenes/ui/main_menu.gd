@@ -273,7 +273,7 @@ func _join(address: String, port: int, kind: String, team: int) -> void:
 	_open(Network.Mode.CLIENT)
 
 
-## Ключи пишутся после «--», например: AIzen.exe --headless -- --server --port=7777
+## Ключи пишутся после «--», например: GrimSpire.exe --headless -- --server --port=7777
 func _read_arguments() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
 	# Старые волны на арене по сети: ключ нужен и серверу, и игрокам.

@@ -63,7 +63,7 @@ def sign(text):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Выпуск новой версии AIzen")
+    parser = argparse.ArgumentParser(description="Выпуск новой версии GrimSpire")
     parser.add_argument("--server", action="store_true", help="обновить и игровой сервер")
     parser.add_argument("--local", metavar="D", help="ничего не выкладывать, положить файлы в папку D")
     options = parser.parse_args()
@@ -87,7 +87,7 @@ def main():
 
         out = work / "out"
         out.mkdir()
-        exe = work / "AIzen.exe"
+        exe = work / "GrimSpire.exe"
         godot(project, "--export-release", "Windows", exe)
         # Битую сборку выкладывать нельзя: у игроков она встанет вместо рабочей.
         check = subprocess.run([str(exe), "--headless", "--quit-after", "60", "--", "--updated"],
@@ -96,15 +96,15 @@ def main():
             sys.exit("Собранная игра не запускается, ничего не выложено.")
         game = exe.read_bytes()
         packed = gzip.compress(game, 6)
-        name = f"AIzen-{version}.gz"
+        name = f"GrimSpire-{version}.gz"
         (out / name).write_bytes(packed)
         info = json.dumps({"version": version, "file": name, "size": len(packed),
                            "sha256": hashlib.sha256(packed).hexdigest(), "game_size": len(game)})
         (out / "latest.json").write_text(json.dumps({"info": info, "signature": sign(info)}), "utf-8")
         # Архив для нового игрока: его скачивают один раз.
-        with zipfile.ZipFile(out / "AIzen.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-            z.write(exe, "AIzen/AIzen.exe")
-            z.write(project / "CREDITS.md", "AIzen/CREDITS.md")
+        with zipfile.ZipFile(out / "GrimSpire.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+            z.write(exe, "GrimSpire/GrimSpire.exe")
+            z.write(project / "CREDITS.md", "GrimSpire/CREDITS.md")
 
         if options.local:
             shutil.copytree(out, options.local, dirs_exist_ok=True)
@@ -115,8 +115,10 @@ def main():
         ssh(f"mkdir -p {WEB_DIR}/new; rm -f {WEB_DIR}/new/*")
         upload(f"{WEB_DIR}/new", *sorted(out.iterdir()))
         # latest.json — последним: пока он старый, игроки не видят новую версию.
-        ssh(f"cd {WEB_DIR}; mv new/{name} new/AIzen.zip .; mv new/latest.json .; rmdir new\n"
-            f"ls -t AIzen-*.gz | tail -n +4 | xargs -r rm --")
+        ssh(f"cd {WEB_DIR}; mv new/{name} new/GrimSpire.zip .; mv new/latest.json .; rmdir new\n"
+            # Старая ссылка на скачивание должна работать и после смены названия.
+            "ln -sfn GrimSpire.zip AIzen.zip\n"
+            f"ls -t GrimSpire-*.gz AIzen-*.gz 2>/dev/null | tail -n +4 | xargs -r rm --")
 
         if options.server:
             server = work / "aizen-server.x86_64"

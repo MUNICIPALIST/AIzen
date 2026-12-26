@@ -1,7 +1,7 @@
 # Служба Ubuntu: держит игровой сервер запущенным.
 # Лежит на сервере в /etc/systemd/system/aizen-server.service
 [Unit]
-Description=AIzen game server
+Description=GrimSpire game server
 After=network-online.target
 Wants=network-online.target
 

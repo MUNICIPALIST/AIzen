@@ -90,7 +90,7 @@ func _show_logo() -> void:
 	set_process(false)
 	_logo.show()
 	_logo.progress = 0.0
-	_logo.size = Vector2(458, 100)
+	_logo.size = Vector2(630, 84)
 	_logo.position = (size - _logo.size) * 0.5
 	_tween = create_tween()
 	_tween.tween_interval(0.15)

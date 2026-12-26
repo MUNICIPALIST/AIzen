@@ -65,7 +65,7 @@ viewer.addEventListener('touchend', (e) => {
 // Свежая версия и размер: после выпуска новой версии страницу пересобирать не нужно.
 (async () => {
   try {
-    const [info, zip] = await Promise.all([fetch('/latest.json'), fetch('/AIzen.zip', { method: 'HEAD' })]);
+    const [info, zip] = await Promise.all([fetch('/latest.json'), fetch('/GrimSpire.zip', { method: 'HEAD' })]);
     if (!info.ok || !zip.ok) return;
     const v = String(JSON.parse((await info.json()).info).version);
     const s = String(Math.round(Number(zip.headers.get('content-length')) / 1e6));
