@@ -68,7 +68,7 @@ kbd { font: 700 .92em/1 'Sofia Sans Variable', sans-serif; display: inline-block
 .views::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in oklab, var(--bg) 88%, transparent) 0, color-mix(in oklab, var(--bg) 62%, transparent) 38%, transparent 66%), linear-gradient(0deg, var(--bg) 0, transparent 34%); }
 .say { flex: 1; display: grid; align-content: center; gap: 24px; padding-block: 40px; }
 .say h1 { max-width: 7.4em; }
-.say .lead { max-width: 33em; font-size: 1.2rem; }
+.say .lead { max-width: min(33em, 56vw); font-size: 1.2rem; }
 .worlds { padding-bottom: 28px; }
 .worlds p { margin-bottom: 12px; }
 .worlds div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
@@ -192,7 +192,7 @@ footer .quiet { max-width: 62em; }
   .views img { object-position: 98% 50%; }
   .views::after { background: linear-gradient(0deg, var(--bg) 0, transparent 30%); }
   .say { padding-block: 6px 30px; gap: 18px; }
-  .say .lead { font-size: 1.125rem; }
+  .say .lead { max-width: none; font-size: 1.125rem; }
   .say .get, #start .get, .latest .get { width: 100%; text-align: center; }
   .worlds { padding-bottom: 0; }
   .worlds div { grid-template-columns: repeat(2, 1fr); gap: 4px 14px; }
