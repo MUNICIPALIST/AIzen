@@ -131,7 +131,7 @@ const TEXTS: Dictionary[String, String] = {
 	"Летающий враг": "Flying enemy",
 	"Великан или босс": "Giant or boss",
 	"Башня": "Turret",
-	"Машина": "Rover",
+	"Машина": "Vehicle",
 	"Задание": "Mission",
 	"Отсюда идёт волна": "Wave comes from here",
 	"Боец": "Unit",

@@ -99,7 +99,7 @@ func _draw() -> void:
 
 
 func _draw_cross(center: Vector2) -> void:
-	draw_circle(center, thickness, color)
+	QuickDraw.dot(self, center, thickness, color)
 	for direction: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		var start: Vector2 = center + direction * (gap + _spread)
 		var end: Vector2 = start + direction * line_length
@@ -110,8 +110,8 @@ func _draw_cross(center: Vector2) -> void:
 
 func _draw_reload(center: Vector2) -> void:
 	if _hero.gun.is_reloading():
-		draw_arc(center, 30.0, 0.0, TAU, 48, Color(0.0, 0.0, 0.0, 0.45), 5.0, true)
-		draw_arc(center, 30.0, -PI / 2.0, -PI / 2.0 + TAU * _hero.gun.get_reload_part(), 48, color, 3.0, true)
+		QuickDraw.arc(self, center, 30.0, 0.0, TAU, 48, Color(0.0, 0.0, 0.0, 0.45), 5.0)
+		QuickDraw.arc(self, center, 30.0, -PI / 2.0, -PI / 2.0 + TAU * _hero.gun.get_reload_part(), 48, color, 3.0)
 	elif _hero.gun.has_sway() and _hero.gun.breath < 1.0:
 		var bar := Rect2(center + Vector2(-60.0, 130.0), Vector2(120.0, 4.0))
 		draw_rect(bar, Color(0.0, 0.0, 0.0, 0.5))
@@ -125,9 +125,9 @@ func _draw_fuel(center: Vector2) -> void:
 	_fuel_alpha = move_toward(_fuel_alpha, 1.0 if _hero.jet.level > 0 and share < 0.99 else 0.0, 0.08)
 	if _fuel_alpha <= 0.0:
 		return
-	draw_arc(center, 46.0, -0.7, 0.7, 24, Color(0.0, 0.0, 0.0, 0.45 * _fuel_alpha), 6.0, true)
+	QuickDraw.arc(self, center, 46.0, -0.7, 0.7, 24, Color(0.0, 0.0, 0.0, 0.45 * _fuel_alpha), 6.0)
 	if share > 0.01:
-		draw_arc(center, 46.0, 0.7 - 1.4 * share, 0.7, 24, Color(1.0, 0.4, 0.2, _fuel_alpha) if share < 0.25 else Color(0.45, 0.8, 1.0, _fuel_alpha), 3.5, true)
+		QuickDraw.arc(self, center, 46.0, 0.7 - 1.4 * share, 0.7, 24, Color(1.0, 0.4, 0.2, _fuel_alpha) if share < 0.25 else Color(0.45, 0.8, 1.0, _fuel_alpha), 3.5)
 
 
 ## Дальномер: метры до того, что под прицелом.
@@ -152,7 +152,7 @@ func _draw_threat(center: Vector2, from: Vector3, part: float) -> void:
 	var angle: float = Vector2(look.x, look.z).angle_to(Vector2(way.x, way.z)) - PI / 2.0
 	var tint := Color(1.0, 0.16, 0.08, minf(part * 1.6, 1.0) * 0.85)
 	for i in 3:
-		draw_arc(center, 118.0 + i * 5.0, angle - 0.36 + i * 0.07, angle + 0.36 - i * 0.07, 20, Color(tint, tint.a * (1.0 - i * 0.3)), 5.0, true)
+		QuickDraw.arc(self, center, 118.0 + i * 5.0, angle - 0.36 + i * 0.07, angle + 0.36 - i * 0.07, 20, Color(tint, tint.a * (1.0 - i * 0.3)), 5.0)
 
 
 func _draw_hit(center: Vector2) -> void:
@@ -164,4 +164,4 @@ func _draw_hit(center: Vector2) -> void:
 		draw_line(from, to, Color(0, 0, 0, 0.5 * fade), thickness + 3.0)
 		draw_line(from, to, Color(_hit_color, fade), thickness + 0.5)
 	if _is_kill:
-		draw_arc(center, shift + 20.0 * _hit_size, 0.0, TAU, 48, Color(_hit_color, fade * 0.8), 2.0, true)
+		QuickDraw.arc(self, center, shift + 20.0 * _hit_size, 0.0, TAU, 48, Color(_hit_color, fade * 0.8), 2.0)

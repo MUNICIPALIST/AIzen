@@ -4751,19 +4751,19 @@ script = ExtResource("nav")
 
 [node name="Helicopter1" parent="." instance=ExtResource("v_helicopter")]
 position = Vector3(-49.99, 0.06, -14.33)
-rotation = Vector3(0, -4.9916, 0)
+rotation = Vector3(0, 0.2618, 0)
 
 [node name="Helicopter2" parent="." instance=ExtResource("v_helicopter")]
 position = Vector3(51.91, 0.06, 14.88)
-rotation = Vector3(0, -1.8500, 0)
+rotation = Vector3(0, 3.927, 0)
 
 [node name="Jet1" parent="." instance=ExtResource("v_jet")]
 position = Vector3(49.45, 0.06, -16.07)
-rotation = Vector3(0, -1.2566, 0)
+rotation = Vector3(0, 6.0214, 0)
 
 [node name="Jet2" parent="." instance=ExtResource("v_jet")]
 position = Vector3(-41.62, 0.06, 37.47)
-rotation = Vector3(0, -3.9794, 0)
+rotation = Vector3(0, 0.5236, 0)
 
 [node name="Tank1" parent="." instance=ExtResource("v_tank")]
 position = Vector3(-39.39, 0.06, -35.46)
@@ -4774,18 +4774,20 @@ position = Vector3(40.87, 0.06, 36.80)
 rotation = Vector3(0, -3.8746, 0)
 
 [node name="Hoverbike1" parent="." instance=ExtResource("v_hoverbike")]
-position = Vector3(-3.88, 0, -14.49)
-rotation = Vector3(0, -6.0214, 0)
+position = Vector3(-26.41, 0, -5.61)
+rotation = Vector3(0, 0.0, 0)
 
 [node name="Hoverbike2" parent="." instance=ExtResource("v_hoverbike")]
-position = Vector3(14.49, 0, -3.88)
-rotation = Vector3(0, -1.3090, 0)
+position = Vector3(2.72, 0, 25.86)
+rotation = Vector3(0, 4.9742, 0)
 
 [node name="Rover1" parent="." instance=ExtResource("rover")]
-transform = Transform3D(-0.96598, 0, -0.25862, 0, 1, 0, 0.25862, 0, -0.96598, 3.9, 0, 14.5)
+position = Vector3(3.9, 0, 14.5)
+rotation = Vector3(0, 6.0214, 0)
 
 [node name="Rover2" parent="." instance=ExtResource("rover")]
-transform = Transform3D(0.25785, 0, 0.96618, 0, 1, 0, -0.96618, 0, 0.25785, -14.5, 0, -3.9)
+position = Vector3(-14.5, 0, -3.9)
+rotation = Vector3(0, 4.9742, 0)
 
 [node name="WaveManager" type="Node3D" parent="." node_paths=PackedStringArray("core", "towers", "enemies") groups=["wave_manager"]]
 script = ExtResource("waves")

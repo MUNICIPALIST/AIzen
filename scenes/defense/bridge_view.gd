@@ -68,21 +68,21 @@ func _draw() -> void:
 
 func _draw_sight(middle: Vector2) -> void:
 	var color: Color = RED if bridge.is_overheated else BLUE.lerp(RED, _hit)
-	draw_circle(middle, 1.8, color)
-	draw_arc(middle, 26.0, 0.0, TAU, 48, Color(color, 0.55), 1.5, true)
+	QuickDraw.dot(self, middle, 1.8, color)
+	QuickDraw.arc(self, middle, 26.0, 0.0, TAU, 48, Color(color, 0.55), 1.5)
 	for i in 4:
 		var way: Vector2 = Vector2.RIGHT.rotated(PI / 2.0 * i)
 		draw_line(middle + way * 20.0, middle + way * (34.0 - _hit * 6.0), color, 2.0, true)
 	# Перегрев пушек — дуга справа, перезарядка ракет — слева.
-	draw_arc(middle, 46.0, -PI / 4.0, PI / 4.0, 24, Color(1, 1, 1, 0.14), 4.0, true)
+	QuickDraw.arc(self, middle, 46.0, -PI / 4.0, PI / 4.0, 24, Color(1, 1, 1, 0.14), 4.0)
 	if bridge.heat > 0.01:
-		draw_arc(middle, 46.0, PI / 4.0, PI / 4.0 - PI / 2.0 * minf(bridge.heat, 1.0), 24, RED if bridge.is_overheated else ORANGE, 4.0, true)
+		QuickDraw.arc(self, middle, 46.0, PI / 4.0, PI / 4.0 - PI / 2.0 * minf(bridge.heat, 1.0), 24, RED if bridge.is_overheated else ORANGE, 4.0)
 	var ready: float = 1.0 - bridge.waits.volley / float(BaseBridge.POWERS.volley[2])
-	draw_arc(middle, 46.0, PI * 0.75, PI * 1.25, 24, Color(1, 1, 1, 0.14), 4.0, true)
-	draw_arc(middle, 46.0, PI * 0.75, PI * 0.75 + PI / 2.0 * ready, 24, BLUE if ready >= 1.0 else DIM, 4.0, true)
+	QuickDraw.arc(self, middle, 46.0, PI * 0.75, PI * 1.25, 24, Color(1, 1, 1, 0.14), 4.0)
+	QuickDraw.arc(self, middle, 46.0, PI * 0.75, PI * 0.75 + PI / 2.0 * ready, 24, BLUE if ready >= 1.0 else DIM, 4.0)
 	if bridge.is_locking():
 		var reach: float = size.y * 0.5 * tan(deg_to_rad(BaseBridge.LOCK_ANGLE)) / tan(deg_to_rad(bridge.get_camera().fov * 0.5))
-		draw_arc(middle, reach, 0.0, TAU, 72, Color(ORANGE, 0.45), 1.5, true)
+		QuickDraw.arc(self, middle, reach, 0.0, TAU, 72, Color(ORANGE, 0.45), 1.5)
 		_write(middle - Vector2(0, reach + 10.0), tr("Захвачено: %d из %d") % [bridge.locks.size(), bridge.get_max_locks()], 15, ORANGE)
 	if bridge.is_overheated:
 		_write(middle + Vector2(0, -58), tr("ПЕРЕГРЕВ"), 15, RED)
@@ -104,7 +104,8 @@ func _draw_targets() -> void:
 		var reach: float = clampf(420.0 / maxf(far, 1.0), 7.0, 40.0) * (1.4 if is_locked else 1.0)
 		var color: Color = ORANGE if is_locked else RED if is_focus else Color(RED, 0.4)
 		var corners := PackedVector2Array([point + Vector2(0, -reach), point + Vector2(reach, 0), point + Vector2(0, reach), point + Vector2(-reach, 0), point + Vector2(0, -reach)])
-		draw_polyline(corners, color, 2.0 if is_locked or is_focus else 1.0, true)
+		for i in corners.size() - 1:
+			draw_line(corners[i], corners[i + 1], color, 2.0 if is_locked or is_focus else 1.0, true)
 		if is_locked or is_focus:
 			_write(point + Vector2(0, reach + 14.0), "%d" % roundi(far) + " " + tr("м"), 12, color)
 

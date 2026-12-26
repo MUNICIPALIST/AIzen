@@ -62,11 +62,14 @@ func _draw_names() -> void:
 			_write(to_map(building.global_position) + Vector2(0, 5), building.title, 13, Color(TEXT, 0.85))
 
 
-## Подписи великанов и товарищей поверх значков.
+## Подписи великанов, машин и товарищей поверх значков.
 func _draw_titles() -> void:
 	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
 		if robot.health.is_alive() and not robot.is_cloaked and robot.team != _team and robot.bounty >= GIANT_BOUNTY:
 			_write(to_map(robot.global_position) + Vector2(0, -17), _get_name(robot), 13, ENEMY)
+	for rover: Rover in get_tree().get_nodes_in_group("rovers"):
+		if rover.driver == 0 and not rover.is_broken:
+			_write(to_map(rover.global_position) + Vector2(0, 17), tr(rover.title), 11, Color(TEXT, 0.85))
 	for hero: Player in get_tree().get_nodes_in_group("player"):
 		if hero.health.is_alive() and not hero.is_local and hero.team == _team:
 			_write(to_map(hero.global_position) + Vector2(0, -14), hero.nickname, 13, hero.get_color())
@@ -115,17 +118,17 @@ func _draw_legend() -> void:
 			"Боец":
 				_draw_arrow(spot, Vector2.UP, 6.0, Color(0.8, 0.85, 0.9))
 			"Точка":
-				draw_circle(spot, 8.0, Outpost.NOBODY)
+				QuickDraw.dot(self, spot, 8.0, Outpost.NOBODY)
 			"Свой боец":
 				_draw_arrow(spot, Vector2.UP, 6.0, OWN)
 			"Летающий враг":
 				_draw_shape(spot, 6.0, 4, 0.0, FLYER)
 			"Великан или босс":
 				_draw_arrow(spot, Vector2.UP, 6.5, ENEMY)
-				draw_arc(spot, 10.0, 0.0, TAU, 24, ENEMY, 2.0, true)
+				QuickDraw.ring(self, spot, 10.0, ENEMY)
 			"Башня":
 				_draw_shape(spot, 7.0, 4, PI * 0.25, OWN)
-				draw_circle(spot, 2.5, EDGE)
+				QuickDraw.dot(self, spot, 2.5, EDGE)
 			"База":
 				_draw_shape(spot, 8.0, 6, 0.0, CORE)
 			"Машина":
@@ -133,8 +136,8 @@ func _draw_legend() -> void:
 			"Задание":
 				_draw_shape(spot, 7.0, 4, 0.0, Mission.COLOR)
 			"Отсюда идёт волна":
-				draw_circle(spot, 6.0, Color(ENEMY, 0.45))
-				draw_arc(spot, 8.0, 0.0, TAU, 24, ENEMY, 2.0, true)
+				QuickDraw.dot(self, spot, 6.0, Color(ENEMY, 0.45))
+				QuickDraw.ring(self, spot, 8.0, ENEMY)
 		_write_line(spot + Vector2(18, 5), tr(names[i]), TEXT)
 	_write_line(place + Vector2(14, 32 + names.size() * 25), tr("M — закрыть карту"), Color(TEXT, 0.6))
 

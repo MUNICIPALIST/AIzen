@@ -2758,23 +2758,23 @@ script = ExtResource("nav")
 
 [node name="Helicopter1" parent="." instance=ExtResource("v_helicopter")]
 position = Vector3(20.40, 0.06, -71.13)
-rotation = Vector3(0, -0.2793, 0)
+rotation = Vector3(0, 4.1888, 0)
 
 [node name="Helicopter2" parent="." instance=ExtResource("v_helicopter")]
 position = Vector3(71.13, 0.06, 20.40)
-rotation = Vector3(0, -1.8500, 0)
+rotation = Vector3(0, 0.0, 0)
 
 [node name="Helicopter3" parent="." instance=ExtResource("v_helicopter")]
 position = Vector3(-20.40, 0.06, 71.13)
-rotation = Vector3(0, -3.4208, 0)
+rotation = Vector3(0, 5.4978, 0)
 
 [node name="Helicopter4" parent="." instance=ExtResource("v_helicopter")]
 position = Vector3(-71.13, 0.06, -20.40)
-rotation = Vector3(0, -4.9916, 0)
+rotation = Vector3(0, 5.7596, 0)
 
 [node name="Tank1" parent="." instance=ExtResource("v_tank")]
 position = Vector3(42.28, 0.06, -28.52)
-rotation = Vector3(0, -2.5482, 0)
+rotation = Vector3(0, 0.2618, 0)
 
 [node name="Tank2" parent="." instance=ExtResource("v_tank")]
 position = Vector3(28.52, 0.06, 42.28)
@@ -2782,27 +2782,27 @@ rotation = Vector3(0, -4.1190, 0)
 
 [node name="Tank3" parent="." instance=ExtResource("v_tank")]
 position = Vector3(-42.28, 0.06, 28.52)
-rotation = Vector3(0, -5.6898, 0)
+rotation = Vector3(0, 1.8326, 0)
 
 [node name="Tank4" parent="." instance=ExtResource("v_tank")]
 position = Vector3(-28.52, 0.06, -42.28)
-rotation = Vector3(0, -7.2606, 0)
+rotation = Vector3(0, 0.2618, 0)
 
 [node name="Rover1" parent="." instance=ExtResource("rover")]
 position = Vector3(13, 0, 58)
-rotation = Vector3(0, 0, 0)
+rotation = Vector3(0, 5.7596, 0)
 
 [node name="Rover2" parent="." instance=ExtResource("rover")]
 position = Vector3(58, 0, -13)
-rotation = Vector3(0, 1.5708, 0)
+rotation = Vector3(0, 0.5236, 0)
 
 [node name="Rover3" parent="." instance=ExtResource("rover")]
 position = Vector3(-13, 0, -58)
-rotation = Vector3(0, 3.1416, 0)
+rotation = Vector3(0, 0.2618, 0)
 
 [node name="Rover4" parent="." instance=ExtResource("rover")]
 position = Vector3(-58, 0, 13)
-rotation = Vector3(0, 4.7124, 0)
+rotation = Vector3(0, 0.5236, 0)
 
 [node name="WaveManager" type="Node3D" parent="." node_paths=PackedStringArray("red_core", "more_cores", "posts", "core", "towers", "enemies") groups=["wave_manager"]]
 script = ExtResource("waves")

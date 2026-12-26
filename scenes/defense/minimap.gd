@@ -46,8 +46,8 @@ func _draw_beyond(place: Vector2, color: Color) -> void:
 	var way: Vector2 = place - frame.get_center()
 	var limit: float = frame.size.x * 0.5 - 4.0
 	place = frame.get_center() + way * limit / maxf(absf(way.x), absf(way.y))
-	draw_circle(place, 3.4, EDGE)
-	draw_circle(place, 2.4, Color(color, 0.8))
+	QuickDraw.dot(self, place, 3.4, EDGE)
+	QuickDraw.dot(self, place, 2.4, Color(color, 0.8))
 
 
 ## Где север: засечка на краю.

@@ -18,8 +18,8 @@ const WAVES_PER_STYLE: int = 2
 ## В «Двух базах» волн нет, там стиль меняется по времени.
 const SECONDS_PER_STYLE: float = 150.0
 ## С какой скоростью расходится круг, метров в секунду.
-const FRONT_SPEED: float = 26.0
-const FRONT_END: float = 205.0
+const FRONT_SPEED: float = 40.0
+const FRONT_END: float = 262.0
 const GROW_TIME: float = 1.1
 const KITS: Array[PackedScene] = [preload("res://assets/models/style/style_kit.glb"), preload("res://assets/models/style/style_kit2.glb")]
 const FOLIAGE: Shader = preload("res://scenes/defense/foliage.gdshader")

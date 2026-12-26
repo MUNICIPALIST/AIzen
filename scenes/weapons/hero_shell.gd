@@ -73,7 +73,8 @@ func _physics_process(delta: float) -> void:
 	var next: Vector3 = global_position + _velocity * delta
 	var hit: Dictionary = {}
 	if is_instance_valid(blaster) and blaster.is_inside_tree():
-		hit = blaster._cast_ray(global_position, next, exclude)
+		# Снаряд толстый: между ног врага он не пролетит, поэтому враги тут — коробки.
+		hit = Team.cast_ray(get_world_3d(), global_position, next, Blaster.HIT_LAYERS, exclude, blaster.team, false)
 	if hit:
 		_explode(hit.position + hit.normal * 0.08, hit)
 	elif _time > LIFE_TIME or next.y < -5.0:

@@ -52,5 +52,5 @@ func _draw_mark() -> void:
 	if not point.is_finite() or camera == null or camera.is_position_behind(point):
 		return
 	var place: Vector2 = get_global_transform().affine_inverse() * camera.unproject_position(point)
-	draw_arc(place, 13.0, 0.0, TAU, 28, Color(1.0, 0.75, 0.3, 0.9), 2.0, true)
-	draw_circle(place, 2.0, Color(1.0, 0.75, 0.3, 0.9))
+	QuickDraw.ring(self, place, 13.0, Color(1.0, 0.75, 0.3, 0.9))
+	QuickDraw.dot(self, place, 2.0, Color(1.0, 0.75, 0.3, 0.9))

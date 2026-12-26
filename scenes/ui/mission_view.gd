@@ -69,7 +69,7 @@ func _draw() -> void:
 	var fade: float = 0.9 if is_out else clampf(gap / 14.0, 0.25, 0.9)
 	var half: float = 8.0
 	var shape := PackedVector2Array([place + Vector2(0, -half), place + Vector2(half, 0), place + Vector2(0, half), place + Vector2(-half, 0)])
-	draw_colored_polygon(shape, Color(color, fade))
+	QuickDraw.fill(self, shape, Color(color, fade))
 	shape.append(shape[0])
 	draw_polyline(shape, Color(0, 0, 0, fade * 0.7), 1.5, true)
 	var font: Font = get_theme_default_font()

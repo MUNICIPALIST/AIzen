@@ -130,11 +130,11 @@ func _draw_portals() -> void:
 	for portal: EnemyPortal in get_tree().get_nodes_in_group("enemy_portals"):
 		var place: Vector2 = to_map(portal.global_position)
 		if not portal.is_open:
-			draw_arc(place, 5.0 * icon_size, 0.0, TAU, 20, Color(1, 1, 1, 0.35), 1.5, true)
+			QuickDraw.ring(self, place, 5.0 * icon_size, Color(1, 1, 1, 0.35))
 			continue
-		draw_circle(place, 5.0 * icon_size, Color(ENEMY, 0.45))
-		draw_arc(place, 6.0 * icon_size, 0.0, TAU, 24, ENEMY, 2.0, true)
-		draw_arc(place, (6.0 + beat * 10.0) * icon_size, 0.0, TAU, 24, Color(ENEMY, 1.0 - beat), 1.5, true)
+		QuickDraw.dot(self, place, 5.0 * icon_size, Color(ENEMY, 0.45))
+		QuickDraw.ring(self, place, 6.0 * icon_size, ENEMY)
+		QuickDraw.ring(self, place, (6.0 + beat * 10.0) * icon_size, Color(ENEMY, 1.0 - beat))
 
 
 ## На четырёх базах у каждой команды свой цвет, иначе — свои и чужие.
@@ -148,10 +148,10 @@ func get_team_color(team: int, foe: Color, own: Color) -> Color:
 func _draw_post(post: Outpost) -> void:
 	var place: Vector2 = to_map(post.global_position)
 	var reach: float = 8.0 * icon_size
-	draw_circle(place, reach + 2.0, EDGE)
-	draw_circle(place, reach, Color(post.get_color(), 0.75))
+	QuickDraw.dot(self, place, reach + 2.0, EDGE)
+	QuickDraw.dot(self, place, reach, Color(post.get_color(), 0.75))
 	if post.progress > 0.0 and post.taker >= 0:
-		draw_arc(place, reach + 3.0, -PI * 0.5, -PI * 0.5 + TAU * post.progress, 24, Team.COLORS[post.taker], 3.0, true)
+		QuickDraw.arc(self, place, reach + 3.0, -PI * 0.5, -PI * 0.5 + TAU * post.progress, 24, Team.COLORS[post.taker], 3.0)
 	var font: Font = get_theme_default_font()
 	draw_string(font, place + Vector2(-font.get_string_size(post.letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x * 0.5, 4.5), post.letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, EDGE)
 
@@ -165,9 +165,9 @@ func _draw_structure(structure: Structure) -> void:
 		_draw_shape(place, reach, 6, 0.0, get_team_color(structure.team, ENEMY, CORE))
 	else:
 		_draw_shape(place, reach, 4, PI * 0.25, color)
-		draw_circle(place, reach * 0.35, EDGE)
+		QuickDraw.dot(self, place, reach * 0.35, EDGE)
 	if fmod(_alerts.get(structure.get_instance_id(), 0.0), 0.4) > 0.2:
-		draw_arc(place, reach + 5.0, 0.0, TAU, 20, Color.RED, 2.5, true)
+		QuickDraw.ring(self, place, reach + 5.0, Color.RED)
 
 
 ## Наземный враг — стрелка туда, куда он идёт, летающий — ромб,
@@ -185,7 +185,7 @@ func _draw_robot(robot: Robot) -> void:
 	else:
 		_draw_arrow(place, _get_way(-robot.get_node("Visual").global_basis.z), reach, color)
 	if is_giant:
-		draw_arc(place, reach * 1.45, 0.0, TAU, 24, color, 2.0, true)
+		QuickDraw.ring(self, place, reach * 1.45, color)
 
 
 ## Враг за краем карты. Большой карте это не нужно.
@@ -207,7 +207,7 @@ func _draw_hero(hero: Player) -> void:
 		var way: Vector2 = _get_way(-hero.get_camera().global_basis.z)
 		# Светлый клин показывает, что герой сейчас видит.
 		var side: float = 34.0 * icon_size
-		draw_colored_polygon(PackedVector2Array([place, place + way.rotated(-0.6) * side, place + way * side * 1.12, place + way.rotated(0.6) * side]), Color(1, 1, 1, 0.13))
+		QuickDraw.fill(self, PackedVector2Array([place, place + way.rotated(-0.6) * side, place + way * side * 1.12, place + way.rotated(0.6) * side]), Color(1, 1, 1, 0.13))
 		_draw_arrow(place, way, 7.5 * icon_size, Color.WHITE)
 	else:
 		place = place.clamp(frame.position + Vector2.ONE * 6.0, frame.end - Vector2.ONE * 6.0)
@@ -220,7 +220,7 @@ func _draw_arrow(place: Vector2, way: Vector2, reach: float, color: Color) -> vo
 	var side: Vector2 = way.orthogonal()
 	for layer in 2:
 		var part: float = reach + (1.8 if layer == 0 else 0.0)
-		draw_colored_polygon(PackedVector2Array([place + way * part * 1.25, place - way * part + side * part * 0.9, place - way * part * 0.45, place - way * part - side * part * 0.9]), EDGE if layer == 0 else color)
+		QuickDraw.fill(self, PackedVector2Array([place + way * part * 1.25, place - way * part + side * part * 0.9, place - way * part * 0.45, place - way * part - side * part * 0.9]), EDGE if layer == 0 else color)
 
 
 func _draw_shape(place: Vector2, reach: float, corners: int, start: float, color: Color) -> void:
@@ -228,7 +228,7 @@ func _draw_shape(place: Vector2, reach: float, corners: int, start: float, color
 		var points := PackedVector2Array()
 		for i in corners:
 			points.append(place + Vector2.UP.rotated(start + TAU * i / corners) * (reach + (1.8 if layer == 0 else 0.0)))
-		draw_colored_polygon(points, EDGE if layer == 0 else color)
+		QuickDraw.fill(self, points, EDGE if layer == 0 else color)
 
 
 func _draw_box(place: Vector2, half: float, color: Color) -> void:
