@@ -5,10 +5,13 @@ uniform mat4 ruin_frame;
 uniform vec3 ruin_origin;
 uniform vec3 ruin_size = vec3(1.0);
 
+// На целых числах: процессор считает то же самое в BuildingRuin.is_hole,
+// чтобы пули пролетали ровно там, где видна дыра.
 float ruin_hash(vec3 p) {
-	p = fract(p * 0.3183099 + 0.1);
-	p *= 17.0;
-	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+	uvec3 cell = uvec3(ivec3(p));
+	uint n = cell.x * 73856093u ^ cell.y * 19349663u ^ cell.z * 83492791u;
+	n = (n ^ (n >> 13u)) * 1274126177u;
+	return float((n ^ (n >> 16u)) & 0xFFFFu) / 65535.0;
 }
 
 float ruin_noise(vec3 p) {

@@ -46,6 +46,7 @@ var _texture: ImageTexture3D
 
 func _init(owner: Building) -> void:
 	building = owner
+	building.get_node("Body").set_meta(Team.RUIN, self)
 	_split()
 	var props: CollisionShape3D = building.get_node_or_null("PropsBody/Shape")
 	if props:
@@ -214,6 +215,40 @@ func describe() -> Array:
 		elif pieces[i].stage == 2:
 			gone.append(i)
 	return [is_collapsed, cracked, gone]
+
+
+## Видна ли в этой точке дыра. Повторяет get_ruin из ruin.gdshaderinc:
+## меняешь там — меняй и здесь, иначе пули будут биться о воздух.
+func is_hole(point: Vector3) -> bool:
+	if _texture == null:
+		return false
+	var place: Vector3 = (building.to_local(point) - _origin) / CELL - Vector3.ONE * 0.5
+	var from := Vector3i(place.floor())
+	var part: Vector3 = place - Vector3(from)
+	var whole: float = 0.0
+	for i in 8:
+		var side := Vector3i(i & 1, i >> 1 & 1, i >> 2)
+		var cell: Vector3i = (from + side).clamp(Vector3i.ZERO, _cells - Vector3i.ONE)
+		var share: float = (part.x if side.x else 1.0 - part.x) * (part.y if side.y else 1.0 - part.y) * (part.z if side.z else 1.0 - part.z)
+		whole += _bytes[(cell.z * _cells.y + cell.y) * _cells.x + cell.x] / 255.0 * share
+	return whole > 0.01 and whole + (_noise(point * 3.1) * 0.65 + _noise(point * 9.0) * 0.35 - 0.5) * 0.42 > 0.5
+
+
+static func _noise(point: Vector3) -> float:
+	var from := Vector3i(point.floor())
+	var part: Vector3 = point - Vector3(from)
+	part = part * part * (Vector3.ONE * 3.0 - 2.0 * part)
+	var sum: float = 0.0
+	for i in 8:
+		var side := Vector3i(i & 1, i >> 1 & 1, i >> 2)
+		sum += _hash(from + side) * (part.x if side.x else 1.0 - part.x) * (part.y if side.y else 1.0 - part.y) * (part.z if side.z else 1.0 - part.z)
+	return sum
+
+
+static func _hash(cell: Vector3i) -> float:
+	var n: int = (cell.x * 73856093 ^ cell.y * 19349663 ^ cell.z * 83492791) & 0xFFFFFFFF
+	n = (n ^ n >> 13) * 1274126177 & 0xFFFFFFFF
+	return float((n ^ n >> 16) & 0xFFFF) / 65535.0
 
 
 func get_center(index: int) -> Vector3:

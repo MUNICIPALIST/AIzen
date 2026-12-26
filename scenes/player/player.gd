@@ -1230,7 +1230,7 @@ func _is_facing_wall() -> bool:
 		return false
 	var from: Vector3 = _get_face()
 	var query := PhysicsRayQueryParameters3D.create(from, from - _camera.global_basis.z * (WALL_FAR if is_gun_down else WALL_NEAR), 1, [get_rid()])
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	var hit: Dictionary = Team.look(get_world_3d(), query)
 	# Пол и подоконник не мешают: лёжа земля всегда рядом.
 	return not hit.is_empty() and hit.normal.y < 0.7
 

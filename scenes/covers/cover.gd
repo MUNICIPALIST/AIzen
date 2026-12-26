@@ -19,6 +19,9 @@ const RISE_TIME: float = 0.6
 var stage: int = 0
 var _left: float
 var _cracks: ShaderMaterial
+var _exact: Array[StaticBody3D] = []
+
+static var _faces: Dictionary[Mesh, Shape3D] = {}
 
 @onready var _model: Node3D = $Model
 
@@ -27,6 +30,16 @@ func _ready() -> void:
 	_left = toughness
 	if Network.is_host():
 		_wait_for_waves.call_deferred()
+	if Network.mode != Network.Mode.SERVER:
+		_add_exact()
+
+
+## Пули встречают саму модель: в амбразуру дота можно стрелять.
+func _add_exact() -> void:
+	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		if not _faces.has(mesh.mesh):
+			_faces[mesh.mesh] = mesh.mesh.create_trimesh_shape()
+		_exact.append(Team.add_exact(self, _faces[mesh.mesh], global_transform.affine_inverse() * mesh.global_transform))
 
 
 ## Менеджер волн появляется в уровне позже укрытий.
@@ -84,6 +97,8 @@ func set_stage(value: int) -> void:
 	for shape: Node in get_children():
 		if shape is CollisionShape3D:
 			shape.set_deferred("disabled", stage == 2)
+	for body: StaticBody3D in _exact:
+		body.collision_layer = 0 if stage == 2 else Team.EXACT_LAYER
 	if stage == 2:
 		remove_from_group("covers")
 	elif not is_in_group("covers"):

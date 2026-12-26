@@ -9,6 +9,17 @@ const NAMES: Array[String] = ["Синие", "Красные", "Зелёные", 
 const COLORS: Array[Color] = [Color(0.3, 0.7, 1.0), Color(1.0, 0.32, 0.22), Color(0.35, 0.95, 0.4), Color(1.0, 0.78, 0.2)]
 ## Одно попадание по герою отнимает не больше: у него всего 10 здоровья.
 const MAX_HERO_HIT: int = 5
+## Слой 7: точные формы зданий и укрытий, их замечают только лучи из look().
+const EXACT_LAYER: int = 64
+## Пометка тела, у которого есть точная форма.
+const COARSE: StringName = &"coarse"
+## Пометка здания: кто знает, где в нём дыры.
+const RUIN: StringName = &"ruin"
+## Сквозь сколько стен с дырами луч может пройти.
+const MAX_LAYERS: int = 40
+
+## Тело точной формы -> чьё оно.
+static var exact: Dictionary[RID, int] = {}
 
 
 ## На сколько повёрнута сторона команды вокруг середины карты.
@@ -39,15 +50,70 @@ static func get_local(tree: SceneTree) -> int:
 ## with_heroes: свои герои тоже не мешают.
 static func cast_ray(world: World3D, from: Vector3, to: Vector3, mask: int, exclude: Array[RID], team: int, with_heroes: bool = true) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(from, to, mask, exclude)
-	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
+	var hit: Dictionary = look(world, query)
 	if not Network.is_bases:
 		return _stop_at_dome(from, to, team, hit)
 	var skipped: Array[RID] = exclude.duplicate()
 	while hit and is_friend(hit.collider, team) and (with_heroes or not hit.collider is Player):
 		skipped.append(hit.rid)
 		query.exclude = skipped
-		hit = world.direct_space_state.intersect_ray(query)
+		hit = look(world, query)
 	return _stop_at_dome(from, to, team, hit)
+
+
+## Луч, который видит здания и укрытия так же, как их видит игрок: по самой
+## модели и с учётом рваных дыр. Герой и мобы ходят по грубым коробам, но пуля
+## в пустом окне об короб останавливаться не должна.
+## На сервере моделей нет, там остаются короба.
+static func look(world: World3D, query: PhysicsRayQueryParameters3D) -> Dictionary:
+	var space: PhysicsDirectSpaceState3D = world.direct_space_state
+	if not query.collision_mask & 1 or exact.is_empty():
+		return space.intersect_ray(query)
+	var ray := PhysicsRayQueryParameters3D.create(query.from, query.to, query.collision_mask | EXACT_LAYER, query.exclude)
+	var skipped: Array[RID] = query.exclude
+	var step: Vector3 = query.from.direction_to(query.to) * 0.02
+	var hit: Dictionary = {}
+	for i in MAX_LAYERS:
+		hit = space.intersect_ray(ray)
+		if not hit:
+			break
+		if hit.collider.has_meta(COARSE):
+			# Короб здания: дальше смотрим на саму модель.
+			skipped.append(hit.rid)
+			ray.exclude = skipped
+			continue
+		if not exact.has(hit.rid):
+			break
+		var owner: CollisionObject3D = instance_from_id(exact[hit.rid]) as CollisionObject3D
+		var ruin: Object = owner.get_meta(RUIN) if owner and owner.has_meta(RUIN) else null
+		if ruin and ruin.is_hole(hit.position):
+			ray.from = hit.position + step
+			if ray.from.distance_squared_to(query.from) >= query.to.distance_squared_to(query.from):
+				return {}
+			continue
+		# Урон получает само укрытие, а не его точная копия.
+		hit.collider = owner
+		hit.rid = owner.get_rid()
+		break
+	return hit
+
+
+## Точная форма предмета: только для лучей, ходить она не мешает.
+static func add_exact(owner: CollisionObject3D, faces: Shape3D, place: Transform3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "Exact"
+	body.collision_layer = EXACT_LAYER
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	shape.shape = faces
+	shape.transform = place
+	body.add_child(shape)
+	owner.add_child(body)
+	owner.set_meta(COARSE, true)
+	var id: RID = body.get_rid()
+	exact[id] = owner.get_instance_id()
+	body.tree_exiting.connect(func() -> void: exact.erase(id))
+	return body
 
 
 ## Чужой энергокупол по пути ближе всего остального? Тогда луч останавливает он.

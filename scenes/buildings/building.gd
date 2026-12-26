@@ -54,6 +54,7 @@ const PROPS_RANGE: float = 62.0
 @export var inner_light := Color(0.3, 0.33, 0.38)
 
 static var _materials: Dictionary[String, Material] = {}
+static var _faces: Dictionary[Mesh, Shape3D] = {}
 
 ## Столкновения на крыше: рухнуло здание — нет и их.
 var tops: Array[CollisionShape3D] = []
@@ -72,6 +73,8 @@ func _ready() -> void:
 			mesh.set_surface_override_material(i, get_paint(mesh, i))
 		if is_shell:
 			_make_top_solid(mesh)
+		if is_shell or mesh.name.begins_with("Props"):
+			Team.add_exact($Body, _get_faces(mesh.mesh), global_transform.affine_inverse() * mesh.global_transform)
 		if not is_shell:
 			mesh.visibility_range_end = PROPS_RANGE
 			mesh.visibility_range_end_margin = 4.0
@@ -86,6 +89,13 @@ func _ready() -> void:
 	# Отражениям отведено мало места: сторожкам на краю карты они не нужны.
 	if not String(name).begins_with("Far"):
 		_add_probe()
+
+
+## Одинаковые здания делят одну форму: считать её заново долго.
+func _get_faces(mesh: Mesh) -> Shape3D:
+	if not _faces.has(mesh):
+		_faces[mesh] = mesh.create_trimesh_shape()
+	return _faces[mesh]
 
 
 ## Всё, что стоит на крыше: вентиляция, будки, антенны. Стены сюда не входят,
@@ -119,7 +129,7 @@ func _make_solid(mesh: MeshInstance3D) -> void:
 	body.collision_mask = 0
 	var shape := CollisionShape3D.new()
 	shape.name = "Shape"
-	shape.shape = mesh.mesh.create_trimesh_shape()
+	shape.shape = _get_faces(mesh.mesh)
 	body.add_child(shape)
 	add_child(body)
 	body.global_transform = mesh.global_transform

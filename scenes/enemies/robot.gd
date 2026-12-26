@@ -923,7 +923,7 @@ func _can_see_player() -> bool:
 		var wall: Dictionary = Team.cast_ray(get_world_3d(), eyes, _target.get_aim_point(), 1, [], team)
 		return wall.is_empty()
 	var query := PhysicsRayQueryParameters3D.create(eyes, _target.get_aim_point(), SIGHT_LAYERS)
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	var hit: Dictionary = Team.look(get_world_3d(), query)
 	# Герой заслонил базу — значит, стрелять всё равно есть в кого.
 	return not hit.is_empty() and (hit.collider is Player or hit.collider == _target)
 

@@ -21,6 +21,7 @@ static func fit(level: Node) -> void:
 	var decor: Node = level.get_node_or_null("Decor")
 	if Network.mode == Network.Mode.SERVER or decor == null:
 		return
+	_open_bunkers(level.get_tree())
 	for body: Node in level.get_node("Geometry").get_children():
 		if not body is CSGBox3D or body.visible or not body.use_collision or not KINDS.any(func(word: String) -> bool: return word in body.name):
 			continue
@@ -36,6 +37,16 @@ static func fit(level: Node) -> void:
 	for thing: Node in field.get_children() if field else []:
 		if thing is StaticBody3D and thing.has_node("Model"):
 			refine(thing)
+
+
+## Доты не ломаются, поэтому скрипта у них нет. Амбразуру видят только лучи.
+static func _open_bunkers(tree: SceneTree) -> void:
+	for bunker: Node in tree.get_nodes_in_group("covers"):
+		if bunker is StaticBody3D and not bunker.has_meta(Team.COARSE) and bunker.has_node("Model"):
+			for mesh: MeshInstance3D in bunker.get_node("Model").find_children("*", "MeshInstance3D", true, false):
+				if not _shapes.has(mesh.mesh):
+					_shapes[mesh.mesh] = mesh.mesh.create_trimesh_shape()
+				Team.add_exact(bunker, _shapes[mesh.mesh], bunker.global_transform.affine_inverse() * mesh.global_transform)
 
 
 ## Вещь сломали или починили.
