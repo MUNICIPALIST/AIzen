@@ -543,7 +543,10 @@ func _start_next_wave() -> void:
 	for i in kinds.size():
 		var gate: Marker3D = gates.pick_random()
 		if kinds[i] == "squad":
-			_timer.tween_callback(_send_squad.bind(gate.global_position, _get_squad_size(wave)))
+			var size: int = _get_squad_size(wave)
+			_timer.tween_callback(_send_squad.bind(gate.global_position, size))
+			# Десант Дредноута выходит сверх волны, поэтому вычитаем здесь, а не в _send_squad.
+			_timer.tween_callback(func() -> void: _unsent -= size)
 		else:
 			_timer.tween_callback(_send_from_gate.bind(kinds[i], gate.global_position))
 		_timer.tween_interval(spawn_interval)
@@ -574,8 +577,9 @@ func _check_wave(delta: float) -> void:
 		return
 	_wrong_time = 0.0
 	push_warning("Счёт волны разошёлся: ждём %d, живы %d" % [_robots_left, alive + _unsent])
+	_unsent = maxi(_unsent, 0)
 	_robots_left = alive + _unsent
-	if _robots_left == 0:
+	if _robots_left <= 0:
 		_robots_left = 1
 		_on_robot_died()
 
@@ -588,7 +592,6 @@ func _send_squad(point: Vector3, size: int) -> void:
 		var trooper: Robot = _send_robot(SQUAD[i], place)
 		if trooper is Trooper:
 			squad.add(trooper)
-		_unsent -= 1
 
 
 ## Дредноут высадил десант: солдаты сверх волны, но дождаться их надо.
