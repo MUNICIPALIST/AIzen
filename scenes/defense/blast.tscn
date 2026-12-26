@@ -52,13 +52,13 @@ render_priority = 1
 shader_parameter/puffs = ExtResource("7")
 shader_parameter/fire = 9.0
 shader_parameter/burn = 0.62
-shader_parameter/smoke = Color(0.11, 0.1, 0.095, 1)
+shader_parameter/smoke = Color(0.32, 0.305, 0.295, 1)
 shader_parameter/density = 1.0
 
 [sub_resource type="ShaderMaterial" id="smoke"]
 shader = ExtResource("3")
 shader_parameter/puffs = ExtResource("7")
-shader_parameter/smoke = Color(0.17, 0.16, 0.155, 1)
+shader_parameter/smoke = Color(0.37, 0.355, 0.345, 1)
 shader_parameter/density = 0.62
 shader_parameter/soft = 1.15
 

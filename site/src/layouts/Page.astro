@@ -1,4 +1,5 @@
 ---
+import wordmark from '../assets/wordmark.svg';
 import '@fontsource-variable/sofia-sans/wght.css';
 import '@fontsource-variable/sofia-sans-extra-condensed/wght.css';
 import '../styles/site.css';
@@ -29,7 +30,7 @@ const nav = Object.entries(t.nav);
     <link rel="alternate" hreflang="x-default" href={new URL('/', Astro.site).href} />
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#170c07" />
+    <meta name="theme-color" content="#0a0a0b" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={t.title} />
     <meta property="og:description" content={t.description} />
@@ -48,7 +49,7 @@ const nav = Object.entries(t.nav);
   </head>
   <body>
     <header class="top">
-      <a class="logo" href="#top"><img src="/favicon.png" alt="" width="32" height="32" />AIZEN</a>
+      <a class="logo" href="#top"><img src={wordmark.src} alt="AIzen" width="118" height="26" /></a>
       <nav id="nav" aria-label={t.menu}>
         {nav.map(([id, name]) => <a href={`#${id}`}>{name}</a>)}
       </nav>

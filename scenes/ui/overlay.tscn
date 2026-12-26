@@ -4,6 +4,13 @@
 
 [ext_resource type="Script" path="res://scripts/camera_shake.gd" id="2_shake"]
 
+[ext_resource type="Script" path="res://scripts/loading_screen.gd" id="3_loading"]
+[ext_resource type="Script" path="res://scripts/brand_logo.gd" id="logo"]
+[ext_resource type="Shader" path="res://scenes/ui/loading.gdshader" id="4_cover"]
+
+[sub_resource type="ShaderMaterial" id="cover"]
+shader = ExtResource("4_cover")
+
 [node name="Overlay" type="CanvasLayer"]
 process_mode = 3
 layer = 100
@@ -24,3 +31,67 @@ theme_override_colors/font_color = Color(0.6, 1, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 18
+
+[node name="LoadingScreen" type="ColorRect" parent="."]
+material = SubResource("cover")
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.039, 0.039, 0.043, 1)
+script = ExtResource("3_loading")
+
+[node name="Content" type="Control" parent="LoadingScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="LoadingLogo" type="Control" parent="LoadingScreen/Content"]
+layout_mode = 1
+offset_left = 48.0
+offset_top = 38.0
+offset_right = 240.0
+offset_bottom = 80.0
+script = ExtResource("logo")
+
+[node name="Box" type="VBoxContainer" parent="LoadingScreen/Content"]
+layout_mode = 1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = -150.0
+offset_right = -48.0
+offset_bottom = -44.0
+alignment = 2
+theme_override_constants/separation = 12
+
+[node name="LoadingLabel" type="Label" parent="LoadingScreen/Content/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "Загрузка"
+theme_type_variation = &"Head"
+uppercase = true
+
+[node name="Tip" type="Label" parent="LoadingScreen/Content/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(420, 22)
+theme_override_colors/font_color = Color(0.706, 0.706, 0.706, 1)
+autowrap_mode = 2
+
+[node name="LoadingBar" type="ProgressBar" parent="LoadingScreen/Content/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 3)
+max_value = 1.0
+step = 0.001
+show_percentage = false
+

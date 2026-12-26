@@ -27,11 +27,11 @@ func _ready() -> void:
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 7)
 		%Columns.add_child(column)
-		column.add_child(_make_label(group, 19, Color(1.0, 0.72, 0.35)))
+		column.add_child(_make_label(group, 19, Color(1.0, 1.0, 1.0)))
 		for line: Array in GROUPS[group]:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 10)
-			var key: Label = _make_label(line[0], 15, Color(0.5, 0.86, 1.0))
+			var key: Label = _make_label(line[0], 15, Color(1.0, 1.0, 1.0))
 			key.custom_minimum_size.x = 96.0
 			key.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			row.add_child(key)

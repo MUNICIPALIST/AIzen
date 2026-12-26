@@ -459,27 +459,27 @@ func _update_bar() -> void:
 	var parts: PackedStringArray = []
 	for i in _owned:
 		var text: String = "%d %s" % [(i + 1) % 10, HeroGear.WEAPONS[i].title] if _owned.size() < 5 or i == _owned[_index] else str((i + 1) % 10)
-		parts.append("[b][color=#ffd24d]%s[/color][/b]" % text if i == _owned[_index] else "[color=#b8c4d0]%s[/color]" % text)
-	var grenade: String = "[color=#7dff9a]G Граната[/color]" if _grenade_time <= 0.0 else "[color=#8a94a0]G Граната %d[/color]" % ceili(_grenade_time)
+		parts.append("[b][color=#ffffff]%s[/color][/b]" % text if i == _owned[_index] else "[color=#9a9a9e]%s[/color]" % text)
+	var grenade: String = "[color=#ffffff]G Граната[/color]" if _grenade_time <= 0.0 else "[color=#77777b]G Граната %d[/color]" % ceili(_grenade_time)
 	if _nukes > 0:
-		grenade += "     [color=#ff8a4d]N Ядерный заряд: %d[/color]" % _nukes
+		grenade += "     [color=#ffffff]N Ядерный заряд: %d[/color]" % _nukes
 	var is_ready: bool = _hero.abilities.cooldown <= 0.0
-	var ability: String = "[color=%s]Q %s[/color]" % ["#d9a6ff" if is_ready else "#8a94a0", _hero.abilities.get_status()]
+	var ability: String = "[color=%s]Q %s[/color]" % ["#ffffff" if is_ready else "#77777b", _hero.abilities.get_status()]
 	var points: int = waves.get_free_points(_hero)
-	var skills: String = "[color=%s]T Прокачка%s[/color]" % ["#ffd24d" if points > 0 else "#7de0ff", " (%d)" % points if points > 0 else ""]
-	%Weapons.text = "[right]%s\n%s     %s\n[color=#7de0ff]R Перезарядка     F Верстак[/color]\n%s     [color=#7de0ff]B Магазин[/color][/right]" % ["   ".join(parts), ability, grenade, skills]
+	var skills: String = "[color=%s]T Прокачка%s[/color]" % ["#ffffff" if points > 0 else "#c8c8cc", " (%d)" % points if points > 0 else ""]
+	%Weapons.text = "[right]%s\n%s     %s\n[color=#c8c8cc]R Перезарядка     F Верстак[/color]\n%s     [color=#c8c8cc]B Магазин[/color][/right]" % ["   ".join(parts), ability, grenade, skills]
 
 
 ## Короткая строка: чем стреляем, готовы ли способность и граната.
 func _show_short_bar() -> void:
-	const READY: String = "#dfe9f2"
-	const WAITS: String = "#77828e"
+	const READY: String = "#e6e6e8"
+	const WAITS: String = "#77777b"
 	var ability: String = _hero.abilities.get_status()
 	var points: int = waves.get_free_points(_hero)
 	var lines: PackedStringArray = ["[color=%s]%s[/color]" % [READY if _hero.abilities.cooldown <= 0.0 else WAITS, ability]]
 	lines.append("[color=%s]Граната%s[/color]" % ([READY, ""] if _grenade_time <= 0.0 else [WAITS, " %d" % ceili(_grenade_time)]))
 	if _nukes > 0:
-		lines.append("[color=#ff8a4d]N Ядерный заряд: %d[/color]" % _nukes)
+		lines.append("[color=#ffffff]N Ядерный заряд: %d[/color]" % _nukes)
 	if points > 0:
-		lines.append("[color=#ffd24d]Очки: %d[/color]" % points)
-	%Weapons.text = "[right][b][color=#ffd24d]%s[/color][/b]\n[font_size=15]%s[/font_size][/right]" % [HeroGear.WEAPONS[_owned[_index]].title, "  ·  ".join(lines)]
+		lines.append("[color=#ffffff]Очки: %d[/color]" % points)
+	%Weapons.text = "[right][b][color=#ffffff]%s[/color][/b]\n[font_size=15]%s[/font_size][/right]" % [HeroGear.WEAPONS[_owned[_index]].title, "  ·  ".join(lines)]

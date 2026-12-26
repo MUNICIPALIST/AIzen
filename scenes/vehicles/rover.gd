@@ -570,11 +570,11 @@ func get_rows() -> Array[Array]:
 	var part: float = float(armor) / max_armor
 	var rows: Array[Array] = [
 		["Броня", part, Color(0.45, 0.9, 0.55) if part > 0.35 else Color(1.0, 0.35, 0.25)],
-		["Форсаж", boost, Color(0.4, 0.75, 1.0)],
+		["Форсаж", boost, Color(1.0, 1.0, 1.0)],
 		["Нагрев", minf(heat, 1.0), Color(1.0, 0.3, 0.2) if is_overheated else Color(1.0, 0.7, 0.25)],
 	]
 	if heavy:
-		rows.append([heavy_title, heavy_ready, Color(1.0, 0.85, 0.4) if heavy_ready >= 1.0 else Color(0.6, 0.6, 0.65)])
+		rows.append([heavy_title, heavy_ready, Color(1.0, 1.0, 1.0) if heavy_ready >= 1.0 else Color(0.6, 0.6, 0.65)])
 	return rows
 
 

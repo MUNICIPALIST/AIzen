@@ -133,7 +133,7 @@ func _draw_reload(center: Vector2) -> void:
 		var bar := Rect2(center + Vector2(-60.0, 130.0), Vector2(120.0, 4.0))
 		draw_rect(bar, Color(0.0, 0.0, 0.0, 0.5))
 		bar.size.x *= _hero.gun.breath
-		draw_rect(bar, Color(0.6, 0.85, 1.0, 0.9))
+		draw_rect(bar, Color(1.0, 1.0, 1.0, 0.9))
 
 
 ## Магазин почти пуст: остаток виден прямо у прицела, глаза отводить не надо.

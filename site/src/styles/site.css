@@ -1,20 +1,11 @@
-/* Цвета страницы берутся из выбранного мира: у каждого свой фон, панель и акцент. */
-@property --bg { syntax: '<color>'; inherits: true; initial-value: #170c07; }
-@property --panel { syntax: '<color>'; inherits: true; initial-value: #27160d; }
-@property --accent { syntax: '<color>'; inherits: true; initial-value: #ffb064; }
+/* Строгий вид, как у игры: чёрный, белый и прямые углы. Цвет дают только снимки. */
 :root {
-  --bg: #170c07; --panel: #27160d; --accent: #ffb064;
-  --text: #f4f1ec; --soft: color-mix(in oklab, var(--text) 74%, var(--accent) 8%);
+  --bg: #0a0a0b; --panel: #161618; --accent: #ffffff;
+  --text: #f2f2f3; --soft: #a9a9ae;
   --line: color-mix(in oklab, var(--accent) 26%, transparent);
   --head: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
   color-scheme: dark; scroll-behavior: smooth; scroll-padding-top: 0;
-  transition: --bg .7s, --panel .7s, --accent .7s;
 }
-[data-world='snow'] { --bg: #0b1220; --panel: #152036; --accent: #9ccaff; }
-[data-world='base'] { --bg: #0e1213; --panel: #1b2224; --accent: #f0c65a; }
-[data-world='forest'] { --bg: #0a140d; --panel: #14251a; --accent: #b4e37a; }
-[data-world='volcano'] { --bg: #160706; --panel: #2a100c; --accent: #ff8650; }
-[data-world='alien'] { --bg: #0f0b1f; --panel: #1d1638; --accent: #72ead2; }
 
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 1.0625rem/1.55 'Sofia Sans Variable', system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
@@ -34,9 +25,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 section:not(.hero, .fighters) { padding-block: clamp(56px, 9vw, 112px) 0; }
 .head { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px 48px; align-items: end; margin-bottom: 36px; }
 .head p { color: var(--soft); max-width: 34em; }
-kbd { font: 700 .92em/1 'Sofia Sans Variable', sans-serif; display: inline-block; padding: .38em .6em; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); border-bottom-width: 3px; white-space: nowrap; }
-.get { display: inline-block; background: var(--accent); color: var(--bg); font-weight: 750; font-size: 1.2rem; line-height: 1.2; text-decoration: none; padding: 16px 28px; border-radius: 8px; transition: filter .15s, transform .15s; }
-.get:hover { filter: brightness(1.12); }
+kbd { font: 700 .92em/1 'Sofia Sans Variable', sans-serif; display: inline-block; padding: .38em .6em; background: var(--panel); border: 1px solid var(--line); border-bottom-width: 3px; white-space: nowrap; }
+.get { display: inline-block; background: var(--accent); color: var(--bg); font-weight: 750; font-size: 1.2rem; line-height: 1.2; text-decoration: none; padding: 16px 28px; transition: filter .15s, transform .15s; }
+.get:hover { filter: brightness(.86); }
 .get:active { transform: translateY(2px); }
 .get.small { font-size: 1rem; padding: 9px 16px; }
 .act { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
@@ -44,7 +35,8 @@ kbd { font: 700 .92em/1 'Sofia Sans Variable', sans-serif; display: inline-block
 
 /* Шапка */
 .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 22px; height: 60px; padding-inline: clamp(18px, 4vw, 40px); background: var(--bg); }
-.logo { display: flex; align-items: center; gap: 10px; font: 800 1.7rem/1 var(--head); color: var(--text); text-decoration: none; margin-right: auto; }
+.logo { display: flex; align-items: center; margin-right: auto; }
+.logo img { width: 118px; height: auto; }
 .top nav { display: flex; gap: 24px; }
 .top nav a { color: var(--text); text-decoration: none; padding-block: 8px; }
 .top nav a:hover { color: var(--accent); }
@@ -77,22 +69,22 @@ kbd { font: 700 .92em/1 'Sofia Sans Variable', sans-serif; display: inline-block
 .worlds button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 
 /* Две роли */
-.screen { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px 10px 0 0; background: var(--panel); }
+.screen { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--panel); }
 .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .35s, transform .6s cubic-bezier(.2, .8, .2, 1); }
 /* Переход как в игре: командир смотрит сверху, картинка «отлетает» от земли. */
 .screen[data-role='fight'] [data-for='command'] { opacity: 0; transform: scale(1.25); }
 .screen[data-role='command'] [data-for='fight'] { opacity: 0; transform: scale(.8); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; }
 .pair button { display: grid; align-content: start; gap: 8px; padding: 22px 24px 26px; background: var(--panel); color: var(--soft); border-top: 4px solid transparent; }
-.pair button:first-child { border-radius: 0 0 0 10px; }
-.pair button:last-child { border-radius: 0 0 10px 0; }
+.pair button:first-child { }
+.pair button:last-child { }
 .pair strong { font: 800 1.9rem/1 var(--head); color: var(--text); }
 .pair button:hover strong { color: var(--accent); }
 .pair button[aria-pressed='true'] { border-top-color: var(--accent); color: var(--text); background: color-mix(in oklab, var(--panel), var(--accent) 9%); }
 
 /* Режимы */
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 44px 32px; margin-top: 36px; }
-.modes img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; margin-bottom: 18px; }
+.modes img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 18px; }
 .modes p { color: var(--soft); margin-top: 8px; max-width: 36em; }
 
 /* Бойцы */
@@ -120,7 +112,7 @@ kbd { font: 700 .92em/1 'Sofia Sans Variable', sans-serif; display: inline-block
 
 /* Скриншоты: первый и последние крупнее, остальные по два и по три */
 .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
-.grid a { grid-column: span 2; position: relative; overflow: hidden; border-radius: 8px; color: var(--text); background: var(--panel); }
+.grid a { grid-column: span 2; position: relative; overflow: hidden; color: var(--text); background: var(--panel); }
 .grid a:first-child { grid-column: span 4; grid-row: span 2; }
 .grid a:nth-child(10), .grid a:nth-child(11) { grid-column: span 3; }
 .grid a:nth-child(4), .grid a:nth-child(5) { grid-column: span 3; }
@@ -132,7 +124,7 @@ kbd { font: 700 .92em/1 'Sofia Sans Variable', sans-serif; display: inline-block
 .viewer img { width: 100%; height: 100%; object-fit: contain; }
 .bar { display: flex; align-items: center; gap: 8px; padding: 12px clamp(14px, 3vw, 28px) max(12px, env(safe-area-inset-bottom)); }
 .bar p { margin-right: auto; }
-.bar button { padding: 11px 16px; border-radius: 8px; background: #22242b; font-weight: 600; }
+.bar button { padding: 11px 16px; background: #22242b; font-weight: 600; }
 .bar button:hover { background: #343741; }
 
 /* Что внутри */
@@ -142,7 +134,7 @@ kbd { font: 700 .92em/1 'Sofia Sans Variable', sans-serif; display: inline-block
 .inside dd { color: var(--soft); max-width: 46em; }
 
 /* Обновления */
-.latest { display: grid; grid-template-columns: 250px 1fr; gap: 16px 32px; padding: clamp(22px, 3.4vw, 36px); background: var(--panel); border-radius: 10px; }
+.latest { display: grid; grid-template-columns: 250px 1fr; gap: 16px 32px; padding: clamp(22px, 3.4vw, 36px); background: var(--panel); }
 .ver { font: 800 4rem/.9 var(--head); color: var(--accent); margin-bottom: 8px; }
 .latest ul { margin: 14px 0 24px; }
 #updates li { margin: 5px 0 5px 1.1em; color: var(--soft); }
@@ -199,8 +191,8 @@ footer .quiet { max-width: 62em; }
   .screen { aspect-ratio: 4 / 3; }
   .pair button { padding: 18px 18px 20px; border-top: 0; border-left: 4px solid transparent; }
   .pair button[aria-pressed='true'] { border-left-color: var(--accent); }
-  .pair button:first-child { border-radius: 0; }
-  .pair button:last-child { border-radius: 0 0 10px 10px; }
+  .pair button:first-child { }
+  .pair button:last-child { }
   .stage { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .figure { order: -1; height: min(112vw, 460px); margin-bottom: 34px; }
   .names { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 0 10px; }

@@ -2,10 +2,10 @@ class_name BridgeView
 extends Control
 ## Экран командного мостика: прицел, захваченные цели, перегрев и приказы.
 
-const BLUE := Color(0.55, 0.88, 1.0)
+const BLUE := Color(1.0, 1.0, 1.0)
 const ORANGE := Color(1.0, 0.62, 0.25)
 const RED := Color(1.0, 0.32, 0.22)
-const DIM := Color(0.75, 0.83, 0.9, 0.55)
+const DIM := Color(0.692, 0.692, 0.692, 0.55)
 const BOX := Vector2(104, 50)
 const GAP: float = 6.0
 
@@ -118,7 +118,7 @@ func _draw_powers() -> void:
 		var is_open: bool = bridge.is_power_open(id)
 		var wait: float = bridge.waits[id]
 		var box := Rect2(place, BOX)
-		draw_rect(box, Color(0.03, 0.07, 0.11, 0.78))
+		draw_rect(box, Color(0.047, 0.047, 0.047, 0.78))
 		if is_open and wait > 0.0:
 			draw_rect(Rect2(place, Vector2(BOX.x * (1.0 - wait / float(data[2])), BOX.y)), Color(BLUE, 0.13))
 		draw_rect(box, Color(BLUE, 0.9) if is_open and wait <= 0.0 else Color(DIM, 0.25), false, 1.5)

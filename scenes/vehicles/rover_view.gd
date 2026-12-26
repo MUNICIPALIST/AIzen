@@ -34,14 +34,14 @@ func _draw() -> void:
 	var rows: Array[Array] = _rover.get_rows()
 	# Без тяжёлого оружия строк три, и панель ниже.
 	var top: float = SIZE.y - 15.0 - rows.size() * 21.0
-	draw_rect(Rect2(0.0, top, SIZE.x, SIZE.y - top), Color(0.04, 0.07, 0.11, 0.72))
+	draw_rect(Rect2(0.0, top, SIZE.x, SIZE.y - top), Color(0.049, 0.049, 0.049, 0.72))
 	for i in rows.size():
 		var y: float = top + 9.0 + i * 21.0
-		draw_string(_font, Vector2(12, y + 13), tr(rows[i][0]), HORIZONTAL_ALIGNMENT_LEFT, 68, 14, Color(0.8, 0.88, 0.95))
+		draw_string(_font, Vector2(12, y + 13), tr(rows[i][0]), HORIZONTAL_ALIGNMENT_LEFT, 68, 14, Color(0.734, 0.734, 0.734))
 		draw_rect(Rect2(82, y + 2, 156, 11), Color(1, 1, 1, 0.12))
 		draw_rect(Rect2(82, y + 2, 156 * clampf(rows[i][1], 0.0, 1.0), 11), rows[i][2])
 	draw_string(_font, Vector2(246, 56), "%d" % roundi(_rover.get_speed() * 3.6), HORIZONTAL_ALIGNMENT_CENTER, 80, 32, Color.WHITE)
-	draw_string(_font, Vector2(246, 74), tr("км/ч"), HORIZONTAL_ALIGNMENT_CENTER, 80, 13, Color(0.7, 0.8, 0.9))
+	draw_string(_font, Vector2(246, 74), tr("км/ч"), HORIZONTAL_ALIGNMENT_CENTER, 80, 13, Color(0.664, 0.664, 0.664))
 	_draw_mark()
 
 

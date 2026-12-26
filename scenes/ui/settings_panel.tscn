@@ -20,7 +20,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.04, 0.05, 0.08, 0.85)
+color = Color(0.038, 0.038, 0.038, 0.85)
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -57,7 +57,7 @@ theme_override_constants/separation = 8
 
 [node name="GraphicsTitle" type="Label" parent="Center/Panel/Box/Columns/Graphics"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.45, 0.85, 1, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 20
 text = "Картинка"
 
@@ -96,7 +96,7 @@ theme_override_constants/separation = 8
 
 [node name="GameTitle" type="Label" parent="Center/Panel/Box/Columns/Game"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.45, 0.85, 1, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 20
 text = "Звук и управление"
 

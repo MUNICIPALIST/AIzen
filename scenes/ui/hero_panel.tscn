@@ -29,7 +29,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.018, 0.024, 0.036, 1)
+color = Color(0.018, 0.018, 0.018, 1)
 
 [node name="View" type="SubViewportContainer" parent="."]
 unique_name_in_owner = true
@@ -75,7 +75,7 @@ theme_override_font_sizes/font_size = 46
 [node name="Role" type="Label" parent="Left"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.45, 0.85, 1, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 text = "Нанокостюм"
 theme_override_font_sizes/font_size = 18
 
@@ -133,7 +133,7 @@ theme_override_font_sizes/font_size = 16
 [node name="ColorName" type="Label" parent="Paint/Box/ColorRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.45, 0.85, 1, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 15
 
 [node name="Colors" type="GridContainer" parent="Paint/Box"]
@@ -155,7 +155,7 @@ theme_override_font_sizes/font_size = 16
 [node name="GlowName" type="Label" parent="Paint/Box/GlowRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.45, 0.85, 1, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 15
 
 [node name="Glows" type="GridContainer" parent="Paint/Box"]

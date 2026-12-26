@@ -103,10 +103,10 @@ func _add_row(id: String) -> void:
 	texts.custom_minimum_size.x = 310.0
 	texts.add_theme_constant_override("separation", 0)
 	texts.add_child(_make_label(data[0], 17, Color.WHITE))
-	var hint: Label = _make_label("", 13, Color(0.75, 0.83, 0.92))
+	var hint: Label = _make_label("", 13, Color(0.694, 0.694, 0.694))
 	texts.add_child(hint)
 	row.add_child(texts)
-	var steps: Label = _make_label("", 17, Color(1.0, 0.82, 0.3))
+	var steps: Label = _make_label("", 17, Color(1.0, 1.0, 1.0))
 	steps.custom_minimum_size.x = 90.0
 	row.add_child(steps)
 	var button := Button.new()

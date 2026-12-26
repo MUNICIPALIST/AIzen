@@ -4,21 +4,6 @@ extends Control
 ## При первом открытии проверяет, нет ли новой версии игры.
 ## Здесь же игра узнаёт, что её запустили как сервер (ключ --server).
 
-const TIPS: Array[String] = [
-	"Попадание в голову убивает сразу. У шагателя и босса это слабое место.",
-	"Присядь (Ctrl) перед выстрелом: разброс станет меньше.",
-	"Красная бочка ранит всех рядом. Подпусти врагов ближе и стреляй.",
-	"На верстаке (F) можно поставить прицел до ×8.",
-	"Мортира не бьёт дронов: рядом нужен пулемёт.",
-	"Крио замедляет врагов, и другие башни успевают больше.",
-	"Прыгни к стене и держи вперёд: герой ухватится за край и залезет.",
-	"Рисунок отдачи у каждой пушки свой и всегда одинаковый. Он виден на верстаке (F).",
-	"Подрывник бежит прямо на тебя. Собьёшь его в толпе — взорвутся все.",
-	"Красный круг на земле? Сейчас туда упадёт снаряд, отбегай.",
-	"Щит реактора продаётся в магазине (B) и защищает всех, кто стоит внутри.",
-	"Каждый день три новых задания. Они на кнопке с твоим уровнем в главном меню.",
-	"Мало здоровья? Встань на зелёную ремонтную станцию.",
-]
 ## Насколько картинка больше экрана: запас, чтобы она могла плавно двигаться.
 const PICTURE_ZOOM: float = 1.07
 ## Вид карты в каждом стиле, снят в самой игре.
@@ -101,7 +86,9 @@ func _ready() -> void:
 	# Enter сразу начинает игру, стрелками можно ходить по кнопкам.
 	_solo_button.grab_focus(true)
 
+	%LogoButton.pressed.connect(%Intro.play_promo)
 	if not _has_read_arguments:
+		%Intro.start(%Logo)
 		_has_read_arguments = true
 		_read_arguments()
 
@@ -132,7 +119,6 @@ func _choose(card: Button, is_instant: bool = false) -> void:
 		return
 	_card = card
 	card.button_pressed = true
-	%ModeTitle.text = card.title
 	%Description.text = card.description
 	_solo_button.text = "Против компьютера" if _is_versus(card) else ("Играть одному" if card.has_online else "Играть")
 	_solo_button.add_theme_font_size_override("font_size", 19 if _is_versus(card) else 22)
@@ -241,6 +227,7 @@ func _check_for_update(url: String) -> void:
 
 func _on_update_found(version: String) -> void:
 	_update_label.text = "Скачиваем версию %s" % version
+	%Intro.stop()
 	_update_panel.show()
 
 
@@ -340,10 +327,8 @@ func _open(mode: Network.Mode) -> void:
 		GameSettings.save_file()
 	# Обновление больше не ждём: иначе игра перезапустится посреди боя.
 	_skip_update()
-	%LoadingLabel.text = "Загрузка" if mode == Network.Mode.SOLO else "Загрузка, потом подключимся"
-	%Tip.text = TIPS.pick_random()
-	%LoadingBar.value = 0.0
-	%Loading.show()
+	%Intro.stop()
+	LoadingScreen.main.open("Загрузка" if mode == Network.Mode.SOLO else "Загрузка, потом подключимся")
 	_loading_path = Network.KINDS[Network.get_kind()].level
 	ResourceLoader.load_threaded_request(_loading_path)
 
@@ -352,12 +337,12 @@ func _watch_loading() -> void:
 	var progress: Array = []
 	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(_loading_path, progress)
 	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		%LoadingBar.value = progress[0]
+		LoadingScreen.main.set_progress(progress[0])
 		return
-	%LoadingBar.value = 1.0
+	LoadingScreen.main.set_progress(1.0)
 	if status != ResourceLoader.THREAD_LOAD_LOADED:
 		_loading_path = ""
-		%Loading.hide()
+		LoadingScreen.main.close()
 		Network.mode = Network.Mode.SOLO
 		_message.text = "Не удалось загрузить уровень"
 		return

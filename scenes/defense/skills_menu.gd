@@ -122,7 +122,6 @@ func _add_group(group: String) -> void:
 			row.add_child(label)
 			texts.append(label)
 		texts[0].text = HeroSkills.SKILLS[id][0]
-		texts[1].add_theme_color_override("font_color", Color(1.0, 0.82, 0.3))
 		var button := Button.new()
 		button.text = "Улучшить"
 		button.custom_minimum_size = Vector2(120, 32)
@@ -133,7 +132,6 @@ func _add_group(group: String) -> void:
 		most.text = "Макс."
 		most.custom_minimum_size = Vector2(80, 32)
 		most.focus_mode = Control.FOCUS_NONE
-		most.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		most.pressed.connect(waves.request_skills_max.bind([id]))
 		row.add_child(most)
 		list.add_child(row)
@@ -142,14 +140,8 @@ func _add_group(group: String) -> void:
 	fill.custom_minimum_size = Vector2(0, 40)
 	fill.focus_mode = Control.FOCUS_NONE
 	fill.add_theme_font_size_override("font_size", 17)
-	fill.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	fill.theme_type_variation = &"PlayButton"
 	fill.pressed.connect(waves.request_skills_max.bind(HeroSkills.GROUPS[group]))
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color(0.3, 0.21, 0.05, 0.9)
-	frame.border_color = Color(1.0, 0.8, 0.3, 0.9)
-	frame.set_border_width_all(2)
-	frame.set_corner_radius_all(6)
-	fill.add_theme_stylebox_override("normal", frame)
 	page.add_child(fill)
 	_fill_buttons[group] = fill
 
@@ -180,7 +172,6 @@ func _add_card(kind: HeroAbilities.Kind) -> void:
 	card.clip_text = true
 	card.text = "%s\n%s" % [HeroAbilities.TITLES[kind], HeroAbilities.HINTS[kind]]
 	card.add_theme_font_size_override("font_size", 13)
-	card.add_theme_color_override("font_pressed_color", HeroAbilities.COLORS[kind].lightened(0.3))
 	card.pressed.connect(func() -> void: _hero.abilities.select(kind))
 	%Abilities.add_child(card)
 	_cards[kind] = card

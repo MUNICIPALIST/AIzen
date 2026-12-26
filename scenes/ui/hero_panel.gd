@@ -57,7 +57,7 @@ func _ready() -> void:
 		dot.pressed.connect(_show_place.bind(i))
 		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
 			var box := StyleBoxFlat.new()
-			box.bg_color = {"normal": Color(1, 1, 1, 0.2), "hover": Color(1, 1, 1, 0.45)}.get(state, Color(0.35, 0.8, 1.0))
+			box.bg_color = {"normal": Color(1, 1, 1, 0.2), "hover": Color(1, 1, 1, 0.45)}.get(state, Color(1.0, 1.0, 1.0))
 			box.set_corner_radius_all(3)
 			dot.add_theme_stylebox_override(state, box)
 		%Dots.add_child(dot)

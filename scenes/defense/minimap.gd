@@ -37,7 +37,7 @@ func _draw() -> void:
 	_draw_ground(clampf(HudLayout.plate * 1.6, 0.35, 1.0))
 	_draw_things()
 	_draw_north()
-	draw_rect(frame, Color(0.6, 0.8, 1.0, 0.45), false, 1.5)
+	draw_rect(frame, Color(1.0, 1.0, 1.0, 0.45), false, 1.5)
 	draw_string(get_theme_default_font(), Vector2(size.x - 17, size.y - 7), "M", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.65))
 
 

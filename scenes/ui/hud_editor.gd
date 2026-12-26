@@ -15,7 +15,7 @@ var _held: String = ""
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.02, 0.03, 0.86)
+	dim.color = Color(0.014, 0.014, 0.014, 0.86)
 	add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
@@ -136,8 +136,8 @@ func _get_shape(id: String) -> Rect2:
 
 
 func _draw_stage() -> void:
-	_stage.draw_rect(Rect2(Vector2.ZERO, _stage.size), Color(0.09, 0.12, 0.15))
-	_stage.draw_rect(Rect2(Vector2.ZERO, _stage.size), Color(0.35, 0.75, 0.95, 0.5), false, 1.0)
+	_stage.draw_rect(Rect2(Vector2.ZERO, _stage.size), Color(0.086, 0.086, 0.086))
+	_stage.draw_rect(Rect2(Vector2.ZERO, _stage.size), Color(1, 1, 1, 0.5), false, 1.0)
 	var middle: Vector2 = _stage.size * 0.5
 	_stage.draw_line(middle - Vector2(8, 0), middle + Vector2(8, 0), Color(1, 1, 1, 0.5))
 	_stage.draw_line(middle - Vector2(0, 8), middle + Vector2(0, 8), Color(1, 1, 1, 0.5))
@@ -145,7 +145,7 @@ func _draw_stage() -> void:
 	for id: String in HudLayout.BLOCKS:
 		var shape: Rect2 = _get_shape(id)
 		var is_on: bool = not HudLayout.hidden.get(id, false)
-		var color: Color = Color(1.0, 0.78, 0.3) if id == _held else Color(0.35, 0.8, 1.0) if is_on else Color(0.5, 0.5, 0.5, 0.6)
+		var color: Color = Color(1.0, 0.78, 0.3) if id == _held else Color(1.0, 1.0, 1.0) if is_on else Color(0.5, 0.5, 0.5, 0.6)
 		_stage.draw_rect(shape, Color(color, 0.22 if is_on else 0.06))
 		_stage.draw_rect(shape, color, false, 1.5)
 		_stage.draw_string(font, shape.position + Vector2(5, 14), tr(HudLayout.BLOCKS[id].title), HORIZONTAL_ALIGNMENT_LEFT, shape.size.x - 6, 11, color)

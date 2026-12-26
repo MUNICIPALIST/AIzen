@@ -2,7 +2,7 @@
 export type Lang = 'en' | 'ru';
 
 /** Версия и размер на случай, если latest.json не ответит. Свежие числа страница берёт сама. */
-export const RELEASE = { version: '0.26.1', size: 570 };
+export const RELEASE = { version: '0.27.0', size: 570 };
 export const DOWNLOAD = '/AIzen.zip';
 export const REPO = 'https://github.com/MUNICIPALIST/AIzen';
 
@@ -53,8 +53,8 @@ const en = {
     text: 'All of these were taken in the game itself.',
     open: 'Open screenshot', close: 'Close', prev: 'Previous', next: 'Next',
     list: {
-      'titan-fight': 'Titan, phase one', 'forest-fight': 'Holding the road in the forest', helicopter: 'Helicopter over the red desert',
-      command: 'Commander view', 'alien-eyes': 'First person on the alien planet', titan: 'Titan arrives', tank: 'Tank on the snow base',
+      'titan-fight': 'Titan, phase one', 'forest-fight': 'Holding the road in the forest', helicopter: 'Helicopter over the volcano',
+      command: 'Commander view', 'alien-eyes': 'First person on the alien planet', titan: 'Titan arrives', tank: 'Tank on the military base',
       menu: 'Choosing a fighter', 'desert-fight': 'Close combat in the desert', 'alien-base': 'The base from above', cover: 'Behind cover',
     },
   },
@@ -77,7 +77,7 @@ const en = {
     get: 'Download {v}',
     older: 'Earlier versions',
     list: [
-      ['0.26.1', '26 Dec 2026', 'Small fixes', ['New game icon', 'Sound and music volume change in 1% steps', 'Updates arrive over a secure connection']],
+      ['0.27.0', '26 Dec 2026', 'New look', ['New logo, icon and an opening film shot in the game', 'Menus and the battle screen redrawn in strict black and white', 'The loading screen stays until the world is fully built', 'Explosion smoke no longer blocks the view', 'Sound and music volume change in 1% steps', 'Updates arrive over a secure connection']],
       ['0.26.0', '26 Dec 2026', 'Fighters', ['Six new fighters, a selection carousel and suit paints', 'Bullets fly through windows and holes in walls', 'New cliffs, and collisions that follow the models exactly', 'You can go inside the base and shoot from there']],
       ['0.25.0', '26 Dec 2026', 'Saves and gunplay', ['Save a solo battle and continue it later', 'Heavier shooting: new recoil, faster reload with rounds left', 'Army orders: attack, defend, follow me']],
       ['0.24.0', '26 Dec 2026', 'Vehicles', ['Tank, helicopter, strike jet and hoverbike', 'Enemy vehicles and an enemy encyclopedia', 'The defence map is 2.5 times larger']],
@@ -157,8 +157,8 @@ const ru: typeof en = {
     text: 'Все кадры сняты в самой игре.',
     open: 'Открыть скриншот', close: 'Закрыть', prev: 'Назад', next: 'Дальше',
     list: {
-      'titan-fight': 'Титан, первая фаза', 'forest-fight': 'Держим дорогу в лесу', helicopter: 'Вертолёт над красной пустыней',
-      command: 'Вид командира', 'alien-eyes': 'От первого лица на чужой планете', titan: 'Появление Титана', tank: 'Танк на снежной базе',
+      'titan-fight': 'Титан, первая фаза', 'forest-fight': 'Держим дорогу в лесу', helicopter: 'Вертолёт над вулканом',
+      command: 'Вид командира', 'alien-eyes': 'От первого лица на чужой планете', titan: 'Появление Титана', tank: 'Танк на военной базе',
       menu: 'Выбор бойца', 'desert-fight': 'Ближний бой в пустыне', 'alien-base': 'База сверху', cover: 'За укрытием',
     },
   },
@@ -181,7 +181,7 @@ const ru: typeof en = {
     get: 'Скачать {v}',
     older: 'Прошлые версии',
     list: [
-      ['0.26.1', '26 декабря 2026', 'Мелкие улучшения', ['Новая иконка игры', 'Громкость звука и музыки меняется с шагом 1%', 'Обновления приходят по защищённому соединению']],
+      ['0.27.0', '26 декабря 2026', 'Новый облик', ['Новый логотип, иконка и заставка, снятая в самой игре', 'Меню и экран боя в строгом чёрно-белом стиле', 'Экран загрузки держится, пока мир не собран целиком', 'Дым после взрывов больше не закрывает обзор', 'Громкость звука и музыки меняется с шагом 1%', 'Обновления приходят по защищённому соединению']],
       ['0.26.0', '26 декабря 2026', 'Бойцы', ['Шесть новых бойцов, карусель выбора и краски костюма', 'Пули пролетают сквозь окна и дыры в стенах', 'Новые скалы и столкновения точно по моделям', 'В базу можно зайти и стрелять оттуда']],
       ['0.25.0', '26 декабря 2026', 'Сохранения и стрельба', ['Одиночный бой можно сохранить и продолжить позже', 'Стрельба тяжелее: новая отдача, быстрая перезарядка с неполным магазином', 'Приказы армии: в атаку, защищать, ко мне']],
       ['0.24.0', '26 декабря 2026', 'Техника', ['Танк, вертолёт, штурмовик и ховербайк', 'Вражеская техника и энциклопедия врагов', 'Карта обороны в 2,5 раза больше']],

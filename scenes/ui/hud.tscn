@@ -24,18 +24,10 @@
 shader = ExtResource("scope")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_back"]
-bg_color = Color(0.05, 0.06, 0.08, 0.7)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+bg_color = Color(0.044, 0.044, 0.044, 0.7)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fill"]
-bg_color = Color(0.1, 0.8, 1, 0.9)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+bg_color = Color(1, 1, 1, 0.9)
 
 [sub_resource type="AudioStreamRandomizer" id="Randomizer_ui_hurt"]
 random_pitch = 1.08
@@ -83,7 +75,7 @@ offset_right = -12.0
 offset_bottom = 90.0
 mouse_filter = 2
 script = ExtResource("angled")
-accent = Color(1, 0.82, 0.3, 1)
+accent = Color(1, 1, 1, 1)
 is_right = true
 
 [node name="WeaponPanel" type="Control" parent="Back"]
@@ -99,7 +91,7 @@ offset_bottom = -20.0
 mouse_filter = 2
 script = ExtResource("angled")
 is_right = true
-accent = Color(1, 0.82, 0.3, 1)
+accent = Color(1, 1, 1, 1)
 cut = 20.0
 
 [node name="Crosshair" type="Control" parent="." groups=["crosshair"]]
@@ -254,7 +246,7 @@ offset_top = 30.0
 offset_right = 292.0
 offset_bottom = 50.0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.75, 0.88, 1, 1)
+theme_override_colors/font_color = Color(0.726, 0.726, 0.726, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.7)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 12
@@ -309,7 +301,7 @@ offset_top = 96.0
 offset_right = 380.0
 offset_bottom = 126.0
 grow_horizontal = 2
-modulate = Color(1, 0.84, 0.45, 0)
+modulate = Color(1, 1, 1, 0)
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.8)
 theme_override_constants/outline_size = 5

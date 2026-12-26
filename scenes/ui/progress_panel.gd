@@ -4,7 +4,7 @@ extends Control
 ## раскраски и оружие. Сами правила лежат в scripts/progress.gd.
 
 const STAGE: PackedScene = preload("res://scenes/defense/model_stage.tscn")
-const LOCKED := Color(0.42, 0.45, 0.5)
+const LOCKED := Color(0.38, 0.38, 0.38)
 
 var _weapon: int = 0
 ## Раскраска, которую сейчас рассматриваем: она может быть ещё закрыта.
@@ -84,7 +84,7 @@ func _refresh() -> void:
 		_paints[i].text = "%s\n%s" % [Paints.LIST[i].title, note]
 		_paints[i].set_pressed_no_signal(i == _shown)
 		_tint(_paints[i], is_open)
-		_paint_edge(_paints[i], Paints.LIST[i].get("a", Color(0.35, 0.37, 0.42)), Paints.LIST[i].get("b", Color(0.6, 0.12, 0.1)))
+		_paint_edge(_paints[i], Paints.LIST[i].get("a", Color(0.314, 0.314, 0.314)), Paints.LIST[i].get("b", Color(0.6, 0.12, 0.1)))
 	for i in _weapons.size():
 		var id: String = HeroGear.WEAPON_IDS[i]
 		var is_open: bool = Progress.is_weapon_open(id)

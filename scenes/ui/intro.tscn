@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/intro.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/brand_logo.gd" id="2"]
+
+[node name="Intro" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Film" type="VideoStreamPlayer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand = true
+bus = &"SFX"
+
+[node name="Word" type="Label" parent="."]
+layout_mode = 1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = -150.0
+offset_bottom = -44.0
+theme_type_variation = &"Head"
+theme_override_font_sizes/font_size = 84
+uppercase = true
+vertical_alignment = 2
+
+[node name="Hint" type="Label" parent="."]
+visible = false
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -400.0
+offset_top = 40.0
+offset_right = -48.0
+offset_bottom = 62.0
+theme_type_variation = &"Caption"
+text = "Любая клавиша — пропустить"
+horizontal_alignment = 2
+
+[node name="Logo" type="Control" parent="."]
+layout_mode = 0
+script = ExtResource("2")

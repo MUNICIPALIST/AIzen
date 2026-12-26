@@ -185,7 +185,7 @@ func _update() -> void:
 			var price: Label = button.get_node("Price")
 			var cost: int = Attachments.PARTS[slot][i - 1].price if i > 0 else 0
 			price.text = "стоит" if chosen == i else "поставить" if is_mine else "%d кр." % cost
-			price.modulate = GOOD if chosen == i else Color(0.6, 0.85, 1.0) if is_mine else Color(1.0, 0.85, 0.3)
+			price.modulate = Color.WHITE if is_mine else Color(1.0, 1.0, 1.0, 0.6)
 			button.modulate.a = 1.0 if is_mine or waves.credits >= cost else 0.5
 	%Hint.text = Attachments.PARTS[_hovered_slot][_hovered_part - 1].hint if _hovered_slot and _hovered_part > 0 else "Наведи мышь на обвес, чтобы увидеть, что он изменит."
 	_update_stats(parts)
@@ -253,6 +253,7 @@ func _add_slot(slot: String) -> void:
 func _add_card(list: VBoxContainer, slot: String, index: int) -> Button:
 	var button := Button.new()
 	button.toggle_mode = true
+	button.theme_type_variation = &"Slot"
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = Vector2(290, 36)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -278,7 +279,7 @@ func _add_stat(title: String) -> void:
 	var name_label := Label.new()
 	name_label.text = title
 	name_label.add_theme_font_size_override("font_size", 14)
-	name_label.add_theme_color_override("font_color", Color(0.75, 0.83, 0.92))
+	name_label.add_theme_color_override("font_color", Color(0.694, 0.694, 0.694))
 	%Stats.add_child(name_label)
 	var value := Label.new()
 	value.add_theme_font_size_override("font_size", 14)

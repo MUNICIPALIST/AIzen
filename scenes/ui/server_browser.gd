@@ -63,6 +63,7 @@ func _ready() -> void:
 func _make_choice(text: String, group: ButtonGroup, parent: Control) -> Button:
 	var button := Button.new()
 	button.text = text
+	button.theme_type_variation = &"Slot"
 	button.toggle_mode = true
 	button.button_group = group
 	button.add_theme_font_size_override("font_size", 15)
@@ -119,6 +120,7 @@ func _add_row(address: String, port: int, title: String, is_own: bool, is_quiet:
 	row.is_quiet = is_quiet
 	row.button = Button.new()
 	row.button.toggle_mode = true
+	row.button.theme_type_variation = &"Slot"
 	row.button.custom_minimum_size = Vector2(0, 58)
 	row.button.visible = not is_quiet
 	row.button.pressed.connect(_select.bind(key))

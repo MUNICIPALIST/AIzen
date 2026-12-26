@@ -152,7 +152,7 @@ func _make_floor(size: float) -> MeshInstance3D:
 	disc.radial_segments = 72
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(0.09, 0.14, 0.19)
+	material.albedo_color = Color(0.12, 0.12, 0.125)
 	disc.material = material
 	var stand := MeshInstance3D.new()
 	stand.mesh = disc

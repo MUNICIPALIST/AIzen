@@ -23,6 +23,7 @@ func _ready() -> void:
 	if not Network.is_host():
 		return
 	add_to_group("navigation_area")
+	add_to_group(LoadingScreen.PART)
 	# Блокам нужно мгновение, чтобы создать свои столкновения.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -62,6 +63,8 @@ func _on_built(fresh: NavigationMesh) -> void:
 		return
 	_is_building = false
 	navigation_mesh = fresh
+	if is_in_group(LoadingScreen.PART):
+		remove_from_group(LoadingScreen.PART)
 	if _is_again:
 		_is_again = false
 		rebuild()

@@ -47,7 +47,7 @@ offset_left = 14.0
 offset_top = 6.0
 offset_right = 210.0
 offset_bottom = 28.0
-theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 14
 
 [node name="Title" type="Label" parent="Cards/Card1"]
@@ -62,7 +62,7 @@ offset_left = 14.0
 offset_top = 48.0
 offset_right = 216.0
 offset_bottom = 102.0
-theme_override_colors/font_color = Color(0.78, 0.82, 0.9, 1)
+theme_override_colors/font_color = Color(0.694, 0.694, 0.694, 1)
 theme_override_constants/line_spacing = -2
 theme_override_font_sizes/font_size = 13
 autowrap_mode = 3
@@ -80,7 +80,7 @@ offset_left = 14.0
 offset_top = 6.0
 offset_right = 210.0
 offset_bottom = 28.0
-theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 14
 
 [node name="Title" type="Label" parent="Cards/Card2"]
@@ -95,7 +95,7 @@ offset_left = 14.0
 offset_top = 48.0
 offset_right = 216.0
 offset_bottom = 102.0
-theme_override_colors/font_color = Color(0.78, 0.82, 0.9, 1)
+theme_override_colors/font_color = Color(0.694, 0.694, 0.694, 1)
 theme_override_constants/line_spacing = -2
 theme_override_font_sizes/font_size = 13
 autowrap_mode = 3
@@ -113,7 +113,7 @@ offset_left = 14.0
 offset_top = 6.0
 offset_right = 210.0
 offset_bottom = 28.0
-theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 14
 
 [node name="Title" type="Label" parent="Cards/Card3"]
@@ -128,7 +128,7 @@ offset_left = 14.0
 offset_top = 48.0
 offset_right = 216.0
 offset_bottom = 102.0
-theme_override_colors/font_color = Color(0.78, 0.82, 0.9, 1)
+theme_override_colors/font_color = Color(0.694, 0.694, 0.694, 1)
 theme_override_constants/line_spacing = -2
 theme_override_font_sizes/font_size = 13
 autowrap_mode = 3

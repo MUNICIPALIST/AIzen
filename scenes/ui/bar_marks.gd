@@ -24,9 +24,9 @@ func _draw() -> void:
 	var count: int = floori(_bar.max_value / each)
 	for i in range(1, count):
 		var x: float = size.x * i * each / _bar.max_value
-		draw_line(Vector2(x, 0.0), Vector2(x, size.y), Color(0.02, 0.04, 0.07, 0.75), 1.5)
+		draw_line(Vector2(x, 0.0), Vector2(x, size.y), Color(0.028, 0.028, 0.028, 0.75), 1.5)
 	if has_cross:
-		var color := Color(1.0, 0.35, 0.3) if _bar.value <= _bar.max_value * 0.3 else Color(0.45, 0.85, 1.0)
+		var color := Color(1.0, 0.35, 0.3) if _bar.value <= _bar.max_value * 0.3 else Color(1.0, 1.0, 1.0)
 		var center := Vector2(size.x - 9.0, -17.0)
 		draw_rect(Rect2(center - Vector2(8, 2.5), Vector2(16, 5)), color)
 		draw_rect(Rect2(center - Vector2(2.5, 8), Vector2(5, 16)), color)

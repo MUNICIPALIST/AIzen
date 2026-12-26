@@ -51,7 +51,10 @@ void fragment() {
 	float depth = texture(depth_texture, SCREEN_UV).r;
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	body *= smoothstep(0.0, 0.9, VERTEX.z - behind.z / behind.w);
-	body *= smoothstep(0.3, 1.4, -VERTEX.z);
+	// Вплотную к глазам клуб почти прозрачный: иначе он закрывает весь экран.
+	body *= smoothstep(0.4, 5.0, -VERTEX.z);
+	// Когда огонь погас, дым редеет, а не висит чёрной стеной.
+	body *= 1.0 - 0.5 * step(0.001, fire) * smoothstep(burn * 0.6, 1.0, age);
 	if (body < 0.004) {
 		discard;
 	}

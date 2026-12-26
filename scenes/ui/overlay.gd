@@ -48,6 +48,8 @@ func _ready() -> void:
 
 ## У каждого уровня свой свет: настраиваем его, как только он появился.
 func _on_node_added(node: Node) -> void:
+	if node.get_parent() == get_tree().root and Network.KINDS.values().any(func(kind: Dictionary) -> bool: return kind.level == node.scene_file_path):
+		$LoadingScreen.watch_level()
 	if node is WorldEnvironment and node.get_viewport() == get_window():
 		Graphics.apply_world(node)
 	elif Toaster.is_on and node is Node3D:

@@ -3,8 +3,8 @@ extends Control
 ## Рисунок отдачи: куда уйдут выстрелы очереди, если не держать прицел мышью.
 ## Первый выстрел внизу. Чтобы попадать в одну точку, веди мышь обратно.
 
-const PLAIN := Color(0.55, 0.65, 0.76)
-const ACCENT := Color(1.0, 0.72, 0.35)
+const PLAIN := Color(0.537, 0.537, 0.537)
+const ACCENT := Color(1.0, 1.0, 1.0)
 
 var _points: PackedVector2Array = []
 var _height: float = 1.0
@@ -22,7 +22,7 @@ func show_weapon(weapon: WeaponData) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.05, 0.09, 0.72))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.034, 0.034, 0.034, 0.72))
 	var font: Font = get_theme_default_font()
 	draw_string(font, Vector2(8, 17), tr("Рисунок отдачи"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, PLAIN)
 	draw_string(font, Vector2(8, size.y - 8), tr("вверх на %.1f°" % _height), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, PLAIN)

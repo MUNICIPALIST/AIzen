@@ -181,6 +181,7 @@ func _ready() -> void:
 		queue_free()
 		return
 	add_to_group("map_style")
+	add_to_group(LoadingScreen.PART)
 	waves.wave_started.connect(_repair_things.unbind(2))
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_dressing = get_parent().get_node("Dressing")
@@ -210,6 +211,7 @@ func _ready() -> void:
 	_place_backdrop()
 	_grow(0.0, true)
 	_tint_crystals(1.0)
+	remove_from_group(LoadingScreen.PART)
 
 
 func _exit_tree() -> void:

@@ -167,7 +167,7 @@ func _draw_column(font: Font, lines: Array[Array], is_right: bool) -> void:
 		if line[0]:
 			var width: float = font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 			var x: float = size.x - width - 14.0 if is_right else 14.0
-			draw_rect(Rect2(x - 5, y, width + 10, LINE), Color(0.02, 0.03, 0.05, 0.72))
+			draw_rect(Rect2(x - 5, y, width + 10, LINE), Color(0.022, 0.022, 0.022, 0.72))
 			draw_string(font, Vector2(x, y + 14.5), line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, line[1])
 			y += LINE
 		else:
@@ -176,7 +176,7 @@ func _draw_column(font: Font, lines: Array[Array], is_right: bool) -> void:
 
 ## Столбики последних измерений. marks: линия, с какого числа жёлтый и красный.
 func _draw_graph(font: Font, at: Vector2, values: Array[float], title: String, marks: Array[float]) -> void:
-	draw_rect(Rect2(at - Vector2(4, 20), GRAPH + Vector2(8, 24)), Color(0.02, 0.03, 0.05, 0.72))
+	draw_rect(Rect2(at - Vector2(4, 20), GRAPH + Vector2(8, 24)), Color(0.022, 0.022, 0.022, 0.72))
 	var top: float = marks[0] * 1.2
 	for value: float in values:
 		top = maxf(top, value)

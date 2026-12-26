@@ -29,7 +29,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.02, 0.03, 0.05, 0.86)
+color = Color(0.022, 0.022, 0.022, 0.86)
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -226,7 +226,7 @@ theme_override_font_sizes/font_size = 12
 [node name="AttackTitle" type="Label" parent="Center/Panel/Box/Row/Info"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-theme_override_colors/font_color = Color(0.95, 0.72, 0.35, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 text = "Что умеет"
 
 [node name="Attack" type="Label" parent="Center/Panel/Box/Row/Info"]

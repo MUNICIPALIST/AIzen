@@ -180,4 +180,8 @@ func _go_to_main_menu() -> void:
 func _restart() -> void:
 	# Паузу нужно снять самим: при перезагрузке уровня она остаётся.
 	get_tree().paused = false
+	LoadingScreen.main.open()
+	# Ждём, пока экран загрузки нарисуется: сборка уровня останавливает кадры.
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().reload_current_scene()

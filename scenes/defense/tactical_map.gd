@@ -7,10 +7,10 @@ extends Control
 const BASES_AREA := Rect2(-58, -58, 116, 116)
 const ENEMY := Color(1.0, 0.27, 0.22)
 const FLYER := Color(1.0, 0.62, 0.15)
-const OWN := Color(0.35, 0.85, 1.0)
-const CORE := Color(0.4, 1.0, 0.6)
-const ROVER := Color(1.0, 0.7, 0.25)
-const EDGE := Color(0.02, 0.04, 0.06, 0.9)
+const OWN := Color(1.0, 1.0, 1.0)
+const CORE := Color.WHITE
+const ROVER := Color(0.72, 0.72, 0.74)
+const EDGE := Color(0.027, 0.027, 0.027, 0.9)
 ## Моб с такой наградой уже великан: у него большой значок.
 const GIANT_BOUNTY: int = 60
 ## Столько секунд мигает постройка, которую бьют.

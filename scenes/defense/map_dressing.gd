@@ -84,6 +84,7 @@ func wake_up() -> void:
 
 func _start() -> void:
 	add_to_group("graphics_listener")
+	add_to_group(LoadingScreen.PART)
 	_random.seed = seed_value
 	var clutter: Node = CLUTTER.instantiate()
 	for mesh: MeshInstance3D in clutter.find_children("*", "MeshInstance3D", true, false):
@@ -111,6 +112,7 @@ func _start() -> void:
 		_lay_cable(cables[i], cables[i + 1])
 	_flush()
 	refresh_graphics()
+	remove_from_group(LoadingScreen.PART)
 
 
 ## Дальше или ближе видно мелочи: зависит от качества картинки.

@@ -5,7 +5,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/ui_buy.wav" id="buy"]
 
 [sub_resource type="StyleBoxFlat" id="bg"]
-bg_color = Color(0.05, 0.08, 0.12, 0.7)
+bg_color = Color(0.057, 0.057, 0.057, 0.7)
 
 [sub_resource type="StyleBoxFlat" id="foe"]
 bg_color = Color(1, 0.32, 0.22, 1)

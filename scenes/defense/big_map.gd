@@ -4,7 +4,7 @@ extends TacticalMap
 ## Бой при этом идёт, и герой может бежать дальше. Узел создаёт Commander.
 
 const FONT_SIZE: int = 15
-const TEXT := Color(0.9, 0.95, 1.0)
+const TEXT := Color(1.0, 1.0, 1.0)
 
 var commander: Commander
 
@@ -37,13 +37,13 @@ func _aim_map() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.01, 0.02, 0.5))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.006, 0.006, 0.006, 0.5))
 	_draw_ground(0.95)
 	_draw_grid()
 	_draw_names()
 	_draw_things()
 	_draw_titles()
-	draw_rect(frame, Color(0.6, 0.8, 1.0, 0.6), false, 2.0)
+	draw_rect(frame, Color(1.0, 1.0, 1.0, 0.6), false, 2.0)
 	_draw_enemies()
 	_draw_legend()
 
@@ -91,7 +91,7 @@ func _draw_enemies() -> void:
 	var titles: Array[String] = counts.keys()
 	titles.sort_custom(func(a: String, b: String) -> bool: return counts[a] > counts[b])
 	var place := Vector2(frame.position.x - 214.0, frame.position.y)
-	draw_rect(Rect2(place, Vector2(200, 44 + maxi(titles.size(), 1) * 22)), Color(0.03, 0.05, 0.08, 0.8))
+	draw_rect(Rect2(place, Vector2(200, 44 + maxi(titles.size(), 1) * 22)), Color(0.035, 0.035, 0.035, 0.8))
 	_write_line(place + Vector2(14, 25), tr("Врагов на карте: %d" % total), ENEMY if total > 0 else TEXT)
 	if total == 0:
 		_write_line(place + Vector2(14, 50), tr("Пока тихо"), Color(TEXT, 0.7))
@@ -107,7 +107,7 @@ func _draw_legend() -> void:
 	elif Network.is_bases:
 		names = ["Ты", "Враг", "Летающий враг", "Великан или босс", "Башня", "База", "Свой боец"]
 	var place := Vector2(frame.end.x + 14.0, frame.position.y)
-	draw_rect(Rect2(place, Vector2(200, 46 + names.size() * 25)), Color(0.03, 0.05, 0.08, 0.8))
+	draw_rect(Rect2(place, Vector2(200, 46 + names.size() * 25)), Color(0.035, 0.035, 0.035, 0.8))
 	for i in names.size():
 		var spot: Vector2 = place + Vector2(20, 22 + i * 25)
 		match names[i]:
@@ -116,7 +116,7 @@ func _draw_legend() -> void:
 			"Враг":
 				_draw_arrow(spot, Vector2.UP, 6.0, ENEMY)
 			"Боец":
-				_draw_arrow(spot, Vector2.UP, 6.0, Color(0.8, 0.85, 0.9))
+				_draw_arrow(spot, Vector2.UP, 6.0, Color(0.714, 0.714, 0.714))
 			"Точка":
 				QuickDraw.dot(self, spot, 8.0, Outpost.NOBODY)
 			"Свой боец":

@@ -155,7 +155,7 @@ func _show_health(current: int, maximum: int) -> void:
 	label.text = "%d / %d" % [current, maximum]
 	var is_low: bool = part <= 0.35
 	label.modulate = Color(1.0, 0.4, 0.3) if is_low else Color.WHITE
-	$HealthPanel.accent = Color(1.0, 0.25, 0.15) if is_low else Color(0.33, 0.8, 1.0)
+	$HealthPanel.accent = Color(1.0, 0.25, 0.15) if is_low else Color(1.0, 1.0, 1.0)
 	var look: ShaderMaterial = _damage_flash.material
 	look.set_shader_parameter("danger", clampf((0.35 - part) / 0.35, 0.0, 1.0) if current > 0 else 0.0)
 
