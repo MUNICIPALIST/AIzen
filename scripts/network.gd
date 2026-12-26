@@ -12,7 +12,7 @@ enum Mode {
 const MAX_PLAYERS: int = 4
 ## Версия сетевых правил, у сервера и игроков должна совпадать. Меняй её, только
 ## если изменилось то, что передаётся по сети: тогда нужно обновить и сервер.
-const PROTOCOL: String = "0.25.0"
+const PROTOCOL: String = "0.28.0"
 ## Наш сервер в интернете: сюда подключаемся и отсюда берём обновления.
 const SERVER_ADDRESS: String = "56.228.131.45"
 const DEFAULT_PORT: int = 7777
@@ -23,9 +23,12 @@ const DEFENSE_LEVEL: String = "res://scenes/defense/defense_level.tscn"
 const BASES_LEVEL: String = "res://scenes/defense/two_bases_level.tscn"
 ## Четыре базы: каждый сам за себя.
 const FOUR_LEVEL: String = "res://scenes/defense/four_bases_level.tscn"
+## Плотина: та же оборона, но в каньоне.
+const DAM_LEVEL: String = "res://scenes/defense/dam_level.tscn"
 ## Все режимы: название, уровень, можно ли по сети и есть ли враждующие команды.
 const KINDS: Dictionary[String, Dictionary] = {
 	"defense": {"title": "Оборона базы", "level": DEFENSE_LEVEL, "is_online": true, "is_versus": false, "teams": 1},
+	"dam": {"title": "Плотина", "level": DAM_LEVEL, "is_online": true, "is_versus": false, "teams": 1},
 	"bases": {"title": "Две базы", "level": BASES_LEVEL, "is_online": true, "is_versus": true, "teams": 2},
 	"four": {"title": "Четыре базы", "level": FOUR_LEVEL, "is_online": true, "is_versus": true, "teams": 4},
 	"arena": {"title": "Арена", "level": LEVEL, "is_online": false, "is_versus": false, "teams": 1},
@@ -45,6 +48,8 @@ static var is_defense: bool = true
 static var is_bases: bool = false
 ## Режим «Четыре базы». Он построен на «Двух базах», поэтому is_bases тоже true.
 static var is_four: bool = false
+## Карта «Плотина». Правила те же, что в обороне.
+static var is_dam: bool = false
 ## За кого хотим играть по сети: номер команды, −1 — всё равно.
 static var wished_team: int = -1
 static var address: String = SERVER_ADDRESS
@@ -68,13 +73,14 @@ static func is_host() -> bool:
 static func get_kind() -> String:
 	if not is_defense:
 		return "arena"
-	return "four" if is_bases and is_four else ("bases" if is_bases else "defense")
+	return "four" if is_bases and is_four else ("bases" if is_bases else ("dam" if is_dam else "defense"))
 
 
 static func set_kind(kind: String) -> void:
 	is_defense = kind != "arena"
 	is_bases = KINDS[kind].is_versus
 	is_four = kind == "four"
+	is_dam = kind == "dam"
 
 
 ## Карта круглая и большая: оборона и «Четыре базы». У «Двух баз» она длинная.
@@ -84,7 +90,7 @@ static func is_round() -> bool:
 
 ## От середины карты до края, в метрах.
 static func get_map_radius() -> float:
-	return 58.0 if not is_round() else 115.0 if is_four else 180.0
+	return 58.0 if not is_round() else 115.0 if is_four else 125.0 if is_dam else 180.0
 
 
 ## Сколько команд воюет.

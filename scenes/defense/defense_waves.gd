@@ -736,6 +736,8 @@ func _send_supply(delay: float, number: int) -> void:
 		return
 	for i in 40:
 		var point := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * (randf_range(17.0, 33.0) if randf() < 0.4 else randf_range(58.0, 78.0))
+		if not Canyon.is_open(point, 3.0):
+			continue
 		if get_place_problem(point).is_empty() or _towers.size() >= MAX_TOWERS:
 			_supplies_sent += 1
 			_drop_supply.rpc(_supplies_sent, point, SUPPLY_REWARD + 15 * number)
@@ -962,7 +964,7 @@ func describe_battle() -> Dictionary:
 	# Волну, которую не добили, играем ещё раз, но только с оставшимися.
 	var passed: int = wave if is_preparing() else wave - 1
 	return {
-		"difficulty": Difficulty.level, "wave": passed, "rest": rest, "is_endless": is_endless,
+		"kind": Network.get_kind(), "difficulty": Difficulty.level, "wave": passed, "rest": rest, "is_endless": is_endless,
 		"score": score, "credits": credits, "kills": kills, "hero_kills": hero_kills, "earned": earned, "fight_time": fight_time,
 		"twist": twist, "portals": open_portals, "portal_order": _portal_order, "sites": _sites, "met": _met,
 		"strike_time": strike_times[0], "power_time": power_time, "ammo_time": ammo_time,
@@ -1310,7 +1312,7 @@ func get_place_problem(point: Vector3, team: int = Team.BLUE) -> String:
 			if _towers[id].global_position.distance_to(point) < 1.0:
 				return "Место занято"
 		return ""
-	if not area.has_point(Vector2(point.x, point.z)) or point.y > 9.0:
+	if not area.has_point(Vector2(point.x, point.z)) or point.y > 9.0 or not Canyon.is_open(point, 0.5):
 		return "За краем карты"
 	for portal: Marker3D in get_portals():
 		if portal.global_position.distance_to(point) < PORTAL_GAP:

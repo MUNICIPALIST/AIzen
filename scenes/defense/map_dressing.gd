@@ -285,7 +285,7 @@ func _scatter_crumbs() -> void:
 
 ## Свободно ли место: стен и построек рядом нет.
 func is_free(spot: Vector3, radius: float) -> bool:
-	if Building.covers(get_tree(), spot, radius + 0.6):
+	if Building.covers(get_tree(), spot, radius + 0.6) or not Canyon.is_open(spot, radius):
 		return false
 	var query := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()

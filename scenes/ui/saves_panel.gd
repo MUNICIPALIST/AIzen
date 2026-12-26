@@ -5,6 +5,8 @@ signal chosen(state: Dictionary)
 ## Список стал другим: главному меню пора обновить кнопку.
 signal changed
 
+## Показываем бои только выбранного режима.
+var _kind: String = "defense"
 var _saves: Array[Dictionary] = []
 var _index: int = 0
 ## Удаление нужно подтвердить вторым нажатием.
@@ -18,7 +20,8 @@ func _ready() -> void:
 	%RemoveButton.pressed.connect(_remove)
 
 
-func open() -> void:
+func open(kind: String) -> void:
+	_kind = kind
 	show()
 	_fill()
 	%EnterButton.grab_focus(true)
@@ -31,7 +34,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _fill() -> void:
-	_saves = Saves.get_list()
+	_saves = Saves.get_list(_kind)
 	for old: Node in %List.get_children():
 		old.free()
 	var group := ButtonGroup.new()

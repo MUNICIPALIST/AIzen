@@ -16,7 +16,7 @@ const VIEW_TIME: float = 4.0
 @onready var _join_button: Button = %JoinButton
 @onready var _picture: TextureRect = %Picture
 @onready var _next_picture: TextureRect = %NextPicture
-@onready var _cards: Array[Button] = [%DefenseCard, %BasesCard, %FourCard, %ArenaCard]
+@onready var _cards: Array[Button] = [%DefenseCard, %DamCard, %BasesCard, %FourCard, %ArenaCard]
 @onready var _version_label: Label = %VersionLabel
 @onready var _update_panel: Control = %UpdatePanel
 @onready var _update_label: Label = %UpdateLabel
@@ -53,7 +53,7 @@ func _ready() -> void:
 	_show_language()
 	_join_button.pressed.connect(func() -> void: %ServerBrowser.open(_card.mode))
 	%ServerBrowser.chosen.connect(_join)
-	%ContinueButton.pressed.connect(%SavesPanel.open)
+	%ContinueButton.pressed.connect(func() -> void: %SavesPanel.open(_card.mode))
 	%SavesPanel.chosen.connect(_continue)
 	%SavesPanel.changed.connect(_show_saves)
 	%QuitButton.pressed.connect(get_tree().quit)
@@ -246,14 +246,14 @@ func _skip_update() -> void:
 
 ## Кнопка появляется, если есть что продолжать.
 func _show_saves() -> void:
-	var saves: Array[Dictionary] = Saves.get_list() if _card.mode == "defense" else ([] as Array[Dictionary])
+	var saves: Array[Dictionary] = Saves.get_list(_card.mode)
 	%ContinueButton.visible = not saves.is_empty()
 	if saves:
 		%ContinueButton.text = "Продолжить бой: волна %d" % (saves[0].wave + 1)
 
 
 func _continue(state: Dictionary) -> void:
-	Network.set_kind("defense")
+	Network.set_kind(state.get("kind", "defense"))
 	Saves.prepare(state)
 	_open(Network.Mode.SOLO)
 
@@ -277,7 +277,7 @@ func _join(address: String, port: int, kind: String, team: int) -> void:
 func _read_arguments() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
 	# Старые волны на арене по сети: ключ нужен и серверу, и игрокам.
-	Network.set_kind("arena" if "--waves" in arguments else ("four" if "--four" in arguments else ("bases" if "--bases" in arguments else "defense")))
+	Network.set_kind("arena" if "--waves" in arguments else ("dam" if "--dam" in arguments else "four" if "--four" in arguments else ("bases" if "--bases" in arguments else "defense")))
 	for argument: String in arguments:
 		var value: String = argument.get_slice("=", 1)
 		if argument.begins_with("--port="):

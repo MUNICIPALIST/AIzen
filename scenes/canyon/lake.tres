@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/canyon/water.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/models/shared/worn_mask.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/snow_02_normal.jpg" id="3"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/noise_texture = ExtResource("2")
+shader_parameter/wave_normal = ExtResource("3")
+shader_parameter/mode = 2

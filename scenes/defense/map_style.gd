@@ -405,7 +405,7 @@ func _place_landmarks() -> void:
 		var taken: Array[Vector3] = []
 		for row: Array in LANDMARKS[id]:
 			# Круглая карта вчетверо больше длинной: и вещей на ней больше.
-			for i in int(row[1] * (1.0 if not Network.is_round() else 2.0 if Network.is_four else 3.6)):
+			for i in int(row[1] * (1.0 if not Network.is_round() else 2.0 if Network.is_four or Network.is_dam else 3.6)):
 				var spot: Vector3 = _find_spot(row[2], taken)
 				if spot == Vector3.INF:
 					continue
@@ -426,6 +426,9 @@ func _place_landmarks() -> void:
 
 ## Лес, базальт или грибы за краем карты: оттуда видно только верхушки.
 func _place_backdrop() -> void:
+	if Network.is_dam:
+		# За скалами каньона этого всё равно не видно.
+		return
 	for id: int in BACKDROP:
 		for row: Array in BACKDROP[id]:
 			var places: Array[Transform3D] = []
@@ -463,7 +466,7 @@ func _find_spot(room: float, taken: Array[Vector3]) -> Vector3:
 		else:
 			var angle: float = _random.randf() * TAU
 			# Дороги идут через каждые 60 градусов, их не занимаем.
-			if not Network.is_four and absf(angle_difference(angle * 6.0, 0.0)) < 1.1:
+			if not Network.is_four and not Network.is_dam and absf(angle_difference(angle * 6.0, 0.0)) < 1.1:
 				continue
 			spot = Vector3(sin(angle), 0, cos(angle)) * sqrt(_random.randf_range(3600.0, pow(Network.get_map_radius() - 6.0, 2.0)))
 			# У баз и ворот четырёх команд должно быть просторно.
@@ -549,7 +552,7 @@ func _place_litter() -> void:
 	for id: int in LITTER:
 		for row: Array in LITTER[id]:
 			var batches: Dictionary = {}
-			for i in int(row[1] * (1.0 if not Network.is_round() else 3.0 if Network.is_four else 6.0)):
+			for i in int(row[1] * (1.0 if not Network.is_round() else 3.0 if Network.is_four else 5.0 if Network.is_dam else 6.0)):
 				var spot := Vector3(_random.randf_range(-1, 1) * _dressing.half_size.x, 0, _random.randf_range(-1, 1) * _dressing.half_size.y)
 				if spot.length() < 14.0 or not _dressing.is_free(spot, 0.35):
 					continue

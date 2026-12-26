@@ -60,7 +60,13 @@ func _physics_process(delta: float) -> void:
 	if state != State.DEAD:
 		if is_flying and Network.is_host():
 			var height: float = hover_height + sin(_age * 2.0) * 0.4
-			velocity.y = clampf((height - global_position.y) * 2.5, -5.0, 5.0)
+			var climb: float = 5.0
+			if Network.is_dam:
+				# Над каньоном летают поверх скал, а не сквозь них.
+				var ahead: Vector3 = global_position + velocity * Vector3(1.4, 0.0, 1.4)
+				height = maxf(height, maxf(Canyon.get_roof(global_position), Canyon.get_roof(ahead)) + 3.0)
+				climb = 11.0
+			velocity.y = clampf((height - global_position.y) * 2.5, -climb, climb)
 		if help_count > 0 and state != State.IDLE and Network.is_host():
 			_help_time -= delta
 			if _help_time <= 0.0:

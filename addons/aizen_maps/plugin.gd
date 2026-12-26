@@ -5,6 +5,7 @@ extends EditorPlugin
 
 const MAPS: Array[Array] = [
 	["Круглая карта: оборона", "res://scenes/defense/defense_level.tscn"],
+	["Плотина: оборона", "res://scenes/defense/dam_level.tscn"],
 	["Две базы", "res://scenes/defense/two_bases_level.tscn"],
 	["Четыре базы", "res://scenes/defense/four_bases_level.tscn"],
 	["Старая арена", "res://scenes/levels/test_level.tscn"],

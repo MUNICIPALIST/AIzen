@@ -37,8 +37,8 @@ static func write(id: String, state: Dictionary) -> bool:
 	return true
 
 
-## Все бои, свежие первыми. Испорченные файлы пропускаем.
-static func get_list() -> Array[Dictionary]:
+## Бои, свежие первыми: все или только одного режима. Испорченные файлы пропускаем.
+static func get_list(kind: String = "") -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	if not DirAccess.dir_exists_absolute(FOLDER):
 		return list
@@ -46,7 +46,7 @@ static func get_list() -> Array[Dictionary]:
 		if title.get_extension() != "save":
 			continue
 		var state: Dictionary = _read(FOLDER.path_join(title))
-		if state:
+		if state and (kind == "" or state.get("kind", "defense") == kind):
 			state.id = title.get_basename()
 			list.append(state)
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.time > b.time)

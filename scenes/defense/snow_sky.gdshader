@@ -152,7 +152,7 @@ void sky() {
 			vec3 white = mix(mountains * 0.72, mix(clouds, LIGHT0_COLOR, 0.25) * 0.95, lit);
 			vec3 slope = mix(white, mountains * (0.3 + 0.35 * lit), bare * 0.75);
 			// Слои песчаника.
-			slope = mix(slope, mountains * (0.55 + 0.35 * lit + 0.25 * sin(d.y * 240.0 + grain * 3.0)), mesas);
+			slope = mix(slope, mountains * (0.55 + 0.35 * lit + 0.7 * (noise(vec2(d.y * 95.0 + grain * 1.2 + row * 17.0, angle * 5.0)) * 0.65 + noise(vec2(d.y * 230.0 + grain, angle * 9.0)) * 0.35 - 0.5) * smoothstep(-0.02, 0.03, d.y)), mesas);
 			if (lava > 0.0) {
 				// Потоки лавы стекают от верхушки.
 				float flow = abs(noise(vec2(angle * (30.0 + row * 9.0), d.y * 24.0 + row * 7.0)) - 0.5);

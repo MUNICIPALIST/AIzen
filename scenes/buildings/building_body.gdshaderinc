@@ -96,7 +96,11 @@ void fragment() {
 	float cover = max(cap, bank);
 
 	rain_wet(world_point, own_normal.y, outside, color, rough);
-	ALBEDO = mix(color, vec3(0.8, 0.86, 0.95) * cover_look.rgb, cover);
+	vec3 mound = vec3(0.8, 0.86, 0.95) * cover_look.rgb;
+	if (cover > 0.01 && mix(style_extra_a.g, style_extra_b.g, part) < 0.5) {
+		mound = style_ledge(world_point.xz, part);
+	}
+	ALBEDO = mix(color, mound, cover);
 	METALLIC = metallic * (1.0 - cover);
 	ROUGHNESS = mix(rough, 0.8, cover);
 	SPECULAR = 0.45;

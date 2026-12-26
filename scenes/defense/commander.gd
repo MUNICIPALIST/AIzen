@@ -430,6 +430,8 @@ func _interact() -> void:
 			_use_turret(turret)
 	elif _is_near_bridge():
 		_core.town.bridge.request_board(true)
+	elif _find_flood():
+		_find_flood().request()
 	else:
 		_use_fighter(_find_near_fighter())
 
@@ -455,6 +457,12 @@ func _watch_bridge() -> void:
 
 
 ## Герой у стены базы, а мостик построен и свободен.
+## Пульт шлюза рядом. Он есть только на карте «Плотина».
+func _find_flood() -> Flood:
+	var flood: Flood = Flood.find(get_tree())
+	return flood if flood and flood.is_near(_hero) else null
+
+
 func _is_near_bridge() -> bool:
 	if not _hero.health.is_alive() or _hero.vehicle or not _core.town or not _core.town.bridge.is_open() or _core.town.bridge.driver != 0:
 		return false
@@ -627,6 +635,9 @@ func _update_labels() -> void:
 				text = ("E — на площадку башни     " if near.lift > 0.0 and not near.is_on_deck(_hero.global_position) else "E — сесть за башню     ") + text
 			elif _is_near_bridge():
 				text = "E — на командный мостик     " + text
+			elif _find_flood():
+				var wait: int = _find_flood().get_wait()
+				text = ("Озеро набирается: %d с" % wait if wait > 0 else "E — открыть шлюз и смыть врагов") + "     " + text
 			elif _find_near_fighter():
 				text = tr("E — вселиться: %s" % _find_near_fighter().get_title()) + "     " + text
 			if not _hero.health.is_alive():
