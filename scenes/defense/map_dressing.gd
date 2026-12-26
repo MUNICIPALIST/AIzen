@@ -36,6 +36,11 @@ const LOOKS: Dictionary[String, Array] = {
 	"t_rust": [Color(0.24, 0.12, 0.07), 0.35, 0.8, 1.2],
 	"t_green": [Color(0.2, 0.23, 0.13), 0.1, 0.6, 1.0],
 	"t_brass": [Color(0.6, 0.42, 0.16), 0.9, 0.35, 0.4],
+	# Обшивка огромных вещей: листы на ней крупнее.
+	"hull": [Color(0.55, 0.57, 0.59), 0.15, 0.55, 0.9],
+	"hull_dark": [Color(0.13, 0.14, 0.16), 0.4, 0.6, 0.6],
+	"hull_rust": [Color(0.27, 0.13, 0.07), 0.3, 0.8, 1.1],
+	"hull_base": [Color(0.2, 0.21, 0.23), 0.1, 0.7, 0.6],
 	"burnt": [Color(0.075, 0.065, 0.06), 0.2, 0.85, 0.7],
 	"bark": [Color(0.13, 0.09, 0.06), 0.0, 0.95, 0.4],
 	"wood": [Color(0.22, 0.16, 0.11), 0.0, 0.9, 0.2],
@@ -171,7 +176,7 @@ static func make_worn(kind: String, paint: int, own := Color.BLACK, snow: float 
 	material.set_shader_parameter("tint", PAINTS[paint] if kind == "t_paint" else look[0] if own == Color.BLACK else own.darkened(0.25))
 	material.set_shader_parameter("snow", snow)
 	# Стиль карты перекрашивает постройки, а мелочь почти не трогает.
-	material.set_shader_parameter("repaint_share", 1.0 if kind == "t_paint" else 0.25 if kind.begins_with("t_") else 0.0)
+	material.set_shader_parameter("repaint_share", 1.0 if kind in ["t_paint", "hull"] else 0.25 if kind.begins_with("t_") else 0.0)
 	material.set_shader_parameter("metal", look[1])
 	material.set_shader_parameter("roughness", look[2])
 	material.set_shader_parameter("wear", look[3])
@@ -179,7 +184,7 @@ static func make_worn(kind: String, paint: int, own := Color.BLACK, snow: float 
 	material.set_shader_parameter("normal_texture", NORMAL)
 	material.set_shader_parameter("snow_normal", SNOW_NORMAL)
 	# На ткани, кости и обгоревшей броне мелкие швы листов ни к чему.
-	material.set_shader_parameter("tile_size", 9.0 if kind in ["burnt", "bone", "wood", "cloth", "cloth_dark"] else 2.4)
+	material.set_shader_parameter("tile_size", 8.0 if kind.begins_with("hull") else 9.0 if kind in ["burnt", "bone", "wood", "cloth", "cloth_dark"] else 2.4)
 	return material
 
 

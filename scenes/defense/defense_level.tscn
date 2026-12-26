@@ -82,6 +82,12 @@
 [ext_resource type="PackedScene" path="res://scenes/field/pillbox.tscn" id="f_pillbox"]
 [ext_resource type="PackedScene" path="res://scenes/field/pad.tscn" id="f_pad"]
 
+[ext_resource type="PackedScene" path="res://scenes/field/wreck.tscn" id="f_wreck"]
+[ext_resource type="PackedScene" path="res://scenes/field/spire.tscn" id="f_spire"]
+[ext_resource type="PackedScene" path="res://scenes/field/colossus.tscn" id="f_colossus"]
+[ext_resource type="PackedScene" path="res://scenes/field/skyrail.tscn" id="f_skyrail"]
+[ext_resource type="Script" path="res://scenes/defense/sky_life.gd" id="sky_life"]
+
 [sub_resource type="BoxShape3D" id="bound"]
 size = Vector3(98.5, 90, 1)
 
@@ -2193,13 +2199,6 @@ rotation = Vector3(0, 0.7688, 0)
 use_collision = true
 size = Vector3(11.3939, 5.2628, 9.8313)
 
-[node name="RidgeOut224Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(120.697, 2.3729, -12.9991)
-rotation = Vector3(0, 1.1078, 0)
-use_collision = true
-size = Vector3(9.2015, 4.7459, 11.6073)
-
 [node name="RidgeOut225Body" type="CSGBox3D" parent="Geometry"]
 visible = false
 position = Vector3(129.6587, 3.0824, 56.9951)
@@ -2262,13 +2261,6 @@ position = Vector3(108.7022, 2.1109, 78.1758)
 rotation = Vector3(0, -2.8162, 0)
 use_collision = true
 size = Vector3(8.1108, 4.2219, 10.3176)
-
-[node name="RidgeOut233Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(72.4517, 2.2276, 98.0954)
-rotation = Vector3(0, -2.644, 0)
-use_collision = true
-size = Vector3(9.6197, 4.4551, 8.3088)
 
 [node name="RidgeOut234Body" type="CSGBox3D" parent="Geometry"]
 visible = false
@@ -2340,13 +2332,6 @@ rotation = Vector3(0, 4.2816, 0)
 use_collision = true
 size = Vector3(11.9017, 5.2139, 10.0147)
 
-[node name="RidgeOut243Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-116.5266, 2.5188, 95.3333)
-rotation = Vector3(0, -0.2662, 0)
-use_collision = true
-size = Vector3(9.7671, 5.0376, 12.3208)
-
 [node name="RidgeOut244Body" type="CSGBox3D" parent="Geometry"]
 visible = false
 position = Vector3(-88.3404, 3.1063, 122.1838)
@@ -2410,27 +2395,6 @@ rotation = Vector3(0, -7.3374, 0)
 use_collision = true
 size = Vector3(2.6, 3.1, 6.2)
 
-[node name="OutContainer112Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-142.5, 1.55, 23.6252)
-rotation = Vector3(0, -8.8928, 0)
-use_collision = true
-size = Vector3(2.6, 3.1, 6.2)
-
-[node name="OutContainer113Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-152, 1.55, 23.8689)
-rotation = Vector3(0, -6.1719, 0)
-use_collision = true
-size = Vector3(2.6, 3.1, 6.2)
-
-[node name="OutContainer114Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-161.5, 1.55, 24.3319)
-rotation = Vector3(0, -8.8845, 0)
-use_collision = true
-size = Vector3(2.6, 3.1, 6.2)
-
 [node name="OutContainer115Body" type="CSGBox3D" parent="Geometry"]
 visible = false
 position = Vector3(-133, 1.55, 10.8564)
@@ -2438,38 +2402,10 @@ rotation = Vector3(0, -9.0432, 0)
 use_collision = true
 size = Vector3(2.6, 3.1, 6.2)
 
-[node name="OutContainer116Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-152, 1.55, 10.4429)
-rotation = Vector3(0, -7.4202, 0)
-use_collision = true
-size = Vector3(2.6, 3.1, 6.2)
-
-[node name="OutContainer117Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-161.5, 1.55, 11.0719)
-rotation = Vector3(0, -7.3386, 0)
-use_collision = true
-size = Vector3(2.6, 3.1, 6.2)
-
 [node name="OutContainer118Body" type="CSGBox3D" parent="Geometry"]
 visible = false
 position = Vector3(-133, 1.55, -2.3932)
 rotation = Vector3(0, -7.2805, 0)
-use_collision = true
-size = Vector3(2.6, 3.1, 6.2)
-
-[node name="OutContainer119Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-142.5, 1.55, -2.2124)
-rotation = Vector3(0, -7.8406, 0)
-use_collision = true
-size = Vector3(2.6, 3.1, 6.2)
-
-[node name="OutContainer120Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-161.5, 1.55, -1.8262)
-rotation = Vector3(0, -8.8264, 0)
 use_collision = true
 size = Vector3(2.6, 3.1, 6.2)
 
@@ -2501,33 +2437,12 @@ rotation = Vector3(0, 0.6101, 0)
 use_collision = true
 size = Vector3(8.2961, 4.3183, 10.5532)
 
-[node name="RidgeOut253Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-163.6424, 2.5848, 40.9342)
-rotation = Vector3(0, 0.1936, 0)
-use_collision = true
-size = Vector3(10.023, 5.1696, 12.6435)
-
 [node name="RidgeOut254Body" type="CSGBox3D" parent="Geometry"]
 visible = false
 position = Vector3(-155.7197, 2.2255, -64.2092)
 rotation = Vector3(0, 0.2487, 0)
 use_collision = true
 size = Vector3(9.6106, 4.4509, 8.301)
-
-[node name="RidgeOut255Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-137.1812, 3.4836, 53.3979)
-rotation = Vector3(0, -4.9165, 0)
-use_collision = true
-size = Vector3(13.5514, 6.9673, 12.7046)
-
-[node name="RidgeOut256Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-119.6364, 2.0939, 47.5748)
-rotation = Vector3(0, 0.2046, 0)
-use_collision = true
-size = Vector3(9.0423, 4.1877, 7.8101)
 
 [node name="RidgeOut257Body" type="CSGBox3D" parent="Geometry"]
 visible = false
@@ -2578,24 +2493,10 @@ rotation = Vector3(0, 2.9022, 0)
 use_collision = true
 size = Vector3(12.7316, 5.5774, 10.713)
 
-[node name="RidgeOut264Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-120.3762, 1.8369, 11.6414)
-rotation = Vector3(0, -3.0248, 0)
-use_collision = true
-size = Vector3(7.9324, 3.6737, 6.8515)
-
 [node name="OutContainer124Body" type="CSGBox3D" parent="Geometry"]
 visible = false
 position = Vector3(-91.5167, 1.55, -106.5115)
 rotation = Vector3(0, -3.6888, 0)
-use_collision = true
-size = Vector3(2.6, 3.1, 6.2)
-
-[node name="OutContainer125Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-86.4641, 1.55, -141.7602)
-rotation = Vector3(0, -1.4888, 0)
 use_collision = true
 size = Vector3(2.6, 3.1, 6.2)
 
@@ -2675,27 +2576,6 @@ position = Vector3(-97.3516, 2.8034, -84.15)
 rotation = Vector3(0, -3.4608, 0)
 use_collision = true
 size = Vector3(10.7714, 5.6067, 13.702)
-
-[node name="RidgeOut275Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-56.4366, 1.8087, -144.4547)
-rotation = Vector3(0, 0.5123, 0)
-use_collision = true
-size = Vector3(8.2574, 3.6174, 6.9482)
-
-[node name="RidgeOut276Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-49.4325, 2.2862, -113.4948)
-rotation = Vector3(0, 0.4143, 0)
-use_collision = true
-size = Vector3(10.4373, 4.5724, 8.7825)
-
-[node name="RidgeOut277Body" type="CSGBox3D" parent="Geometry"]
-visible = false
-position = Vector3(-76.0589, 1.7171, -98.9424)
-rotation = Vector3(0, -3.1339, 0)
-use_collision = true
-size = Vector3(6.5975, 3.4341, 8.3925)
 
 [node name="HeroBounds" type="StaticBody3D" parent="."]
 collision_layer = 16
@@ -4239,9 +4119,6 @@ transform = Transform3D(-2.3386, 0, -3.6545, 0, 4.3387, 0, 3.6545, 0, -2.3386, 1
 [node name="RidgeOut223" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(1.1307, 0, -4.0976, 0, 4.2507, 0, 4.0976, 0, 1.1307, 165.2107, -0.4048, -17.131)
 
-[node name="RidgeOut224" parent="Decor" instance=ExtResource("rk_b")]
-transform = Transform3D(-1.9899, 0, -3.2763, 0, 3.8332, 0, 3.2763, 0, -1.9899, 120.6411, -0.3651, -12.9315)
-
 [node name="RidgeOut225" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-4.9425, 0, 0.6044, 0, 4.9793, 0, -0.6044, 0, -4.9425, 129.4712, -0.4742, 56.9646)
 
@@ -4311,9 +4188,6 @@ transform = Transform3D(-0.8363, 0, -3.7605, 0, 3.8524, 0, 3.7605, 0, -0.8363, 1
 
 [node name="RidgeOut232" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-3.1449, 0, -1.3181, 0, 3.41, 0, 1.3181, 0, -3.1449, 108.7381, -0.3248, 78.1654)
-
-[node name="RidgeOut233" parent="Decor" instance=ExtResource("rk_b")]
-transform = Transform3D(0.0254, 0, 3.5983, 0, 3.5984, 0, -3.5983, 0, 0.0254, 72.4476, -0.3427, 97.9382)
 
 [node name="RidgeOut234" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(1.1492, 0, -4.2373, 0, 4.3904, 0, 4.2373, 0, 1.1492, 12.1156, -0.4181, 132.2392)
@@ -4388,9 +4262,6 @@ transform = Transform3D(4.7998, 0, -0.1963, 0, 4.8039, 0, 0.1963, 0, 4.7998, -12
 [node name="RidgeOut242" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(2.8862, 0, -3.0666, 0, 4.2112, 0, 3.0666, 0, 2.8862, -84.9992, -0.4011, 92.5509)
 
-[node name="RidgeOut243" parent="Decor" instance=ExtResource("rk_a")]
-transform = Transform3D(-3.8235, 0, 1.3914, 0, 4.0688, 0, -1.3914, 0, -3.8235, -116.6086, -0.3875, 95.2891)
-
 [node name="RidgeOut244" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(0.4211, 0, -5.0001, 0, 5.0178, 0, 5.0001, 0, 0.4211, -88.3148, -0.4779, 122.3997)
 
@@ -4461,57 +4332,15 @@ rotation = Vector3(0, -7.3374, 0)
 mesh = ExtResource("e18")
 surface_material_override/0 = ExtResource("e22")
 
-[node name="OutContainer112" type="MeshInstance3D" parent="Decor"]
-position = Vector3(-142.5, 0, 23.6252)
-rotation = Vector3(0, -8.8928, 0)
-mesh = ExtResource("e18")
-surface_material_override/0 = ExtResource("e19")
-
-[node name="OutContainer113" type="MeshInstance3D" parent="Decor"]
-position = Vector3(-152, 0, 23.8689)
-rotation = Vector3(0, -6.172, 0)
-mesh = ExtResource("e18")
-surface_material_override/0 = ExtResource("e21")
-
-[node name="OutContainer114" type="MeshInstance3D" parent="Decor"]
-position = Vector3(-161.5, 0, 24.3319)
-rotation = Vector3(0, -8.8845, 0)
-mesh = ExtResource("e18")
-surface_material_override/0 = ExtResource("e19")
-
 [node name="OutContainer115" type="MeshInstance3D" parent="Decor"]
 position = Vector3(-133, 0, 10.8564)
 rotation = Vector3(0, -9.0432, 0)
 mesh = ExtResource("e18")
 surface_material_override/0 = ExtResource("e21")
 
-[node name="OutContainer116" type="MeshInstance3D" parent="Decor"]
-position = Vector3(-152, 0, 10.4429)
-rotation = Vector3(0, -7.4202, 0)
-mesh = ExtResource("e18")
-surface_material_override/0 = ExtResource("e20")
-
-[node name="OutContainer117" type="MeshInstance3D" parent="Decor"]
-position = Vector3(-161.5, 0, 11.0719)
-rotation = Vector3(0, -7.3387, 0)
-mesh = ExtResource("e18")
-surface_material_override/0 = ExtResource("e22")
-
 [node name="OutContainer118" type="MeshInstance3D" parent="Decor"]
 position = Vector3(-133, 0, -2.3932)
 rotation = Vector3(0, -7.2806, 0)
-mesh = ExtResource("e18")
-surface_material_override/0 = ExtResource("e19")
-
-[node name="OutContainer119" type="MeshInstance3D" parent="Decor"]
-position = Vector3(-142.5, 0, -2.2124)
-rotation = Vector3(0, -7.8406, 0)
-mesh = ExtResource("e18")
-surface_material_override/0 = ExtResource("e21")
-
-[node name="OutContainer120" type="MeshInstance3D" parent="Decor"]
-position = Vector3(-161.5, 0, -1.8262)
-rotation = Vector3(0, -8.8264, 0)
 mesh = ExtResource("e18")
 surface_material_override/0 = ExtResource("e19")
 
@@ -4536,17 +4365,8 @@ surface_material_override/0 = ExtResource("e22")
 [node name="RidgeOut252" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(2.7085, 0, 2.1975, 0, 3.4878, 0, -2.1975, 0, 2.7085, -155.935, -0.3322, 64.6023)
 
-[node name="RidgeOut253" parent="Decor" instance=ExtResource("rk_b")]
-transform = Transform3D(-4.1498, 0, -0.4617, 0, 4.1754, 0, 0.4617, 0, -4.1498, -163.738, -0.3977, 40.9309)
-
 [node name="RidgeOut254" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-0.9102, 0, -3.4779, 0, 3.595, 0, 3.4779, 0, -0.9102, -155.7544, -0.3424, -64.0559)
-
-[node name="RidgeOut255" parent="Decor" instance=ExtResource("rk_b")]
-transform = Transform3D(-4.9742, 0, -2.6316, 0, 5.6274, 0, 2.6316, 0, -4.9742, -137.2541, -0.5359, 53.516)
-
-[node name="RidgeOut256" parent="Decor" instance=ExtResource("rk_c")]
-transform = Transform3D(-0.9997, 0, -3.2313, 0, 3.3824, 0, 3.2313, 0, -0.9997, -119.6753, -0.3221, 47.7175)
 
 [node name="RidgeOut257" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(0.0343, 0, 3.0607, 0, 3.0609, 0, -3.0607, 0, 0.0343, -129.1992, -0.2915, 36.7277)
@@ -4568,9 +4388,6 @@ transform = Transform3D(-1.7858, 0, 4.032, 0, 4.4098, 0, -4.032, 0, -1.7858, -11
 
 [node name="RidgeOut263" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-2.6333, 0, -3.6551, 0, 4.5049, 0, 3.6551, 0, -2.6333, -160.8389, -0.429, -51.4324)
-
-[node name="RidgeOut264" parent="Decor" instance=ExtResource("rk_b")]
-transform = Transform3D(1.1222, 0, 2.7468, 0, 2.9672, 0, -2.7468, 0, 1.1222, -120.3312, -0.2826, 11.5198)
 
 [node name="FarLane5Lantern0" parent="Decor" instance=ExtResource("e3")]
 transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, -103.1589, 0, 53.3235)
@@ -4618,12 +4435,6 @@ rotation = Vector3(0, -3.6888, 0)
 mesh = ExtResource("e18")
 surface_material_override/0 = ExtResource("e19")
 
-[node name="OutContainer125" type="MeshInstance3D" parent="Decor"]
-position = Vector3(-86.4641, 0, -141.7602)
-rotation = Vector3(0, -1.4888, 0)
-mesh = ExtResource("e18")
-surface_material_override/0 = ExtResource("e21")
-
 [node name="OutContainer126" type="MeshInstance3D" parent="Decor"]
 position = Vector3(-63.9474, 0, -154.7602)
 rotation = Vector3(0, -2.9388, 0)
@@ -4659,15 +4470,6 @@ transform = Transform3D(3.1028, 0, 1.8893, 0, 3.6328, 0, -1.8893, 0, 3.1028, -11
 
 [node name="RidgeOut274" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-4.3903, 0, 1.1101, 0, 4.5285, 0, -1.1101, 0, -4.3903, -97.3052, -0.4313, -84.1324)
-
-[node name="RidgeOut275" parent="Decor" instance=ExtResource("rk_a")]
-transform = Transform3D(-0.3712, 0, 2.8981, 0, 2.9218, 0, -2.8981, 0, -0.3712, -56.4464, -0.2783, -144.5657)
-
-[node name="RidgeOut276" parent="Decor" instance=ExtResource("rk_c")]
-transform = Transform3D(-0.1085, 0, 3.6915, 0, 3.6931, 0, -3.6915, 0, -0.1085, -49.431, -0.3517, -113.6357)
-
-[node name="RidgeOut277" parent="Decor" instance=ExtResource("rk_a")]
-transform = Transform3D(-2.765, 0, -0.2195, 0, 2.7737, 0, 0.2195, 0, -2.765, -76.0285, -0.2642, -98.9414)
 
 [node name="FarLane6Lantern0" parent="Decor" instance=ExtResource("e3")]
 transform = Transform3D(0.866, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866, -97.7589, 0, -62.6765)
@@ -5274,10 +5076,6 @@ rotation = Vector3(0, 0.8727, 0)
 position = Vector3(117.1053, 0, -119.9572)
 rotation = Vector3(0, 1.283, 0)
 
-[node name="Far15High" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
-position = Vector3(43.0522, 0, -116.4052)
-rotation = Vector3(0, 0.2355, 0)
-
 [node name="Far18Low" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
 position = Vector3(36.9759, 0, -155.8008)
 rotation = Vector3(0, 2.0853, 0)
@@ -5434,10 +5232,6 @@ rotation = Vector3(0, -3.6652, 0)
 position = Vector3(-38.091, 0, 141.9756)
 rotation = Vector3(0, -3.6652, 0)
 
-[node name="Far138High" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
-position = Vector3(-103.909, 0, 103.9756)
-rotation = Vector3(0, -3.6652, 0)
-
 [node name="Far139Crates" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_crates")]
 position = Vector3(-81.1962, 0, 128.6359)
 rotation = Vector3(0, -3.6652, 0)
@@ -5470,10 +5264,6 @@ rotation = Vector3(0, 2.5563, 0)
 position = Vector3(-72.8144, 0, 130.3898)
 rotation = Vector3(0, 2.7784, 0)
 
-[node name="Far153High" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
-position = Vector3(-99.6635, 0, 106.0353)
-rotation = Vector3(0, 1.9881, 0)
-
 [node name="Far154Low" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
 position = Vector3(-29.5503, 0, 145.6765)
 rotation = Vector3(0, 1.8715, 0)
@@ -5485,10 +5275,6 @@ rotation = Vector3(0, 2.6583, 0)
 [node name="Far166High" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
 position = Vector3(-144.2805, 0, 97.037)
 rotation = Vector3(0, 2.2399, 0)
-
-[node name="Far168Low" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
-position = Vector3(-106.3195, 0, 94.3418)
-rotation = Vector3(0, 0.8233, 0)
 
 [node name="Far171Crates" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_crates")]
 position = Vector3(-51.4485, 0, 156.5858)
@@ -5514,21 +5300,9 @@ rotation = Vector3(0, -3.4416, 0)
 position = Vector3(-127.8653, 0, 57.9926)
 rotation = Vector3(0, 0.0089, 0)
 
-[node name="Far188Crates" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_crates")]
-position = Vector3(-153.3144, 0, 3.8273)
-rotation = Vector3(0, 0.5344, 0)
-
 [node name="Far189Low" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
 position = Vector3(-161.9891, 0, -40.9643)
 rotation = Vector3(0, 1.9376, 0)
-
-[node name="Far193High" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
-position = Vector3(-142.7337, 0, 6.9031)
-rotation = Vector3(0, 2.3815, 0)
-
-[node name="Far194High" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
-position = Vector3(-169.3222, 0, -0.9094)
-rotation = Vector3(0, 2.915, 0)
 
 [node name="Far195Crates" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_crates")]
 position = Vector3(-125.474, 0, -31.6349)
@@ -5542,17 +5316,9 @@ rotation = Vector3(0, 2.0059, 0)
 position = Vector3(-151.0152, 0, -29.8496)
 rotation = Vector3(0, 0.5291, 0)
 
-[node name="Far202High" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
-position = Vector3(-159.289, 0, 29.5376)
-rotation = Vector3(0, 0.1321, 0)
-
 [node name="Far206Low" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_low")]
 position = Vector3(-168.1426, 0, 27.3524)
 rotation = Vector3(0, 0.3637, 0)
-
-[node name="Far207High" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
-position = Vector3(-141.3176, 0, 31.5697)
-rotation = Vector3(0, 0.6115, 0)
 
 [node name="Far213High" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
 position = Vector3(-138.994, 0, -7.4056)
@@ -5589,10 +5355,6 @@ rotation = Vector3(0, 0.7758, 0)
 [node name="Far231High" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
 position = Vector3(-127.5371, 0, -107.9651)
 rotation = Vector3(0, 2.6436, 0)
-
-[node name="Far233High" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
-position = Vector3(-67.0788, 0, -129.4133)
-rotation = Vector3(0, 1.6533, 0)
 
 [node name="Far234High" parent="Covers" groups=["navigation_source"] instance=ExtResource("cov_high")]
 position = Vector3(-126.7646, 0, -93.1629)
@@ -5806,20 +5568,12 @@ rotation = Vector3(0, -3.6652, 0)
 position = Vector3(-160, 0, -34)
 rotation = Vector3(0, -4.7124, 0)
 
-[node name="FuelTank26" parent="Field" groups=["navigation_source"] instance=ExtResource("f_fuel_tank")]
-position = Vector3(-146, 0, 40)
-rotation = Vector3(0, 1, 0)
-
 [node name="Pillbox27" parent="Field" groups=["navigation_source"] instance=ExtResource("f_pillbox")]
 position = Vector3(-138, 0, -32)
 rotation = Vector3(0, -4.7124, 0)
 
 [node name="Mast28" parent="Field" groups=["navigation_source"] instance=ExtResource("f_mast")]
 position = Vector3(-83.1244, 0, -115.9756)
-rotation = Vector3(0, -5.7596, 0)
-
-[node name="Mast29" parent="Field" groups=["navigation_source"] instance=ExtResource("f_mast")]
-position = Vector3(-68.3397, 0, -138.3679)
 rotation = Vector3(0, -5.7596, 0)
 
 [node name="Mast30" parent="Field" groups=["navigation_source"] instance=ExtResource("f_mast")]
@@ -5861,6 +5615,42 @@ rotation = Vector3(0, -0.7330, 0)
 [node name="Tank2Pad" parent="Field" instance=ExtResource("f_pad")]
 position = Vector3(40.87, 0, 36.80)
 rotation = Vector3(0, -3.8746, 0)
+
+[node name="Wreck" parent="Field" groups=["navigation_source"] instance=ExtResource("f_wreck")]
+position = Vector3(-152.104, 0, 24.0909)
+rotation = Vector3(0, -1.4137, 0)
+
+[node name="Spire" parent="Field" groups=["navigation_source"] instance=ExtResource("f_spire")]
+position = Vector3(-69.0066, 0, -135.433)
+rotation = Vector3(0, -2.6704, 0)
+
+[node name="Colossus" parent="Field" groups=["navigation_source"] instance=ExtResource("f_colossus")]
+position = Vector3(-111.4717, 0, 100.3696)
+rotation = Vector3(0, -0.8378, 0)
+
+[node name="Skyrail1" parent="Field" groups=["navigation_source"] instance=ExtResource("f_skyrail")]
+rotation = Vector3(0, 0, 0)
+
+[node name="Skyrail2" parent="Field" groups=["navigation_source"] instance=ExtResource("f_skyrail")]
+rotation = Vector3(0, 0.7854, 0)
+
+[node name="Skyrail3" parent="Field" groups=["navigation_source"] instance=ExtResource("f_skyrail")]
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Skyrail4" parent="Field" groups=["navigation_source"] instance=ExtResource("f_skyrail")]
+rotation = Vector3(0, 2.3562, 0)
+
+[node name="Skyrail5" parent="Field" groups=["navigation_source"] instance=ExtResource("f_skyrail")]
+rotation = Vector3(0, 3.1416, 0)
+
+[node name="Skyrail6" parent="Field" groups=["navigation_source"] instance=ExtResource("f_skyrail")]
+rotation = Vector3(0, 3.927, 0)
+
+[node name="Skyrail7" parent="Field" groups=["navigation_source"] instance=ExtResource("f_skyrail")]
+rotation = Vector3(0, 4.7124, 0)
+
+[node name="Skyrail8" parent="Field" groups=["navigation_source"] instance=ExtResource("f_skyrail")]
+rotation = Vector3(0, 5.4978, 0)
 
 [node name="Gadgets" type="Node3D" parent="."]
 
@@ -6089,10 +5879,6 @@ rotation = Vector3(0, 3.8404, 0)
 position = Vector3(-83.4641, 0, 136.5641)
 rotation = Vector3(0, 1.6243, 0)
 
-[node name="OutBarrel72" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
-position = Vector3(-142, 0, 11)
-rotation = Vector3(0, 4.3114, 0)
-
 [node name="OutBarrel73" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
 position = Vector3(-136, 0, -8)
 rotation = Vector3(0, 0.2827, 0)
@@ -6101,9 +5887,21 @@ rotation = Vector3(0, 0.2827, 0)
 position = Vector3(-157, 0, -20)
 rotation = Vector3(0, 4.1742, 0)
 
-[node name="OutBarrel75" parent="Gadgets" groups=["navigation_source"] instance=ExtResource("g_barrel")]
-position = Vector3(-57.6436, 0, -131.8416)
-rotation = Vector3(0, 3.4894, 0)
+[node name="SpirePad" parent="Gadgets" instance=ExtResource("g_jump")]
+position = Vector3(-74.5403, 0, -119.3589)
+rotation = Vector3(0, -0.304, 0)
+arc = 4.0
+
+[node name="Target" parent="Gadgets/SpirePad" index="3"]
+position = Vector3(0, 16.05, -10.8112)
+
+[node name="WreckPad" parent="Gadgets" instance=ExtResource("g_jump")]
+position = Vector3(-133.2551, 0, 31.2302)
+rotation = Vector3(0, 1.6988, 0)
+arc = 4.0
+
+[node name="Target" parent="Gadgets/WreckPad" index="3"]
+position = Vector3(0, 8.6, -17.2073)
 
 [node name="Dressing" type="Node3D" parent="." node_paths=PackedStringArray("roots", "snowy")]
 script = ExtResource("dressing")
@@ -6112,6 +5910,9 @@ half_size = Vector2(170, 170)
 stones = 1500
 roots = [NodePath("../Decor"), NodePath("../Covers"), NodePath("../Field"), NodePath("../Gadgets"), NodePath("../Pads"), NodePath("../WaveManager")]
 cables = PackedVector2Array(-3.00, -9.00, -4.90, -20.00, -4.90, -20.00, 4.90, -31.00, -5.10, -20.00, -4.90, -42.00, 3.00, -9.00, 5.10, -31.00, 6.29, -7.10, 14.87, -14.24, 14.87, -14.24, 29.30, -11.26, 14.77, -14.42, 33.92, -25.24, 9.29, -1.90, 29.40, -11.08, 9.29, 1.90, 19.77, 5.76, 19.77, 5.76, 24.40, 19.74, 19.87, 5.58, 38.82, 16.76, 6.29, 7.10, 24.30, 19.92, 3.00, 9.00, 4.90, 20.00, 4.90, 20.00, -4.90, 31.00, 5.10, 20.00, 4.90, 42.00, -3.00, 9.00, -5.10, 31.00, -6.29, 7.10, -14.87, 14.24, -14.87, 14.24, -29.30, 11.26, -14.77, 14.42, -33.92, 25.24, -9.29, 1.90, -29.40, 11.08, -9.29, -1.90, -19.77, -5.76, -19.77, -5.76, -24.40, -19.74, -19.87, -5.58, -38.82, -16.76, -6.29, -7.10, -24.30, -19.92)
+
+[node name="SkyLife" type="Node3D" parent="."]
+script = ExtResource("sky_life")
 
 [node name="Style" type="Node3D" parent="." node_paths=PackedStringArray("waves")]
 script = ExtResource("map_style")
@@ -6165,3 +5966,5 @@ script = ExtResource("ruin")
 [editable path="Gadgets/JumpPad3"]
 [editable path="Gadgets/JumpPad4"]
 [editable path="Gadgets/JumpPad5"]
+[editable path="Gadgets/SpirePad"]
+[editable path="Gadgets/WreckPad"]

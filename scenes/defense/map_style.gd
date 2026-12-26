@@ -404,10 +404,10 @@ func _place_landmarks() -> void:
 				_block_hero(_things.back(), node)
 				_things.back().is_fragile = true
 				if row[0] == "Wreck":
-					_add_smoke(node, Vector3(0.3, 2.2, 0.4), Color(0.06, 0.055, 0.05, 0.75), 2.6)
+					add_smoke(node, Vector3(0.3, 2.2, 0.4), Color(0.06, 0.055, 0.05, 0.75), 2.6)
 					_add_lamp(node, Vector3(0.3, 2.9, 0.4), Color(1.0, 0.42, 0.12), 7.0)
 				elif row[0] == "Vent":
-					_add_smoke(node, Vector3(0, 3.0, 0), Color(0.12, 0.07, 0.06, 0.7), 3.4)
+					add_smoke(node, Vector3(0, 3.0, 0), Color(0.12, 0.07, 0.06, 0.7), 3.4)
 					_add_lamp(node, Vector3(0, 3.9, 0), LAVA_LIGHT, 11.0)
 				elif row[0] == "Shroom":
 					_add_lamp(node, Vector3(0.7, 5.0, 0), SPORE_LIGHT, 9.0)
@@ -496,19 +496,20 @@ func _get_solid(mesh: Mesh) -> Shape3D:
 	return _solids[mesh]
 
 
-func _add_smoke(parent: Node3D, spot: Vector3, color: Color, size: float) -> void:
+## reach — во сколько раз выше поднимается дым.
+static func add_smoke(parent: Node3D, spot: Vector3, color: Color, size: float, reach: float = 1.0, count: int = 22) -> void:
 	var smoke := GPUParticles3D.new()
 	smoke.position = spot
-	smoke.amount = 22
+	smoke.amount = count
 	smoke.lifetime = 4.5
 	smoke.preprocess = 4.5
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	smoke.visibility_aabb = AABB(Vector3(-6, -1, -6), Vector3(12, 14, 12))
+	smoke.visibility_aabb = AABB(Vector3(-6, -1, -6) * reach, Vector3(12, 14, 12) * reach)
 	var move := ParticleProcessMaterial.new()
 	move.direction = Vector3.UP
 	move.spread = 8.0
-	move.initial_velocity_min = 0.9
-	move.initial_velocity_max = 1.7
+	move.initial_velocity_min = 0.9 * reach
+	move.initial_velocity_max = 1.7 * reach
 	move.gravity = Vector3(0.25, 0.1, 0.1)
 	move.angle_max = 360.0
 	move.anim_offset_max = 1.0

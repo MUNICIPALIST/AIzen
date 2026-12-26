@@ -1,0 +1,84 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/landmarks/colossus.glb" id="model"]
+[ext_resource type="Script" path="res://scenes/field/landmark.gd" id="script"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(16, 3.2, 2)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(6, 3.2, 2)
+
+[sub_resource type="BoxShape3D" id="s2"]
+size = Vector3(4, 3.2, 2)
+
+[sub_resource type="BoxShape3D" id="s3"]
+size = Vector3(14, 3.2, 4)
+
+[sub_resource type="BoxShape3D" id="s4"]
+size = Vector3(8, 3.2, 2)
+
+[sub_resource type="BoxShape3D" id="s5"]
+size = Vector3(4, 3.2, 2)
+
+[sub_resource type="BoxShape3D" id="s6"]
+size = Vector3(2, 3.2, 2)
+
+[sub_resource type="BoxShape3D" id="s7"]
+size = Vector3(6, 3.2, 4)
+
+[sub_resource type="BoxShape3D" id="s8"]
+size = Vector3(4, 3.2, 2)
+
+[sub_resource type="BoxShape3D" id="s9"]
+size = Vector3(4, 3.2, 2)
+
+[node name="Colossus" type="StaticBody3D"]
+collision_mask = 0
+script = ExtResource("script")
+smokes = PackedVector3Array(-9, 17, -1)
+smoke_size = 3.0
+sparks = PackedVector3Array(-7.5, 17, -2)
+blink = 0.35
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+position = Vector3(-16, 1.4, -9)
+shape = SubResource("s0")
+
+[node name="Shape1" type="CollisionShape3D" parent="."]
+position = Vector3(-21, 1.4, -11)
+shape = SubResource("s1")
+
+[node name="Shape2" type="CollisionShape3D" parent="."]
+position = Vector3(-22, 1.4, -13)
+shape = SubResource("s2")
+
+[node name="Shape3" type="CollisionShape3D" parent="."]
+position = Vector3(-15, 1.4, -6)
+shape = SubResource("s3")
+
+[node name="Shape4" type="CollisionShape3D" parent="."]
+position = Vector3(-16, 1.4, -3)
+shape = SubResource("s4")
+
+[node name="Shape5" type="CollisionShape3D" parent="."]
+position = Vector3(-16, 1.4, -1)
+shape = SubResource("s5")
+
+[node name="Shape6" type="CollisionShape3D" parent="."]
+position = Vector3(-13, 1.4, -11)
+shape = SubResource("s6")
+
+[node name="Shape7" type="CollisionShape3D" parent="."]
+position = Vector3(-7, 1.4, 4)
+shape = SubResource("s7")
+
+[node name="Shape8" type="CollisionShape3D" parent="."]
+position = Vector3(-6, 1.4, 7)
+shape = SubResource("s8")
+
+[node name="Shape9" type="CollisionShape3D" parent="."]
+position = Vector3(8, 1.4, -7)
+shape = SubResource("s9")
