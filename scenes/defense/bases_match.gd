@@ -29,6 +29,16 @@ const ARMY_LIMIT: int = 22
 const TOWER_LIMIT: int = 10
 ## Ближе к середине карты строить нельзя.
 const MIDDLE_GAP: float = 4.0
+## Приказы своей армии: в атаку, защищать базу, держать место или идти за героем.
+enum Order { ATTACK, DEFEND, GATHER }
+
+## Как часто поправляем места бойцов: герой, за которым они идут, движется.
+const ORDER_STEP: float = 0.5
+## Между бойцами в строю и от края базы до строя защитников.
+## Герой отошёл дальше — бойцы идут следом.
+const FOLLOW_STEP: float = 3.0
+const RANK_GAP: float = 2.6
+const GUARD_GAP: float = 9.0
 const HERO_BOUNTY: int = 40
 ## Премия за разрушенную базу.
 const CORE_BOUNTY: int = 250
@@ -67,6 +77,8 @@ var post_states := PackedInt32Array():
 		if not Network.is_host():
 			for i in mini(value.size(), posts.size()):
 				posts[i].unpack(value[i])
+## Приказ каждой команды, см. Order.
+var orders := PackedInt32Array()
 ## Кто победил. Минус один — бой ещё идёт.
 var winner: int = -1
 
@@ -75,6 +87,12 @@ var _drain_time: float = 0.0
 ## Кто ещё не вышел из ворот: по очереди на команду, в каждой [кто, путь].
 var _queues: Array[Array] = []
 var _queue_time: float = 0.0
+## Где собраться команде: герой, за которым идут, или место.
+var _leaders: Array[Player] = []
+var _gather_points := PackedVector3Array()
+var _order_time: float = 0.0
+## Для кого и где места уже розданы: пока ничего не изменилось, бойцы не меняются.
+var _ranked: Array[Array] = []
 
 
 func _ready() -> void:
@@ -140,6 +158,11 @@ func _physics_process(delta: float) -> void:
 	if _queue_time <= 0.0:
 		_queue_time = 0.45
 		_release_units()
+	_order_time -= delta
+	if _order_time <= 0.0:
+		_order_time = ORDER_STEP
+		for team in orders.size():
+			_place_army(team)
 	if fight_time > time_limit:
 		_drain_time -= delta
 		if _drain_time <= 0.0:
@@ -271,6 +294,14 @@ func _reset_numbers() -> void:
 	start.resize(count)
 	start.fill(start_credits)
 	balances = start
+	orders.resize(count)
+	orders.fill(Order.ATTACK)
+	_leaders.resize(count)
+	_leaders.fill(null)
+	_gather_points.resize(count)
+	_gather_points.fill(Vector3.ZERO)
+	_ranked.resize(count)
+	_ranked.fill([])
 
 
 func _empty_queues() -> void:
@@ -428,6 +459,92 @@ func _ask_units(kind: String, lane: int) -> void:
 		return
 	if not UNITS.has(kind) or lane < 0 or lane >= get_lane_names().size() or not is_standing(_get_team_of(peer)) or not buy_units(kind, _get_team_of(peer), lane):
 		_answer_buy.rpc_id(peer, kind, -1)
+
+
+## Приказ всей своей армии. С героем (is_following) бойцы идут за ним,
+## из вида сверху собираются в точке point.
+func request_order(order: Order, point: Vector3, is_following: bool) -> void:
+	_ask_order.rpc_id(1, order, point, is_following)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _ask_order(order: int, point: Vector3, is_following: bool) -> void:
+	var peer: int = _get_asker()
+	if peer == 0 or order < 0 or order > Order.GATHER or not point.is_finite():
+		return
+	var leader: Player = null
+	for hero: Player in get_tree().get_nodes_in_group("player"):
+		if hero.peer_id == peer and is_following:
+			leader = hero
+	give_order(_get_team_of(peer), order, point.limit_length(Network.get_map_radius()), leader)
+
+
+func give_order(team: int, order: int, point: Vector3 = Vector3.ZERO, leader: Player = null) -> void:
+	# Копия нужна, чтобы сеть заметила перемену.
+	var next: PackedInt32Array = orders.duplicate()
+	next[team] = order
+	orders = next
+	_leaders[team] = leader
+	_gather_points[team] = leader.global_position if leader else point
+	_ranked[team] = []
+	_place_army(team)
+
+
+## Раздаёт бойцам места по текущему приказу.
+func _place_army(team: int) -> void:
+	if orders[team] != Order.ATTACK and is_bot(team):
+		give_order(team, Order.ATTACK)
+		return
+	var army: Array[Robot] = []
+	for robot: Robot in get_tree().get_nodes_in_group("enemies"):
+		if robot.team == team and robot.health.is_alive():
+			army.append(robot)
+	if orders[team] == Order.ATTACK:
+		for robot: Robot in army:
+			if robot.has_post():
+				robot.take_post(Vector3.INF)
+		return
+	var leader: Player = _leaders[team] if is_instance_valid(_leaders[team]) else null
+	if leader and leader.health.is_alive() and leader.global_position.distance_to(_gather_points[team]) > FOLLOW_STEP:
+		_gather_points[team] = leader.global_position
+		_ranked[team] = []
+	if _ranked[team] == army:
+		return
+	_ranked[team] = army.duplicate()
+	var map: RID = get_viewport().find_world_3d().navigation_map
+	var free: Array[Robot] = army.duplicate()
+	for i in army.size():
+		var place: Vector3 = _get_guard_place(team, i) if orders[team] == Order.DEFEND else _gather_points[team] + _get_rank_place(i, leader != null)
+		# Место внутри стены или камня сдвигаем туда, где можно стоять.
+		var land: Vector3 = NavigationServer3D.map_get_closest_point(map, place * Vector3(1, 0, 1))
+		# Первым занимаем ближнее к центру место и отдаём его тому, кто ближе:
+		# так никто не проталкивается сквозь уже стоящих.
+		var nearest: Robot = null
+		for robot: Robot in free:
+			if nearest == null or robot.global_position.distance_squared_to(place) < nearest.global_position.distance_squared_to(place):
+				nearest = robot
+		free.erase(nearest)
+		nearest.take_post(place if nearest.is_flying else land)
+
+
+## Защитники стоят дугой перед базой, лицом к середине карты.
+func _get_guard_place(team: int, index: int) -> Vector3:
+	var home: Structure = get_core(team)
+	var row: int = index / 8
+	var angle: float = (index % 8 - 3.5) * 0.3
+	var way: Vector3 = to_side(Vector3.FORWARD, team).rotated(Vector3.UP, angle)
+	return home.global_position + way * (home.radius + GUARD_GAP + row * RANK_GAP)
+
+
+## Места кругами вокруг точки. У героя середину оставляем свободной.
+func _get_rank_place(index: int, is_around_hero: bool) -> Vector3:
+	var ring: int = 1
+	var first: int = 0
+	while index >= first + ring * 6:
+		first += ring * 6
+		ring += 1
+	var angle: float = TAU * (index - first) / (ring * 6)
+	return Vector3.FORWARD.rotated(Vector3.UP, angle) * (ring * RANK_GAP + (1.5 if is_around_hero else 0.0))
 
 
 ## Сколько секунд ещё ждать, пока бойца можно будет нанять.

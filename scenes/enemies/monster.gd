@@ -261,6 +261,8 @@ func _choose_target() -> void:
 func _direction_along_path(delta: float) -> Vector3:
 	if not is_flying:
 		return super(delta)
+	if _is_on_post():
+		return Vector3.ZERO
 	var direction: Vector3 = _get_destination() - global_position
 	direction.y = 0.0
 	direction = direction.normalized()

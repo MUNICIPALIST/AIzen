@@ -191,6 +191,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_press_slot(event)
 
 
+## Место под курсором: туда командир зовёт свою армию.
+func get_pointed_place() -> Vector3:
+	return _get_ground_point(get_viewport().get_mouse_position())
+
+
 func is_controlled() -> bool:
 	return _is_controlled
 

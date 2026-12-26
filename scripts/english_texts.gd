@@ -20,6 +20,9 @@ const TEXTS: Dictionary[String, String] = {
 	# scenes/buildings/warehouse.tscn
 	"Склад": "Warehouse",
 	# scenes/defense/army_panel.gd
+	"Y  В атаку": "Y  Attack",
+	"U  Защищать базу": "U  Defend the base",
+	"I  Ко мне": "I  Follow me",
 	"Ты за синих": "You play for the Blues",
 	"Ты за красных": "You play for the Reds",
 	"Ты за зелёных": "You are green",
@@ -29,9 +32,13 @@ const TEXTS: Dictionary[String, String] = {
 	"Базы рушатся!": "The bases are collapsing!",
 	"Армия: %d из %d": "Army: %d of %d",
 	"Свой отряд через %d с": "Next squad in %d s",
+	"I  К курсору": "I  Gather at cursor",
 	"Армия %d/%d  ·  отряд через %d с": "Army %d/%d  ·  squad in %d s",
 	"%sC  Путь: %s": "%sC  Lane: %s",
 	"  ·  через %d с": "  ·  in %d s",
+	"Армия идёт в атаку": "The army attacks",
+	"Армия защищает базу": "The army defends the base",
+	"Армия собирается": "The army is gathering",
 	# scenes/defense/arsenal.gd
 	"Броня": "Armor",
 	"Ускоритель": "Booster",
@@ -651,6 +658,7 @@ const TEXTS: Dictionary[String, String] = {
 	"камера, колёсико — ближе": "camera, wheel zooms",
 	"нанять бойцов, у героя с Alt": "hire units, as a hero with Alt",
 	"путь бойцов, у героя с Alt": "unit lane, as a hero with Alt",
+	"армии: в атаку, защищать базу, ко мне": "army orders: attack, defend, follow me",
 	"E у базы": "E at the base",
 	"командный мостик, со 2 уровня базы": "command bridge, from base level 2",
 	"ЛКМ / ПКМ там": "LMB / RMB there",

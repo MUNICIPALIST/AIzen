@@ -186,7 +186,7 @@ func _think(delta: float) -> void:
 
 ## Держит героя под огнём с занятого места.
 func _is_waiting() -> bool:
-	return squad != null and squad.is_hunting() and not _is_moving
+	return super() or squad != null and squad.is_hunting() and not _is_moving
 
 
 func _fire(is_near: bool, delta: float) -> void:

@@ -131,6 +131,10 @@ const STRAFE_SPEED: float = 0.45
 const SEARCH_FRAMES: int = 15
 ## Ближе этого боец считает, что дошёл до точки пути.
 const ROUTE_REACH: float = 6.0
+## Кто держит место: насколько точно встаёт, как далеко замечает врага и отходит.
+const POST_REACH: float = 1.6
+const POST_SIGHT: float = 20.0
+const POST_LEASH: float = 22.0
 
 ## Не через preload: скрипты ссылаются друг на друга, и сцена бывала пустой.
 static var _bolt_scene: PackedScene
@@ -151,6 +155,8 @@ var elite: Elite = Elite.NONE
 @export var death_blast: float = 0.0
 ## Точки, через которые боец идёт к цели: так выбирают один из двух путей.
 var route: Array[Vector3] = []
+## Приказ командира «Баз»: держаться этого места. INF — приказа нет, идёт в атаку.
+var post := Vector3.INF
 
 ## Герой или постройка, на которую робот сейчас нацелен.
 var _target: PhysicsBody3D
@@ -669,14 +675,14 @@ func _on_health_changed(current: int, _maximum: int) -> void:
 ## Выбирает ближайшего живого героя.
 func _choose_target() -> void:
 	var best: Player = _target as Player if is_instance_valid(_target) and _target.health.is_alive() else null
-	if best and best.is_hidden:
+	if best and (best.is_hidden or _is_off_post(best.global_position)):
 		best = null
 	var best_distance: float = INF
 	if best:
 		best_distance = global_position.distance_to(best.global_position) - SWITCH_DISTANCE
 	for hero: Player in get_tree().get_nodes_in_group("player"):
 		var distance: float = global_position.distance_to(hero.global_position)
-		if hero.team != team and hero.health.is_alive() and not hero.is_hidden and distance < best_distance:
+		if hero.team != team and hero.health.is_alive() and not hero.is_hidden and distance < best_distance and not _is_off_post(hero.global_position):
 			best = hero
 			best_distance = distance
 	var rival: Robot = _find_rival()
@@ -700,8 +706,10 @@ func _find_rival() -> Robot:
 	_next_search = frame + SEARCH_FRAMES
 	_rival = null
 	var best_distance: float = maxf(AGGRO_RANGE, attack_range)
+	if has_post():
+		best_distance = maxf(best_distance, POST_SIGHT)
 	for other: Robot in get_tree().get_nodes_in_group("enemies"):
-		if other.team == team or not other.health.is_alive() or not _can_reach(other):
+		if other.team == team or not other.health.is_alive() or not _can_reach(other) or _is_off_post(other.global_position):
 			continue
 		var distance: float = global_position.distance_to(other.global_position)
 		if distance < best_distance:
@@ -723,10 +731,34 @@ func _find_structure() -> Structure:
 		if turret.is_mounted:
 			continue
 		var distance: float = global_position.distance_to(turret.get_foot())
-		if turret.team != team and turret.health.is_alive() and distance < best_distance:
+		if turret.team != team and turret.health.is_alive() and distance < best_distance and not _is_off_post(turret.get_foot()):
 			best = turret
 			best_distance = distance
 	return best
+
+
+## Встать и держать место. INF отменяет приказ.
+func take_post(point: Vector3) -> void:
+	if has_post() != point.is_finite() or (point.is_finite() and point.distance_to(post) > POST_REACH):
+		_repath_timer = 0.0
+	post = point
+	if has_post():
+		# Боец уйдёт со своего пути, а потом пойдёт к цели напрямик.
+		route.clear()
+
+
+func has_post() -> bool:
+	return post.is_finite()
+
+
+## Враг слишком далеко от места, которое велено держать.
+func _is_off_post(point: Vector3) -> bool:
+	return has_post() and ((point - post) * Vector3(1, 0, 1)).length() > POST_LEASH
+
+
+## Уже стоит, где велено, и драться не с кем.
+func _is_on_post() -> bool:
+	return has_post() and _target == goal and ((post - global_position) * Vector3(1, 0, 1)).length() < POST_REACH
 
 
 ## Внутри сидит игрок.
@@ -895,6 +927,8 @@ func _can_see_player() -> bool:
 
 ## Спрашивает у навигации, куда сделать следующий шаг.
 func _direction_along_path(delta: float) -> Vector3:
+	if _is_on_post():
+		return Vector3.ZERO
 	# Сразу после запуска карта проходов ещё не готова.
 	if NavigationServer3D.map_get_iteration_id(_agent.get_navigation_map()) == 0:
 		return Vector3.ZERO
@@ -940,6 +974,8 @@ func _has_reached_route() -> bool:
 func _get_destination() -> Vector3:
 	if state == State.COVER:
 		return _cover_point
+	if has_post() and _target == goal:
+		return post
 	if _target != goal or route.is_empty():
 		return _target.global_position
 	var flat: Vector3 = (route[0] - global_position) * Vector3(1, 0, 1)
@@ -999,7 +1035,7 @@ func _watch_progress(delta: float) -> void:
 
 ## Стоит на месте нарочно, а не потому, что застрял.
 func _is_waiting() -> bool:
-	return false
+	return _is_on_post()
 
 
 func _leap_to_road() -> void:

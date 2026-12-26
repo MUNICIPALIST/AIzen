@@ -3,11 +3,15 @@ extends CanvasLayer
 ## Покупка армии в режимах «Две базы» и «Четыре базы». У командира — клавиши 5–9, у героя
 ## с Alt: без него те же цифры меняют оружие. C меняет путь, у героя тоже с Alt. Вверху — здоровье
 ## чужих баз, точки и часы.
+## Y, U, I — приказы армии: в атаку, защищать базу, ко мне (у командира — к курсору).
 
 @export var waves: BasesMatch
 @export var commander: Commander
 
+const ORDERS: Dictionary[String, String] = {"order_attack": "Y  В атаку", "order_defend": "U  Защищать базу", "order_gather": "I  Ко мне"}
+
 var _lane: int = 0
+var _order_buttons: Array[Button] = []
 var _buttons: Dictionary[String, Button] = {}
 ## Соперники: номер команды, её надпись и полоска.
 var _foes: Dictionary[int, Array] = {}
@@ -31,6 +35,17 @@ func _ready() -> void:
 		%Units.add_child(button)
 		_buttons[kind] = button
 	%LaneButton.pressed.connect(_change_lane)
+	for action: String in ORDERS:
+		var button := Button.new()
+		button.theme_type_variation = &"Chip"
+		button.toggle_mode = true
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 14)
+		button.pressed.connect(_order.bind(_order_buttons.size()))
+		button.text = ORDERS[action]
+		%Orders.add_child(button)
+		_order_buttons.append(button)
 	waves.buy_refused.connect(%DenySound.play)
 	if _hero:
 		watch(_hero)
@@ -129,6 +144,10 @@ func _process(_delta: float) -> void:
 	var is_buying: bool = commander.mode == Commander.Mode.COMMAND or Input.is_key_pressed(KEY_ALT) or HudLayout.is_full
 	%LaneButton.visible = is_buying
 	%Units.visible = is_buying
+	%Orders.visible = is_buying
+	for i in _order_buttons.size():
+		_order_buttons[i].set_pressed_no_signal(_hero.team < waves.orders.size() and waves.orders[_hero.team] == i)
+	_order_buttons[BasesMatch.Order.GATHER].text = "I  К курсору" if commander.mode == Commander.Mode.COMMAND else ORDERS.order_gather
 	%TeamLabel.visible = HudLayout.is_full
 	%Free.visible = HudLayout.is_full
 	if not HudLayout.is_full:
@@ -149,6 +168,10 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _hero == null or not commander.is_controlled():
 		return
+	for i in ORDERS.size():
+		if event.is_action_pressed(ORDERS.keys()[i]):
+			_order(i)
+			return
 	if commander.mode != Commander.Mode.COMMAND and not (event is InputEventKey and event.alt_pressed):
 		return
 	if event.is_action_pressed("lane"):
@@ -156,6 +179,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	for i in _buttons.size():
 		if event.is_action_pressed("unit_%d" % (i + 1)):
 			_buy(_buttons.keys()[i])
+
+
+## Приказ виден сразу по подсвеченной кнопке, а у героя — короткой строкой.
+func _order(order: int) -> void:
+	var is_above: bool = commander.mode == Commander.Mode.COMMAND
+	waves.request_order(order, commander.get_pointed_place() if is_above else _hero.global_position, not is_above)
+	get_tree().call_group("player_ui", "show_news", ["Армия идёт в атаку", "Армия защищает базу", "Армия собирается"][order])
+	%BuySound.play()
 
 
 func _change_lane() -> void:
