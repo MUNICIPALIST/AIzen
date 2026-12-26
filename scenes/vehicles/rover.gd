@@ -684,32 +684,6 @@ func _show_aim(aim: Vector2, is_firing: bool) -> void:
 
 # --- Как это выглядит ---
 
-## Пламя двигателя: светящийся конус, смотрит назад. Длину меняют через scale.z.
-static func _make_flame(parent: Node3D, width: float, length: float, color: Color) -> Node3D:
-	var flame := Node3D.new()
-	for part: Array in [[1.0, 1.0, color], [0.5, 0.6, Color(1.6, 1.7, 1.9)]]:
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = width * part[0]
-		cone.height = length * part[1]
-		cone.radial_segments = 14
-		cone.rings = 1
-		var glow := StandardMaterial3D.new()
-		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		glow.albedo_color = Color(part[2], 0.55)
-		cone.material = glow
-		var mesh := MeshInstance3D.new()
-		mesh.mesh = cone
-		mesh.rotation.x = PI / 2.0
-		mesh.position.z = cone.height * 0.5
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		flame.add_child(mesh)
-	parent.add_child(flame)
-	return flame
-
-
 ## Клубы дыма или пыли: тот же материал, что у взрывов.
 func _make_puffs(color: Color, density: float, count: int, life: float, size: float, place: Vector3, rise: float) -> GPUParticles3D:
 	var way := ParticleProcessMaterial.new()

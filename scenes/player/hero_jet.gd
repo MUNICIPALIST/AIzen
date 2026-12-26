@@ -22,7 +22,7 @@ var fuel: float = 0.0
 var is_burning: bool = false
 
 var _hold_time: float = 0.0
-var _flames: Array[MeshInstance3D] = []
+var _flames: Array[JetFlame] = []
 var _light: OmniLight3D
 var _sound := AudioStreamPlayer3D.new()
 var _heat: float = 0.0
@@ -90,9 +90,8 @@ func _process(delta: float) -> void:
 		_sound.stop()
 	_sound.volume_db = lerpf(-40.0, -9.0, _heat)
 	_flames = _flames.filter(func(flame: Variant) -> bool: return is_instance_valid(flame))
-	for flame: MeshInstance3D in _flames:
-		flame.visible = _heat > 0.02
-		flame.scale = Vector3(1.0, _heat * randf_range(0.75, 1.25), 1.0)
+	for flame: JetFlame in _flames:
+		flame.set_power(_heat)
 	if _light:
 		_light.visible = _heat > 0.02 and not Toaster.is_on
 		_light.light_energy = _heat * randf_range(1.6, 2.4)
@@ -104,25 +103,11 @@ func attach_flames(mount: Node3D) -> void:
 		return
 	_flames.clear()
 	for side: float in [-1.0, 1.0]:
-		var flame := MeshInstance3D.new()
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.045
-		cone.bottom_radius = 0.0
-		cone.height = 0.55
-		cone.radial_segments = 10
-		var glow := StandardMaterial3D.new()
-		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		glow.albedo_color = Color(1.2, 2.6, 6.0, 0.9)
-		cone.material = glow
-		flame.mesh = cone
-		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var holder := Node3D.new()
-		holder.position = Vector3(side * 0.13, -0.19, 0.085)
-		flame.position.y = -0.24
-		holder.add_child(flame)
-		mount.add_child(holder)
+		var flame: JetFlame = JetFlame.create(0.05, 0.6, Color(0.25, 0.55, 1.0))
+		flame.position = Vector3(side * 0.13, -0.19, 0.085)
+		# Струя смотрит вниз.
+		flame.rotation.x = PI / 2.0
+		mount.add_child(flame)
 		_flames.append(flame)
 	_light = OmniLight3D.new()
 	_light.light_color = Color(0.45, 0.7, 1.0)

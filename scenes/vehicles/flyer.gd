@@ -27,7 +27,7 @@ var _disc: MeshInstance3D
 var _gear: Node3D
 var _pods: Array[Node3D] = []
 var _bombs: Array[Node3D] = []
-var _flames: Array[Node3D] = []
+var _flames: Array[JetFlame] = []
 var _rotor_speed: float = 0.0
 var _tilt := Vector2.ZERO
 var _last_yaw: float = 0.0
@@ -46,7 +46,9 @@ func _find_parts() -> void:
 		_gear = model.find_child("GearJoint")
 		_bombs = [model.find_child("BombL"), model.find_child("BombR")]
 		for jet: String in ["JetL", "JetR"]:
-			_flames.append(_make_flame(model.find_child(jet), 0.42, 3.2, Color(0.3, 0.6, 1.8)))
+			var flame: JetFlame = JetFlame.create(0.4, 3.6, Color(0.25, 0.5, 1.0))
+			model.find_child(jet).add_child(flame)
+			_flames.append(flame)
 		return
 	_gun = model.find_child("Yaw")
 	_barrels = _gun.get_node("Pitch")
@@ -267,9 +269,8 @@ func _animate(delta: float, moving: float) -> void:
 		_dust.global_position = Vector3(global_position.x, global_position.y - _height + 0.2, global_position.z)
 	if is_jet:
 		var power: float = 0.0 if not is_on else 0.3 + clampf(moving / max_speed, 0.0, 1.0) * 0.7 + (0.7 if is_boosting else 0.0)
-		for flame: Node3D in _flames:
-			flame.visible = power > 0.0
-			flame.scale = Vector3(1.0, 1.0, maxf(power, 0.01) * randf_range(0.9, 1.08))
+		for flame: JetFlame in _flames:
+			flame.set_power(power)
 		_gear.visible = not is_on or _height < 5.0 and moving < 16.0
 		for bomb: Node3D in _bombs:
 			bomb.visible = heavy_ready >= 1.0

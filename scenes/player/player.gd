@@ -979,6 +979,10 @@ func clear_fittings() -> void:
 	_fittings.clear()
 
 
+func get_gear_levels() -> Dictionary[String, int]:
+	return HeroGear.unpack_levels(_gear)
+
+
 ## Надевает улучшения: броню, ранец, ускоритель.
 func set_gear_levels(levels: Dictionary[String, int]) -> void:
 	_apply_gear(HeroGear.pack(HeroGear.unpack_weapon(_gear), levels, HeroGear.unpack_parts(_gear), _get_paint()))

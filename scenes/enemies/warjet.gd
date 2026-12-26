@@ -18,22 +18,24 @@ var _left: int = 0
 var _drop_wait: float = 0.0
 var _leave: float = 0.0
 var _victim: Node3D
-var _flames: Array[Node3D] = []
+var _flames: Array[JetFlame] = []
 var _roll: float = 0.0
 
 
 func _add_parts(shown: Node3D) -> void:
 	_flames.clear()
 	for jet: String in ["JetL", "JetR"]:
-		_flames.append(Rover._make_flame(shown.find_child(jet), 0.42, 3.4, Color(1.8, 0.5, 0.15)))
+		var flame: JetFlame = JetFlame.create(0.4, 3.6, Color(1.0, 0.35, 0.1))
+		shown.find_child(jet).add_child(flame)
+		_flames.append(flame)
 	shown.find_child("GearJoint").hide()
 
 
 func _move_parts(delta: float, _speed: float, turned: float) -> void:
 	_roll = lerpf(_roll, clampf(turned / maxf(delta, 0.001) * 0.9, -1.0, 1.0), 1.0 - exp(-4.0 * delta))
 	_model.rotation.z = _roll
-	for flame: Node3D in _flames:
-		flame.scale.z = randf_range(0.85, 1.1)
+	for flame: JetFlame in _flames:
+		flame.set_power(1.0)
 
 
 ## Обычный наклон летающих мобов при такой скорости опустил бы нос отвесно.

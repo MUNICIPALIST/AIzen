@@ -7,13 +7,14 @@
     python deploy/release.py --server   ещё и обновить игровой сервер (игроков выкинет)
     python deploy/release.py --local D  только собрать и положить файлы в папку D
 """
-import argparse, base64, gzip, hashlib, io, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, zipfile
+import argparse, base64, gzip, hashlib, io, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, time, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SSH_DIR = pathlib.Path.home() / ".ssh"
 SIGN_KEY = SSH_DIR / "aizen_update_private.pem"
 HOST = "ubuntu@56.228.131.45"
-SSH_OPTIONS = ["-i", str(SSH_DIR / "id_ed25519_friends_srv"), "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
+SSH_OPTIONS = ["-i", str(SSH_DIR / "id_ed25519_friends_srv"), "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+               "-o", "ServerAliveInterval=15"]
 WEB_DIR = "/var/www/aizen"
 
 
@@ -23,6 +24,28 @@ def run(*command, **options):
 
 def ssh(script):
     run("ssh", *SSH_OPTIONS, HOST, "set -e\n" + script)
+
+
+def upload(folder, *files):
+    """Копирует файлы на сервер. Если связь оборвалась, продолжает с того же места.
+    Папка на сервере должна быть пустой: чужой огрызок продолжать нельзя."""
+    for attempt in range(8):
+        # reput дописывает недостающий конец, put начинает заново.
+        # Чего ещё нет, того reput не найдёт, поэтому сначала спрашиваем.
+        have = run("ssh", *SSH_OPTIONS, HOST, f"ls {folder}", capture_output=True, text=True).stdout.split()
+        batch = "".join(f'{"reput" if path.name in have else "put"} "{path.as_posix()}" "{folder}/{path.name}"\n'
+                        for path in files)
+        result = subprocess.run(["sftp", "-q", *SSH_OPTIONS, "-b", "-", HOST], input=batch, text=True,
+                                encoding="utf-8", stdout=subprocess.DEVNULL)
+        if result.returncode == 0:
+            break
+        print("Связь оборвалась, продолжаю. Попытка", attempt + 2, flush=True)
+        time.sleep(5)
+    else:
+        sys.exit("Файлы не загрузились: связь с сервером всё время обрывается.")
+    # Файлы должны совпасть до последнего байта.
+    sums = "".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n" for path in files)
+    ssh(f"cd {folder}; sha256sum --quiet -c - <<'END'\n{sums}END")
 
 
 def godot(project, *arguments):
@@ -83,8 +106,8 @@ def main():
             return
 
         print("Выкладываю", flush=True)
-        ssh(f"mkdir -p {WEB_DIR}/new")
-        run("scp", "-q", *SSH_OPTIONS, *sorted(out.iterdir()), f"{HOST}:{WEB_DIR}/new/")
+        ssh(f"mkdir -p {WEB_DIR}/new; rm -f {WEB_DIR}/new/*")
+        upload(f"{WEB_DIR}/new", *sorted(out.iterdir()))
         # latest.json — последним: пока он старый, игроки не видят новую версию.
         ssh(f"cd {WEB_DIR}; mv new/{name} new/AIzen.zip .; mv new/latest.json .; rmdir new\n"
             f"ls -t AIzen-*.gz | tail -n +4 | xargs -r rm --")
@@ -93,8 +116,9 @@ def main():
             server = work / "aizen-server.x86_64"
             godot(project, "--export-release", "Linux Server", server)
             (work / "server.gz").write_bytes(gzip.compress(server.read_bytes(), 6))
-            run("scp", "-q", *SSH_OPTIONS, work / "server.gz", f"{HOST}:/tmp/aizen-server.gz")
-            ssh("gunzip -c /tmp/aizen-server.gz | sudo tee /opt/aizen/new >/dev/null; rm /tmp/aizen-server.gz\n"
+            ssh("mkdir -p /tmp/aizen-upload; rm -f /tmp/aizen-upload/*")
+            upload("/tmp/aizen-upload", work / "server.gz")
+            ssh("gunzip -c /tmp/aizen-upload/server.gz | sudo tee /opt/aizen/new >/dev/null; rm -r /tmp/aizen-upload\n"
                 "sudo chmod 755 /opt/aizen/new; sudo mv /opt/aizen/new /opt/aizen/aizen-server.x86_64\n"
                 "sudo systemctl restart aizen-server; sleep 3; systemctl is-active aizen-server")
         print("Версия", version, "выложена")
