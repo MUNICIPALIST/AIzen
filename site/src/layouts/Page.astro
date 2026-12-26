@@ -1,4 +1,5 @@
 ---
+import mark from '../assets/mark.svg';
 import wordmark from '../assets/wordmark.svg';
 import '@fontsource-variable/sofia-sans/wght.css';
 import '@fontsource-variable/sofia-sans-extra-condensed/wght.css';
@@ -49,7 +50,7 @@ const nav = Object.entries(t.nav);
   </head>
   <body>
     <header class="top">
-      <a class="logo" href="#top"><img src={wordmark.src} alt="GrimSpire" width="150" height="20" /></a>
+      <a class="logo" href="#top"><img class="mark" src={mark.src} alt="GrimSpire" width="25" height="32" /><img src={wordmark.src} alt="" width="150" height="20" /></a>
       <nav id="nav" aria-label={t.menu}>
         {nav.map(([id, name]) => <a href={`#${id}`}>{name}</a>)}
       </nav>

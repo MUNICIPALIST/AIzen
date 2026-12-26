@@ -35,8 +35,9 @@ kbd { font: 700 .92em/1 'Sofia Sans Variable', sans-serif; display: inline-block
 
 /* Шапка */
 .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 22px; height: 60px; padding-inline: clamp(18px, 4vw, 40px); background: var(--bg); }
-.logo { display: flex; align-items: center; margin-right: auto; }
+.logo { display: flex; align-items: center; gap: 11px; margin-right: auto; }
 .logo img { width: 150px; height: auto; }
+.logo .mark { width: 25px; }
 .top nav { display: flex; gap: 24px; }
 .top nav a { color: var(--text); text-decoration: none; padding-block: 8px; }
 .top nav a:hover { color: var(--accent); }
@@ -214,4 +215,10 @@ footer .quiet { max-width: 62em; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* На телефоне знак и слово вместе не помещаются: остаётся знак. */
+@media (max-width: 520px) {
+  .logo .mark { width: 30px; height: auto; }
+  .logo img:not(.mark) { display: none; }
 }

@@ -20,6 +20,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/ui_hover.wav" id="a_hover"]
 [ext_resource type="Shader" path="res://scenes/ui/menu_picture.gdshader" id="mono"]
 [ext_resource type="Script" path="res://scripts/brand_logo.gd" id="logo"]
+[ext_resource type="Script" path="res://scripts/brand_mark.gd" id="mark"]
 [ext_resource type="PackedScene" path="res://scenes/ui/intro.tscn" id="intro"]
 
 [sub_resource type="Gradient" id="shade"]
@@ -128,12 +129,21 @@ mouse_filter = 2
 texture = SubResource("floor_tex")
 expand_mode = 1
 
+[node name="Mark" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+offset_left = 46.0
+offset_top = 28.0
+offset_right = 86.0
+offset_bottom = 78.0
+script = ExtResource("mark")
+
 [node name="Logo" type="Control" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
-offset_left = 48.0
+offset_left = 98.0
 offset_top = 38.0
-offset_right = 278.0
+offset_right = 328.0
 offset_bottom = 72.0
 script = ExtResource("logo")
 
@@ -141,9 +151,9 @@ script = ExtResource("logo")
 unique_name_in_owner = true
 layout_mode = 1
 offset_left = 40.0
-offset_top = 30.0
-offset_right = 286.0
-offset_bottom = 80.0
+offset_top = 24.0
+offset_right = 336.0
+offset_bottom = 82.0
 focus_mode = 0
 flat = true
 theme_type_variation = &"ModeCard"
@@ -419,9 +429,9 @@ autowrap_mode = 2
 [node name="VersionLabel" type="Label" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
-offset_left = 292.0
+offset_left = 342.0
 offset_top = 56.0
-offset_right = 456.0
+offset_right = 506.0
 offset_bottom = 74.0
 theme_type_variation = &"Caption"
 theme_override_font_sizes/font_size = 12

@@ -88,7 +88,7 @@ func _ready() -> void:
 
 	%LogoButton.pressed.connect(%Intro.play_promo)
 	if not _has_read_arguments:
-		%Intro.start(%Logo)
+		%Intro.start(%Mark, %Logo)
 		_has_read_arguments = true
 		_read_arguments()
 
