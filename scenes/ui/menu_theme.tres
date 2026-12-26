@@ -213,19 +213,19 @@ content_margin_bottom = 8.0
 bg_color = Color(0.039, 0.039, 0.043, 0.5)
 
 [sub_resource type="StyleBoxFlat" id="line"]
-content_margin_left = 12.0
-content_margin_top = 6.0
-content_margin_right = 12.0
-content_margin_bottom = 6.0
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
 bg_color = Color(0, 0, 0, 0.45)
 border_width_bottom = 1
 border_color = Color(1, 1, 1, 0.35)
 
 [sub_resource type="StyleBoxFlat" id="line_focus"]
-content_margin_left = 12.0
-content_margin_top = 6.0
-content_margin_right = 12.0
-content_margin_bottom = 6.0
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
 bg_color = Color(0, 0, 0, 0.6)
 border_width_bottom = 2
 border_color = Color(1, 1, 1, 1)
@@ -315,6 +315,31 @@ content_margin_top = 6.0
 content_margin_right = 11.0
 content_margin_bottom = 6.0
 bg_color = Color(1, 1, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="opt"]
+content_margin_left = 0.0
+content_margin_top = 3.0
+content_margin_right = 0.0
+content_margin_bottom = 4.0
+draw_center = false
+
+[sub_resource type="StyleBoxFlat" id="opt_hover"]
+content_margin_left = 0.0
+content_margin_top = 3.0
+content_margin_right = 0.0
+content_margin_bottom = 4.0
+draw_center = false
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.4)
+
+[sub_resource type="StyleBoxFlat" id="opt_on"]
+content_margin_left = 0.0
+content_margin_top = 3.0
+content_margin_right = 0.0
+content_margin_bottom = 4.0
+draw_center = false
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 1)
 
 [sub_resource type="StyleBoxFlat" id="scroll"]
 content_margin_left = 3.0
@@ -432,7 +457,7 @@ PlayButton/colors/font_pressed_color = Color(0.039, 0.039, 0.043, 1)
 PlayButton/colors/font_focus_color = Color(0.039, 0.039, 0.043, 1)
 PlayButton/colors/font_hover_pressed_color = Color(0.039, 0.039, 0.043, 1)
 PlayButton/fonts/font = SubResource("head")
-PlayButton/font_sizes/font_size = 22
+PlayButton/font_sizes/font_size = 16
 ModeCard/base_type = &"Button"
 ModeCard/styles/normal = SubResource("card")
 ModeCard/styles/hover = SubResource("card_hover")
@@ -488,6 +513,19 @@ Segment/colors/font_hover_color = Color(1, 1, 1, 1)
 Segment/colors/font_pressed_color = Color(0.039, 0.039, 0.043, 1)
 Segment/colors/font_hover_pressed_color = Color(0.039, 0.039, 0.043, 1)
 Segment/font_sizes/font_size = 14
+Choice/base_type = &"Button"
+Choice/styles/normal = SubResource("opt")
+Choice/styles/hover = SubResource("opt_hover")
+Choice/styles/pressed = SubResource("opt_on")
+Choice/styles/hover_pressed = SubResource("opt_on")
+Choice/colors/font_color = Color(0.95, 0.95, 0.96, 0.55)
+Choice/colors/font_hover_color = Color(1, 1, 1, 1)
+Choice/colors/font_pressed_color = Color(1, 1, 1, 1)
+Choice/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+Choice/colors/font_focus_color = Color(0.95, 0.95, 0.96, 0.55)
+Choice/colors/icon_hover_color = Color(1, 1, 1, 1)
+Choice/colors/icon_pressed_color = Color(1, 1, 1, 1)
+Choice/font_sizes/font_size = 14
 Well/base_type = &"PanelContainer"
 Well/styles/panel = SubResource("well")
 Head/base_type = &"Label"

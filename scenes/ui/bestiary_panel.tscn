@@ -4,7 +4,7 @@
 [ext_resource type="Theme" path="res://scenes/ui/menu_theme.tres" id="2"]
 
 [sub_resource type="Gradient" id="glow"]
-colors = PackedColorArray(0.13, 0.2, 0.28, 1, 0.03, 0.045, 0.07, 1)
+colors = PackedColorArray(0.203, 0.203, 0.203, 1, 0.048, 0.048, 0.048, 1)
 
 [sub_resource type="GradientTexture2D" id="back"]
 gradient = SubResource("glow")

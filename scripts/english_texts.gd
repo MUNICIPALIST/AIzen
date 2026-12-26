@@ -867,7 +867,7 @@ const TEXTS: Dictionary[String, String] = {
 	"Посмотреть заставку": "Watch the intro",
 	"Оборона базы": "Base defense",
 	"Башни, волны, босс": "Towers, waves, a boss",
-	"База в центре, мобы идут из порталов. Строй башни и стреляй сам. До 4 игроков.": "The base is in the center, enemies come from portals. Build towers and shoot. Up to 4 players.",
+	"База в центре, мобы идут из порталов. Строй башни и стреляй сам.": "The base is in the center, enemies come from portals. Build towers and shoot.",
 	"Две базы": "Two bases",
 	"Армия против армии": "Army against army",
 	"Разрушь чужую базу и сохрани свою. Нанимай бойцов и веди их в бой. С компьютером или друг против друга.": "Destroy the enemy base and save yours. Hire units and lead them into battle. Against the computer or each other.",

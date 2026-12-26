@@ -121,7 +121,6 @@ func _choose(card: Button, is_instant: bool = false) -> void:
 	card.button_pressed = true
 	%Description.text = card.description
 	_solo_button.text = "Против компьютера" if _is_versus(card) else ("Играть одному" if card.has_online else "Играть")
-	_solo_button.add_theme_font_size_override("font_size", 19 if _is_versus(card) else 22)
 	_join_button.visible = card.has_online
 	_show_saves()
 	%LevelRow.modulate.a = 1.0 if card.mode != "arena" else 0.0
@@ -161,7 +160,7 @@ func _add_levels() -> void:
 		button.tooltip_text = Difficulty.LEVELS[i].hint
 		button.toggle_mode = true
 		button.button_group = group
-		button.theme_type_variation = &"Segment"
+		button.theme_type_variation = &"Choice"
 		button.pressed.connect(_set_level.bind(i))
 		%LevelRow.add_child(button)
 		_levels.append(button)
@@ -178,7 +177,7 @@ func _add_styles() -> void:
 		button.toggle_mode = true
 		button.button_group = group
 		button.button_pressed = style == GameSettings.map_style
-		button.theme_type_variation = &"Segment"
+		button.theme_type_variation = &"Choice"
 		button.pressed.connect(func() -> void:
 			GameSettings.map_style = style
 			_show_picture())
