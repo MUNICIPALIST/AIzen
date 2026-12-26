@@ -25,6 +25,9 @@ const BLEND_SPEED: float = 10.0
 ## Узел, который сгибает ноги в приседе.
 @export var hero_crouch: HeroCrouch
 
+## Узел с позой подката.
+@onready var _slide: HeroSlide = hero_crouch.get_parent().get_node("Slide")
+
 var _move: float = 0.0
 var _aim: float = 0.0
 var _air: float = 0.0
@@ -40,6 +43,14 @@ func _ready() -> void:
 ## local_velocity: скорость относительно фигуры героя (минус Z — вперёд).
 ## pitch: наклон прицела в радианах, вверх — плюс.
 func update(local_velocity: Vector3, on_floor: bool, aiming: bool, pitch: float, delta: float, crouching: bool = false, prone: bool = false, grip: Vector3 = Vector3.INF) -> void:
+	var slides: bool = _slide.amount > 0.3
+	if slides:
+		# Ноги заняты подкатом: шаги и присед под ним только мешали бы.
+		local_velocity = Vector3(0.0, local_velocity.y, 0.0)
+		crouching = false
+		on_floor = true
+		if not aiming and grip == Vector3.INF:
+			grip = _slide.get_hand_place()
 	hero_aim.set_grip(grip, delta)
 	var weight: float = 1.0 - exp(-BLEND_SPEED * delta)
 	var ground_velocity := Vector2(local_velocity.x, -local_velocity.z)

@@ -3,6 +3,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/gun_bolt.wav" id="snd_gun_bolt"]
 [ext_resource type="AudioStream" path="res://assets/audio/gun_low.wav" id="snd_gun_low"]
 [ext_resource type="Script" path="res://scenes/player/hero_jet.gd" id="jet"]
+[ext_resource type="Script" path="res://scenes/player/hero_slide.gd" id="slide"]
 [ext_resource type="Script" path="res://scenes/player/hero_fall.gd" id="fall"]
 [ext_resource type="Script" path="res://scenes/player/hero_boons.gd" id="boons"]
 [ext_resource type="Script" path="res://scenes/player/player.gd" id="1_player"]
@@ -86,6 +87,9 @@ script = ExtResource("8_stride")
 
 [node name="Crouch" type="SkeletonModifier3D" parent="Visual/Model/Robot_Skeleton/Skeleton3D"]
 script = ExtResource("14_crouch")
+
+[node name="Slide" type="SkeletonModifier3D" parent="Visual/Model/Robot_Skeleton/Skeleton3D"]
+script = ExtResource("slide")
 
 [node name="Aim" type="SkeletonModifier3D" parent="Visual/Model/Robot_Skeleton/Skeleton3D"]
 script = ExtResource("7_aim")

@@ -6,9 +6,17 @@ extends Node
 
 enum Kind { NONE, SLIDE, ROLL, WALL_LEFT, WALL_RIGHT, MELEE, FINISH }
 
-const SLIDE_TIME: float = 0.8
 const SLIDE_SPEED: float = 11.5
 const SLIDE_END_SPEED: float = 5.0
+## Насколько трение гасит подкат за секунду: по ровному он длится 0.8 с.
+const SLIDE_FRICTION: float = 8.1
+## С горы разгоняет, в гору тормозит. Быстрее и дольше этого не бывает.
+const SLIDE_SLOPE: float = 20.0
+const SLIDE_MAX_SPEED: float = 14.0
+const SLIDE_MAX_TIME: float = 2.6
+const SLIDE_WAIT: float = 0.5
+## Ctrl в прыжке нажали чуть раньше земли: подкат начнётся при касании.
+const SLIDE_MEMORY: float = 0.3
 ## Подкат начинается только с хорошего разбега.
 const SLIDE_MIN_SPEED: float = 6.5
 const ROLL_TIME: float = 0.5
@@ -40,6 +48,8 @@ var _way: Vector3
 var _normal: Vector3
 var _roll_wait: float = 0.0
 var _slide_wait: float = 0.0
+var _slide_wish: float = 0.0
+var _slide_speed: float = 0.0
 var _melee_wait: float = 0.0
 var _prey: Robot
 ## По одной и той же стене второй раз бежать можно, только коснувшись земли.
@@ -47,10 +57,13 @@ var _last_normal: Vector3
 var _lean: float = 0.0
 var _tilt: float = 0.0
 var _spin: float = 0.0
+## Нормаль земли под подкатом, чтобы тело лежало вдоль склона.
+var _ground := Vector3.UP
 
 @onready var _hero: Player = get_parent()
 @onready var _model: Node3D = _hero.get_node("Visual/Model")
 @onready var _rest: Transform3D = _model.transform
+@onready var _pose: HeroSlide = _model.get_node("Robot_Skeleton/Skeleton3D/Slide")
 
 
 ## Решает, что делать в этом кадре. Возвращает true, если скоростью героя
@@ -59,6 +72,9 @@ func advance(delta: float) -> bool:
 	_roll_wait -= delta
 	_slide_wait -= delta
 	_melee_wait -= delta
+	_slide_wish -= delta
+	if _hero.is_controlled() and Input.is_action_just_pressed("crouch"):
+		_slide_wish = SLIDE_MEMORY
 	if _hero.is_on_floor():
 		_last_normal = Vector3.ZERO
 	if kind == Kind.NONE:
@@ -121,9 +137,10 @@ func _try_start() -> void:
 	elif _hero.is_on_floor() and Input.is_action_just_pressed("roll") and _roll_wait <= 0.0:
 		_begin(Kind.ROLL, wish if wish.length() > 0.1 else -_hero.get_view_basis().z * Vector3(1, 0, 1))
 		_roll_wait = ROLL_WAIT
-	elif _hero.is_on_floor() and Input.is_action_just_pressed("crouch") and flat.length() > SLIDE_MIN_SPEED and _slide_wait <= 0.0:
+	elif _hero.is_on_floor() and _slide_wish > 0.0 and Input.is_action_pressed("crouch") and flat.length() > SLIDE_MIN_SPEED and _slide_wait <= 0.0:
 		_begin(Kind.SLIDE, flat)
-		_slide_wait = SLIDE_TIME + 0.5
+		_slide_wish = 0.0
+		_slide_speed = clampf(flat.length(), SLIDE_SPEED, SLIDE_MAX_SPEED)
 	elif not _hero.is_on_floor() and Input.is_action_pressed("sprint") and flat.length() > 4.5 and _hero.velocity.y < 4.0 and wish.length() > 0.5:
 		_find_wall(flat.normalized())
 
@@ -139,14 +156,17 @@ func _slide(delta: float) -> bool:
 	_time += delta
 	var steer: Vector3 = _get_input()
 	_way = (_way + steer * delta * 1.5).normalized()
-	var speed: float = lerpf(SLIDE_SPEED, SLIDE_END_SPEED, _time / SLIDE_TIME)
+	# Наклон пола вдоль движения: плюс — едем вниз.
+	var downhill: float = _hero.get_floor_normal().dot(_way) if _hero.is_on_floor() else 0.0
+	_slide_speed = minf(_slide_speed + (downhill * SLIDE_SLOPE - SLIDE_FRICTION) * delta, SLIDE_MAX_SPEED)
+	_slide_wait = SLIDE_WAIT
 	var fall: float = _hero.velocity.y
-	_hero.velocity = _way * speed + Vector3.UP * (fall + _hero.get_gravity().y * _hero.gravity_scale * delta if not _hero.is_on_floor() else -0.5)
+	_hero.velocity = _way * _slide_speed + Vector3.UP * (fall + _hero.get_gravity().y * _hero.gravity_scale * delta if not _hero.is_on_floor() else -0.5)
 	if Input.is_action_just_pressed("jump") and _hero.is_on_floor():
 		# Прыжок из подката сохраняет разгон.
 		_hero.velocity.y = sqrt(2.0 * _hero.get_gravity_force() * _hero.jump_height)
 		stop()
-	elif _time >= SLIDE_TIME or (_time > 0.15 and _hero.get_real_velocity().length() < 2.0) or not _hero.is_on_floor() and _time > 0.3:
+	elif _slide_speed <= SLIDE_END_SPEED or _time >= SLIDE_MAX_TIME or (_time > 0.15 and _hero.get_real_velocity().length() < 2.0) or not _hero.is_on_floor() and _time > 0.3:
 		stop()
 	return true
 
@@ -311,17 +331,31 @@ func _strike(delta: float) -> bool:
 func show(delta: float) -> void:
 	var weight: float = 1.0 - exp(-14.0 * delta)
 	_lean = lerpf(_lean, 1.0 if kind == Kind.WALL_LEFT else -1.0 if kind == Kind.WALL_RIGHT else 0.35 if kind == Kind.SLIDE else 0.0, weight)
-	_tilt = lerpf(_tilt, 0.75 if kind == Kind.SLIDE else -0.5 if kind == Kind.MELEE or kind == Kind.FINISH else 0.0, weight)
+	_tilt = lerpf(_tilt, -0.5 if kind == Kind.MELEE or kind == Kind.FINISH else 0.0, weight)
+	_pose.advance(kind == Kind.SLIDE, _model.get_parent_node_3d().global_basis.inverse() * _hero.velocity, delta)
+	_feel_slope(delta)
 	if kind == Kind.ROLL:
 		_spin += delta * TAU / ROLL_TIME
 	elif _spin > 0.0:
 		# Докручиваем оборот до конца, а не бросаем посередине.
 		_spin = 0.0 if _spin > TAU * 0.8 else move_toward(_spin, 0.0, delta * 20.0)
-	if absf(_lean) + absf(_tilt) + _spin < 0.004:
+	if absf(_lean) + absf(_tilt) + _spin + _ground.distance_to(Vector3.UP) < 0.004:
 		if _model.transform != _rest:
 			_model.transform = _rest
 		return
 	var is_wall: float = 0.0 if kind == Kind.SLIDE else _lean
 	var center := Vector3.UP * 0.55
 	var turn := Basis(Vector3.RIGHT, _tilt - minf(_spin, TAU)) * Basis(Vector3.BACK, is_wall * 0.3)
-	_model.transform = Transform3D(turn, center - turn * center) * _rest
+	_model.transform = Transform3D(Basis(Quaternion(Vector3.UP, _ground)), Vector3.ZERO) * Transform3D(turn, center - turn * center) * _rest
+
+
+## Подкат идёт вдоль склона, а не сквозь него. Луч нужен и для товарищей из сети:
+## про пол под ними их тело здесь ничего не знает.
+func _feel_slope(delta: float) -> void:
+	var target := Vector3.UP
+	if kind == Kind.SLIDE:
+		var from: Vector3 = _hero.global_position + Vector3.UP * 0.6
+		var hit: Dictionary = _hero.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 1.4, Player.WORLD_LAYER))
+		if hit and hit.normal.y > 0.7:
+			target = (_model.get_parent_node_3d().global_basis.inverse() * hit.normal).normalized()
+	_ground = _ground.slerp(target, 1.0 - exp(-14.0 * delta)).normalized() if _ground.distance_to(target) > 0.001 else target

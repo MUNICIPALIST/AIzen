@@ -343,6 +343,7 @@ func _process(delta: float) -> void:
 	if is_in_eyes():
 		_view_model.is_climbing = climb.is_active
 		_view_model.is_lowered = is_gun_down
+		_view_model.is_sliding = moves.kind == HeroMoves.Kind.SLIDE
 		_view_model.update(Vector2(velocity.x, velocity.z).length(), is_on_floor(), gun.aim, gun.get_reload_part(), delta, _camera_pivot.global_basis.inverse() * velocity)
 		_blaster.place_smoke(_view_model.get_barrel_tip())
 	else:
