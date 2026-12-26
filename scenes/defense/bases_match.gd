@@ -37,6 +37,8 @@ const ORDER_STEP: float = 0.5
 ## Между бойцами в строю и от края базы до строя защитников.
 ## Герой отошёл дальше — бойцы идут следом.
 const FOLLOW_STEP: float = 3.0
+## Вокруг героя круг шире, иначе бойцы закрывают ему обзор.
+const HERO_GAP: float = 4.0
 const RANK_GAP: float = 2.6
 const GUARD_GAP: float = 9.0
 const HERO_BOUNTY: int = 40
@@ -544,7 +546,7 @@ func _get_rank_place(index: int, is_around_hero: bool) -> Vector3:
 		first += ring * 6
 		ring += 1
 	var angle: float = TAU * (index - first) / (ring * 6)
-	return Vector3.FORWARD.rotated(Vector3.UP, angle) * (ring * RANK_GAP + (1.5 if is_around_hero else 0.0))
+	return Vector3.FORWARD.rotated(Vector3.UP, angle) * (ring * RANK_GAP + (HERO_GAP if is_around_hero else 0.0))
 
 
 ## Сколько секунд ещё ждать, пока бойца можно будет нанять.

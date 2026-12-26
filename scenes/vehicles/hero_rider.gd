@@ -53,8 +53,9 @@ func show_rider(value: bool) -> void:
 	_skeleton.owner.visible = value
 
 
-func dress(levels: Dictionary[String, int]) -> void:
-	HeroGear.wear(_skeleton, levels)
+func dress(hero: Player) -> void:
+	HeroGear.wear(_skeleton, hero.get_gear_levels())
+	hero.paint_armor(_skeleton.owner)
 
 
 func _process_modification_with_delta(_delta: float) -> void:

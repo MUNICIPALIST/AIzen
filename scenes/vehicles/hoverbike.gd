@@ -53,6 +53,6 @@ func _update_rider(delta: float) -> void:
 		_is_ridden = is_ridden
 		_rider.show_rider(is_ridden)
 		if is_ridden:
-			_rider.dress(_hero.get_gear_levels())
+			_rider.dress(_hero)
 	_rider.tuck = lerpf(_rider.tuck, float(is_boosting), 1.0 - exp(-6.0 * delta))
 	_rider.steer = _steer

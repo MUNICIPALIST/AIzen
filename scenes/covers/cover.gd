@@ -51,7 +51,7 @@ func take_damage(amount: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _ask_damage(amount: int) -> void:
-	if Network.is_host():
+	if Network.is_host() and HitGuard.find_shooter(self):
 		take_damage(clampi(amount, 0, 200))
 
 

@@ -94,9 +94,8 @@ func take_damage(amount: int) -> void:
 func _request_hit(amount: int) -> void:
 	if not Network.is_host() or not Network.is_bases:
 		return
-	for hero: Player in get_tree().get_nodes_in_group("player"):
-		if hero.peer_id == multiplayer.get_remote_sender_id() and hero.team != team:
-			absorb(clampi(amount, 0, 60))
+	if HitGuard.find_shooter(self, team):
+		absorb(clampi(amount, 0, 60))
 
 
 ## Волна по куполу от места удара.

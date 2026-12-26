@@ -427,7 +427,7 @@ func feel_hit(part: int, push: Vector3, amount: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_hit(part: int, push: Vector3, amount: int) -> void:
-	if Network.is_host():
+	if Network.is_host() and push.is_finite() and HitGuard.find_shooter(self, team):
 		_react(part, push.limit_length(1.0), clampi(amount, 0, health.maximum))
 
 
@@ -655,7 +655,7 @@ func _update_chill(delta: float) -> void:
 ## Игрок сообщает серверу, что попал в робота.
 @rpc("any_peer", "call_remote", "reliable")
 func _request_damage(amount: int) -> void:
-	if Network.is_host():
+	if Network.is_host() and HitGuard.find_shooter(self, team):
 		take_damage(clampi(amount, 0, health.maximum))
 
 
@@ -1238,13 +1238,18 @@ func _fly_away() -> void:
 
 ## Цвет команды: оттенок брони и кольцо под ногами.
 func _paint_team() -> void:
-	_material.albedo_color = Color.WHITE.lerp(Team.COLORS[team], 0.55)
+	if team == Team.RED:
+		_material.albedo_color = Color.WHITE.lerp(Team.COLORS[team], 0.55)
+	else:
+		# Своя краска робота красная, и любой оттенок поверх неё выглядел бы врагом.
+		_material.albedo_texture = load("res://assets/models/robot/textures/robot_albedo_plain.jpg")
+		_material.albedo_color = Color.WHITE.lerp(Team.COLORS[team], 0.8)
 	Team.add_ring(self, team, 0.8)
 
 
 ## Надевает на модель собственный материал и плёнку для вспышки.
 func _prepare_model() -> void:
-	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D"):
+	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D", true, false):
 		for i in mesh.mesh.get_surface_count():
 			if mesh.mesh.surface_get_material(i) == MATERIAL:
 				mesh.set_surface_override_material(i, _material)

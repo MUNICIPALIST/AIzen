@@ -83,7 +83,7 @@ func chip_at(point: Vector3, radius: float, damage: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _ask_chip(point: Vector3, radius: float, damage: int) -> void:
-	if Network.is_host() and point.is_finite():
+	if Network.is_host() and point.is_finite() and HitGuard.find_shooter(self):
 		_hurt(point, clampf(radius, 0.1, 12.0), clampi(damage, 0, 300))
 
 

@@ -157,11 +157,11 @@ func _process(_delta: float) -> void:
 	var number: int = 5
 	for kind: String in _buttons:
 		var unit: Array = BasesMatch.UNITS[kind]
-		_buttons[kind].text = "%s%d  %s%s: %d" % [prefix, number, unit[0], " ×%d" % unit[1] if unit[1] > 1 else "", unit[2]]
+		_buttons[kind].text = "%s%d  %s%s: %d" % [prefix, number, tr(unit[0]), " ×%d" % unit[1] if unit[1] > 1 else "", unit[2]]
 		number += 1
 		var wait: int = waves.get_unlock_left(kind)
 		if wait > 0:
-			_buttons[kind].text += "  ·  через %d с" % wait
+			_buttons[kind].text += tr("  ·  через %d с") % wait
 		_buttons[kind].disabled = wait > 0 or waves.credits < unit[2] or size + unit[1] > BasesMatch.get_army_limit()
 
 

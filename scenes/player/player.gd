@@ -1357,11 +1357,16 @@ func _apply_slot_look() -> void:
 	# Ник игрок выбрал сам: его не переводим.
 	_name_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED if nickname else Node.AUTO_TRANSLATE_MODE_ALWAYS
 	_name_label.modulate = get_color()
+	paint_armor($Visual/Model)
+
+
+## Красит броню любой фигуры этого героя: его самого и водителя на ховербайке.
+func paint_armor(model: Node3D) -> void:
 	if slot == 0 and not Network.is_bases:
 		return
 	var armor: StandardMaterial3D = ARMOR.duplicate()
 	armor.albedo_color = Color.WHITE.lerp(get_color(), 0.7) if Network.is_bases else get_color()
-	for mesh: MeshInstance3D in $Visual/Model.find_children("*", "MeshInstance3D"):
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in mesh.mesh.get_surface_count():
 			if mesh.mesh.surface_get_material(i) == ARMOR:
 				mesh.set_surface_override_material(i, armor)

@@ -116,6 +116,7 @@ func _on_peer_left(id: int) -> void:
 	print("Вышел игрок %d. Осталось: %d" % [_heroes[id].slot + 1, _heroes.size() - 1])
 	_heroes[id].queue_free()
 	_heroes.erase(id)
+	HitGuard.forget(id)
 	waves.hero_left(id)
 	if _heroes.is_empty():
 		waves.stop_match()

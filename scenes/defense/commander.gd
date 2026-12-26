@@ -606,6 +606,14 @@ func _update_labels() -> void:
 	var is_low: bool = is_full or Network.is_bases
 	%Credits.offset_top = 52.0 if is_low else 17.0
 	%Credits.offset_bottom = 82.0 if is_low else 47.0
+	%Credits.offset_left = -320.0
+	%Credits.offset_right = -26.0
+	if is_low and mode == Mode.COMMAND:
+		# Справа панель стройки, она закрыла бы число.
+		%Credits.offset_top = 104.0
+		%Credits.offset_bottom = 134.0
+		%Credits.offset_left = -560.0
+		%Credits.offset_right = -372.0
 	var text: String = ""
 	match mode:
 		Mode.HERO:
