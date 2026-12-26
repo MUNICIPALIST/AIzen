@@ -968,10 +968,9 @@ common/physics_interpolation=true
 
 [rendering]
 
-reflections/reflection_atlas/reflection_count=12
-
 rendering_device/driver.windows="d3d12"
 lights_and_shadows/multi_bounce_occlusion/enabled=true
+reflections/reflection_atlas/reflection_count=12
 environment/glow/upscale_mode=0
 
 [shader_globals]
