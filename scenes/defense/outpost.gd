@@ -22,7 +22,7 @@ var letter: String = "A"
 
 var _glow := StandardMaterial3D.new()
 var _light := OmniLight3D.new()
-var _area_ring: MeshInstance3D
+var _ring_paint: StandardMaterial3D
 var _time: float = 0.0
 
 
@@ -30,6 +30,7 @@ func _ready() -> void:
 	add_to_group("outposts")
 	if Network.mode == Network.Mode.SERVER:
 		return
+	_glow.set_meta(Toaster.KEEP, true)
 	_glow.emission_enabled = true
 	_glow.emission_energy_multiplier = 2.2
 	for mesh: MeshInstance3D in $Model.find_children("*", "MeshInstance3D", true, false):
@@ -41,7 +42,8 @@ func _ready() -> void:
 	_light.light_energy = 2.0
 	add_child(_light)
 	Team.add_glow_ring(self, NOBODY, RANGE)
-	_area_ring = get_child(-1)
+	# Берём сам материал: режим «Тостер» может надеть на кольцо другой.
+	_ring_paint = (get_child(-1) as MeshInstance3D).material_override
 	_paint()
 
 
@@ -108,7 +110,7 @@ func _paint() -> void:
 	_glow.albedo_color = color.darkened(0.5)
 	_glow.emission = color
 	_light.light_color = color
-	(_area_ring.material_override as StandardMaterial3D).albedo_color = color
+	_ring_paint.albedo_color = color
 
 
 func _physics_process(delta: float) -> void:

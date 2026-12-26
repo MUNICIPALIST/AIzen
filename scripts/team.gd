@@ -99,6 +99,7 @@ static func add_glow_ring(node: Node3D, color: Color, radius: float) -> void:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = color
+	material.set_meta(Toaster.KEEP, true)
 	var ring := MeshInstance3D.new()
 	ring.mesh = mesh
 	ring.material_override = material

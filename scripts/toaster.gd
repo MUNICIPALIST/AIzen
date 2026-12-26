@@ -154,13 +154,17 @@ static func _simplify_mesh(node: GeometryInstance3D) -> void:
 		node.material_override = _paint_for(node.material_override if node.material_override else node.multimesh.mesh.surface_get_material(0), false)
 
 
+## Материал с такой пометкой «Тостер» не трогает: его цвет меняется в бою.
+const KEEP: String = "toaster_keep"
+
+
 ## Прозрачное и светящееся без текстур и так дешёвое: лучи, кольца, стекло прицела.
 static func _is_simple(source: Material) -> bool:
 	if source == null:
 		return false
 	if source is ShaderMaterial:
 		return source.shader == PAINT or source.shader.code.contains("blend_") or source.shader.code.contains("unshaded")
-	return source is BaseMaterial3D and source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
+	return source is BaseMaterial3D and (source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or source.has_meta(KEEP))
 
 
 ## Скала из десятков тысяч треугольников превращается в гранёный камень того же размера.
