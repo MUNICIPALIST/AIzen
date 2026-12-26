@@ -223,6 +223,9 @@ func paint_model(model: Node3D) -> void:
 	var looks: Dictionary[BaseMaterial3D, BaseMaterial3D] = {}
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if tint != Color.WHITE or glow != Color.WHITE:
+			# Пламя двигателей нарисовано своим шейдером, его не красим.
+			if mesh.get_parent() is JetFlame:
+				continue
 			var source: BaseMaterial3D = mesh.mesh.surface_get_material(0)
 			if source not in looks:
 				looks[source] = _paint(source)
