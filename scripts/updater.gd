@@ -11,7 +11,10 @@ signal update_found(version: String)
 ## Обновлять нечего, или не получилось. Во втором случае есть причина.
 signal finished(problem: String)
 
-const DEFAULT_URL: String = "http://" + Network.SERVER_ADDRESS + "/"
+const DEFAULT_URL: String = "https://aizen.jeanark.dev/"
+## Запасной адрес того же сервера, если сайт не ответил. Подделать обновление
+## нельзя и здесь: сведения о версии подписаны.
+const SPARE_URL: String = "http://" + Network.SERVER_ADDRESS + "/"
 const PUBLIC_KEY: String = """-----BEGIN PUBLIC KEY-----
 MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAo1/WWZnT65DbL5qafz8I
 unUicwPFQAeNAD7iJCuDM6Js82LwIg1CV/i1MnNqw3LTb58YiWGoHhGQ0OSWQKSd
@@ -69,6 +72,9 @@ func _process(delta: float) -> void:
 
 func run() -> void:
 	var info: Dictionary = await _load_info()
+	if info.is_empty() and url == DEFAULT_URL:
+		url = SPARE_URL
+		info = await _load_info()
 	if info.is_empty() or not _is_newer(info.version, Network.get_version()):
 		finished.emit("")
 		return

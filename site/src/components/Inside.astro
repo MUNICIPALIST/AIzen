@@ -1,0 +1,9 @@
+---
+const { t } = Astro.props;
+---
+<section class="wrap">
+  <h2>{t.inside.head}</h2>
+  <dl class="inside">
+    {t.inside.list.map(([name, text]: string[]) => <div><dt>{name}</dt><dd>{text}</dd></div>)}
+  </dl>
+</section>

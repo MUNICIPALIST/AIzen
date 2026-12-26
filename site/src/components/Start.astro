@@ -1,0 +1,16 @@
+---
+import { DOWNLOAD } from '../i18n/text';
+const { t } = Astro.props;
+---
+<section class="wrap" id="start">
+  <h2>{t.start.head}</h2>
+  <div class="begin">
+    <ol>{t.start.steps.map(([name, text]: string[]) => <li><h3>{name}</h3><p>{text}</p></li>)}</ol>
+    <div>
+      <h3>{t.start.keys}</h3>
+      <dl class="keys">{t.start.keyList.map(([k, what]: string[]) => <div><dt><kbd>{k}</kbd></dt><dd>{what}</dd></div>)}</dl>
+    </div>
+  </div>
+  <p class="needs">{t.start.needs}</p>
+  <p class="act"><a class="get" href={DOWNLOAD} download>{t.download}</a><span class="meta phone">{t.start.phone}</span></p>
+</section>

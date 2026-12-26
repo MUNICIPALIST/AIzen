@@ -15,6 +15,7 @@
 | Башни, пушки и броня героя, база, порталы и постройки круглой карты (`assets/models/turrets/`, `weapons/`, `hero_gear/`, `center_base/`) | Созданы для этой игры | — | — | — |
 | Музыка боя «Hunter-class Lifeform» (`assets/audio/music_battle.mp3`) | Vitalezzz | [OpenGameArt](https://opengameart.org/content/hunter-class-lifeform) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Файл переименован |
 | Сигналы и звуки обороны: башни, пушки, мобы, взрывы, ветер (`assets/audio/`, файлы `ui_*`, `turret_*`, `weapon_*`, `tower_*`, `spider_bite`, `drone_shoot`, `grenade_throw`, `ability_*`, `orbital_charge`, `blast_big`, `alarm`, `wind_loop`) | Созданы для этой игры | — | — | — |
+| Шрифт сайта (`site/`): Sofia Sans, Sofia Sans Extra Condensed | Lettersoup и авторы Sofia Sans | [Fontsource](https://fontsource.org/fonts/sofia-sans) | [OFL 1.1](https://openfontlicense.org/) | — |
 
 По словам авторов демо, многие исходные материалы Substance Painter предоставил GameTextures.com.
 

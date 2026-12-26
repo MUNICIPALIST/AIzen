@@ -1,0 +1,31 @@
+---
+import { Image, getImage } from 'astro:assets';
+import { pics } from '../i18n/images';
+const { t } = Astro.props;
+const img = pics('shots');
+const list = await Promise.all((Object.entries(t.shots.list) as [string, string][]).map(async ([id, name]) =>
+  ({ id, name, src: img[id], full: (await getImage({ src: img[id], width: 1920, quality: 82 })).src })));
+---
+<section class="wrap" id="shots">
+  <div class="head">
+    <h2>{t.shots.head}</h2>
+    <p>{t.shots.text}</p>
+  </div>
+  <div class="grid">
+    {list.map(({ id, name, src, full }) => (
+      <a href={full} data-shot aria-label={`${t.shots.open}: ${name}`}>
+        <Image src={src} alt="" widths={[480, 800, 1200]} sizes="(max-width: 760px) 100vw, 580px" quality={74} loading="lazy" />
+        <span>{name}</span>
+      </a>
+    ))}
+  </div>
+  <dialog class="viewer" aria-label={t.shots.head}>
+    <img alt="" />
+    <div class="bar">
+      <p></p>
+      <button data-step="-1">{t.shots.prev}</button>
+      <button data-step="1">{t.shots.next}</button>
+      <button data-close>{t.shots.close}</button>
+    </div>
+  </dialog>
+</section>

@@ -1,0 +1,80 @@
+---
+import '@fontsource-variable/sofia-sans/wght.css';
+import '@fontsource-variable/sofia-sans-extra-condensed/wght.css';
+import '../styles/site.css';
+import { TEXT, DOWNLOAD, RELEASE, REPO, type Lang } from '../i18n/text';
+import Hero from '../components/Hero.astro';
+import Roles from '../components/Roles.astro';
+import Modes from '../components/Modes.astro';
+import Fighters from '../components/Fighters.astro';
+import Shots from '../components/Shots.astro';
+import Inside from '../components/Inside.astro';
+import Updates from '../components/Updates.astro';
+import Start from '../components/Start.astro';
+const { lang } = Astro.props as { lang: Lang };
+const t = TEXT[lang];
+const url = new URL(lang === 'ru' ? '/ru/' : '/', Astro.site).href;
+const nav = Object.entries(t.nav);
+---
+<!doctype html>
+<html lang={lang} data-world="desert">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{t.title}</title>
+    <meta name="description" content={t.description} />
+    <link rel="canonical" href={url} />
+    <link rel="alternate" hreflang="en" href={new URL('/', Astro.site).href} />
+    <link rel="alternate" hreflang="ru" href={new URL('/ru/', Astro.site).href} />
+    <link rel="alternate" hreflang="x-default" href={new URL('/', Astro.site).href} />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#170c07" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={t.title} />
+    <meta property="og:description" content={t.description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={new URL('/share.jpg', Astro.site).href} />
+    <meta name="twitter:card" content="summary_large_image" />
+    {lang === 'en' && (
+      <script is:inline>
+        // Первый заход: русский браузер попадает на русскую страницу. Выбор человека важнее.
+        try {
+          var saved = localStorage.getItem('lang');
+          if (saved === 'ru' || (!saved && /^ru\b/i.test(navigator.language))) location.replace('/ru/' + location.hash);
+        } catch (e) {}
+      </script>
+    )}
+  </head>
+  <body>
+    <header class="top">
+      <a class="logo" href="#top"><img src="/favicon.png" alt="" width="32" height="32" />AIZEN</a>
+      <nav id="nav" aria-label={t.menu}>
+        {nav.map(([id, name]) => <a href={`#${id}`}>{name}</a>)}
+      </nav>
+      <div class="langs">
+        <a href="/" lang="en" hreflang="en" data-lang="en" aria-current={lang === 'en' ? 'true' : undefined}>EN</a>
+        <a href="/ru/" lang="ru" hreflang="ru" data-lang="ru" aria-current={lang === 'ru' ? 'true' : undefined}>RU</a>
+      </div>
+      <a class="get small" href={DOWNLOAD} download>{t.downloadShort}</a>
+      <button class="burger" aria-expanded="false" aria-controls="nav" aria-label={t.menu}><span></span></button>
+    </header>
+    <main id="top">
+      <Hero t={t} />
+      <Roles t={t} />
+      <Modes t={t} />
+      <Fighters t={t} />
+      <Shots t={t} />
+      <Inside t={t} />
+      <Updates t={t} />
+      <Start t={t} />
+    </main>
+    <footer class="wrap">
+      <p>{t.footer.made} <a href={REPO}>{t.footer.code}</a></p>
+      <p class="quiet"><strong>{t.footer.credits}.</strong> <Fragment set:html={t.footer.creditText
+        .replace('{tps}', '<a href="https://github.com/godotengine/tps-demo">Godot Third Person Shooter Demo</a>')
+        .replace('{cc}', '<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>')} /> <a href={`${REPO}/blob/main/CREDITS.md`}>{t.footer.all}</a></p>
+    </footer>
+    <script>import '../scripts/site';</script>
+  </body>
+</html>

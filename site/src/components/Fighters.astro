@@ -1,0 +1,28 @@
+---
+import { Image } from 'astro:assets';
+import { pics } from '../i18n/images';
+const { t } = Astro.props;
+const img = pics('fighters');
+const list = Object.entries(t.fighters.list) as [string, string[]][];
+---
+<section class="fighters" id="fighters" data-fighter="warden">
+  <div class="wrap">
+    <div class="head">
+      <h2>{t.fighters.head}</h2>
+      <p>{t.fighters.text}</p>
+    </div>
+    <div class="stage">
+      <div class="names" role="group" aria-label={t.nav.fighters}>
+        {list.map(([id, [name]], i) => <button data-fighter-pick={id} aria-pressed={i ? 'false' : 'true'}>{name}</button>)}
+      </div>
+      <div class="figure">
+        {list.map(([id, [name]], i) => <Image src={img[id]} alt={name} data-who={id} class:list={{ on: !i }} widths={[380, 600]} sizes="(max-width: 760px) 80vw, 520px" quality={85} loading="lazy" />)}
+      </div>
+      <div class="about" aria-live="polite">
+        {list.map(([id, [name, role, text]], i) => (
+          <div data-who={id} class:list={{ on: !i }}><h3>{name}</h3><p class="role">{role}</p><p>{text}</p></div>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>

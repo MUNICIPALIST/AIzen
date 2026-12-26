@@ -1,0 +1,32 @@
+---
+import { Image } from 'astro:assets';
+import { pics, fill } from '../i18n/images';
+import { DOWNLOAD, RELEASE } from '../i18n/text';
+const { t } = Astro.props;
+const img = pics('worlds');
+const names = Object.entries(t.worlds) as [string, string][];
+---
+<section class="hero">
+  <div class="views">
+    {names.map(([id, name]) => (
+      <Image src={img[id]} alt={id === 'desert' ? name : ''} data-view={id} class:list={{ on: id === 'desert' }}
+        widths={[900, 1400, 2200]} sizes="(max-width: 760px) 200vw, 100vw" quality={78}
+        loading={id === 'desert' ? 'eager' : 'lazy'} fetchpriority={id === 'desert' ? 'high' : 'low'} />
+    ))}
+  </div>
+  <div class="wrap say">
+    <h1>{t.hero.head}</h1>
+    <p class="lead">{t.hero.text}</p>
+    <p class="act">
+      <a class="get" href={DOWNLOAD} download>{t.download}</a>
+      <span class="meta" data-meta={t.meta}>{fill(t.meta, { v: RELEASE.version, s: RELEASE.size })}</span>
+      <span class="quiet phone">{t.start.phone}</span>
+    </p>
+  </div>
+  <div class="wrap worlds">
+    <p id="worlds-label">{t.hero.worlds}</p>
+    <div role="group" aria-labelledby="worlds-label">
+      {names.map(([id, name]) => <button data-world-pick={id} aria-pressed={id === 'desert' ? 'true' : 'false'}>{name}</button>)}
+    </div>
+  </div>
+</section>

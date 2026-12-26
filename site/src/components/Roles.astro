@@ -1,0 +1,24 @@
+---
+import { Image } from 'astro:assets';
+import { pics } from '../i18n/images';
+const { t } = Astro.props;
+const img = pics('shots');
+const [before, after] = t.roles.text.split('{key}');
+const roles = [['fight', 'forest-fight'], ['command', 'command']] as const;
+---
+<section class="wrap roles" id="game">
+  <div class="head">
+    <h2>{t.roles.head}</h2>
+    <p>{before}<kbd>Tab</kbd>{after}</p>
+  </div>
+  <div class="screen" data-role="fight">
+    {roles.map(([id, pic]) => <Image src={img[pic]} alt={t.shots.list[pic]} data-for={id} widths={[700, 1200, 1920]} sizes="(max-width: 1200px) 100vw, 1160px" quality={78} loading="lazy" />)}
+  </div>
+  <div class="pair">
+    {roles.map(([id]) => (
+      <button data-role-pick={id} aria-pressed={id === 'fight' ? 'true' : 'false'}>
+        <strong>{t.roles[id].tab}</strong><span>{t.roles[id].text}</span>
+      </button>
+    ))}
+  </div>
+</section>

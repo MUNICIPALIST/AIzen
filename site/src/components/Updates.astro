@@ -1,0 +1,32 @@
+---
+import { DOWNLOAD } from '../i18n/text';
+import { fill } from '../i18n/images';
+const { t } = Astro.props;
+const [last, ...older] = t.updates.list as [string, string, string, string[]][];
+---
+<section class="wrap" id="updates">
+  <div class="head">
+    <h2>{t.updates.head}</h2>
+    <p>{t.updates.text}</p>
+  </div>
+  <article class="latest">
+    <div>
+      <p class="ver">{last[0]}</p>
+      <p class="quiet">{t.updates.current}, {last[1]}</p>
+    </div>
+    <div>
+      <h3>{last[2]}</h3>
+      <ul>{last[3].map((x) => <li>{x}</li>)}</ul>
+      <a class="get" href={DOWNLOAD} download data-get={t.updates.get}>{fill(t.updates.get, { v: last[0] })}</a>
+    </div>
+  </article>
+  <h3 class="older">{t.updates.older}</h3>
+  <div class="log">
+    {older.map(([v, date, name, items], i) => (
+      <details open={i === 0}>
+        <summary><b>{v}</b><span>{name}</span><time>{date}</time></summary>
+        <ul>{items.map((x) => <li>{x}</li>)}</ul>
+      </details>
+    ))}
+  </div>
+</section>

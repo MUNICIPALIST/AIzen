@@ -1,0 +1,18 @@
+---
+import { Image } from 'astro:assets';
+import { pics } from '../i18n/images';
+const { t } = Astro.props;
+const img = pics('modes');
+---
+<section class="wrap">
+  <h2>{t.modes.head}</h2>
+  <div class="modes">
+    {(Object.entries(t.modes.list) as [string, string[]][]).map(([id, [name, text]]) => (
+      <article>
+        <Image src={img[id]} alt="" widths={[500, 900, 1400]} sizes="(max-width: 760px) 100vw, 580px" quality={76} loading="lazy" />
+        <h3>{name}</h3>
+        <p>{text}</p>
+      </article>
+    ))}
+  </div>
+</section>
