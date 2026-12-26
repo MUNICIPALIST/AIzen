@@ -1,7 +1,8 @@
 """Выпуск новой версии игры.
 
 Перед запуском подними config/version в project.godot и сохрани всё в git:
-собирается именно то, что сохранено в git.
+собирается именно то, что сохранено в git. Впиши версию в список обновлений
+сайта (site/src/i18n/text.ts): сайт обновится вместе с игрой.
 
     python deploy/release.py            собрать и выложить обновление для игроков
     python deploy/release.py --server   ещё и обновить игровой сервер (игроков выкинет)
@@ -70,6 +71,11 @@ def main():
     if run("git", "-C", ROOT, "status", "--porcelain", capture_output=True, text=True).stdout.strip():
         sys.exit("Есть изменения, не сохранённые в git. Сначала сохрани их.")
 
+    # Сайт всегда рассказывает о последней версии: без записи о ней не выпускаем.
+    new = re.search(r'config/version="([\d.]+)"', (ROOT / "project.godot").read_text("utf-8"))[1]
+    if not options.local and (ROOT / "site/src/i18n/text.ts").read_text("utf-8").count(f"['{new}',") != 2:
+        sys.exit(f"Добавь версию {new} в список обновлений сайта на двух языках: site/src/i18n/text.ts")
+
     with tempfile.TemporaryDirectory(prefix="aizen-") as folder:
         work = pathlib.Path(folder)
         project = work / "project"
@@ -121,7 +127,8 @@ def main():
             ssh("gunzip -c /tmp/aizen-upload/server.gz | sudo tee /opt/aizen/new >/dev/null; rm -r /tmp/aizen-upload\n"
                 "sudo chmod 755 /opt/aizen/new; sudo mv /opt/aizen/new /opt/aizen/aizen-server.x86_64\n"
                 "sudo systemctl restart aizen-server; sleep 3; systemctl is-active aizen-server")
-        print("Версия", version, "выложена")
+        print("Версия", version, "выложена, обновляю сайт", flush=True)
+        run(sys.executable, ROOT / "deploy" / "site.py")
 
 
 if __name__ == "__main__":
