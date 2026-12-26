@@ -55,6 +55,7 @@ func _ready() -> void:
 		_add_console(place)
 	_material = ShaderMaterial.new()
 	_material.shader = WAVE
+	_material.set_meta(Toaster.KEEP, true)
 	_material.set_shader_parameter("flow", ImageTexture.create_from_image(FLOW))
 	_material.set_shader_parameter("noise_texture", MASK)
 	_material.set_shader_parameter("wave_normal", RIPPLES)
@@ -82,8 +83,8 @@ func _ready() -> void:
 
 
 ## Можно ли герою нажать пульт. Ждать ли ещё, скажет get_wait.
-func is_near(hero: Player) -> bool:
-	return hero.health.is_alive() and not hero.vehicle and CONSOLES.any(func(place: Vector3) -> bool: return place.distance_to(hero.global_position) < REACH)
+func is_near(hero: Player, spare: float = 0.0) -> bool:
+	return hero.health.is_alive() and not hero.vehicle and CONSOLES.any(func(place: Vector3) -> bool: return place.distance_to(hero.global_position) < REACH + spare)
 
 
 func get_wait() -> int:
@@ -100,7 +101,8 @@ func _ask() -> void:
 		return
 	var id: int = multiplayer.get_remote_sender_id() if Network.is_online() else 1
 	for hero: Player in get_tree().get_nodes_in_group("player"):
-		if hero.peer_id == id and is_near(hero):
+		# Сервер видит героя чуть позади, поэтому даёт запас.
+		if hero.peer_id == id and is_near(hero, 1.5):
 			_open.rpc()
 			return
 
