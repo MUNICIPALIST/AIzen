@@ -23,6 +23,15 @@ var _debug := DebugScreen.new()
 @onready var _fps_label: Label = $FpsLabel
 
 
+## Карту запустили прямо из редактора (F6 или меню «Карты»), мимо главного
+## меню: режим игры узнаём по самой карте.
+func _enter_tree() -> void:
+	for argument: String in OS.get_cmdline_args():
+		for kind: String in Network.KINDS:
+			if argument.ends_with(Network.KINDS[kind].level.trim_prefix("res://")):
+				Network.set_kind(kind)
+
+
 func _ready() -> void:
 	# У сервера нет ни экрана, ни звука.
 	if DisplayServer.get_name() == "headless":

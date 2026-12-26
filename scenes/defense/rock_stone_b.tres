@@ -10,6 +10,7 @@
 [ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/snow_02_normal.jpg" id="8"]
 
 [resource]
+resource_name = "rock_stone_b"
 shader = ExtResource("1")
 shader_parameter/form_normal = ExtResource("2")
 shader_parameter/form_ao = ExtResource("3")
