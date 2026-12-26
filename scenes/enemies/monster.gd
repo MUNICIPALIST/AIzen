@@ -226,10 +226,13 @@ func paint_model(model: Node3D) -> void:
 			# Пламя двигателей нарисовано своим шейдером, его не красим.
 			if mesh.get_parent() is JetFlame:
 				continue
-			var source: BaseMaterial3D = mesh.mesh.surface_get_material(0)
-			if source not in looks:
-				looks[source] = _paint(source)
-			mesh.set_surface_override_material(0, looks[source])
+			for surface in mesh.mesh.get_surface_count():
+				var source := mesh.mesh.surface_get_material(surface) as BaseMaterial3D
+				if source == null:
+					continue
+				if source not in looks:
+					looks[source] = _paint(source)
+				mesh.set_surface_override_material(surface, looks[source])
 
 
 ## Ставит модель в позу для показа, если её движения считает скрипт.
@@ -242,13 +245,17 @@ func _dress(_model_to_dress: Node3D) -> void:
 	pass
 
 
+## Корпусу — оттенок, огням — свой цвет. Огни узнаём по свечению.
 func _paint(source: BaseMaterial3D) -> BaseMaterial3D:
+	if source.emission_enabled:
+		if glow == Color.WHITE:
+			return source
+		var lamp: BaseMaterial3D = source.duplicate()
+		lamp.albedo_color = glow * 0.3
+		lamp.emission = glow
+		return lamp
 	var material: BaseMaterial3D = source.duplicate()
 	material.albedo_color = tint
-	if glow != Color.WHITE:
-		material.emission_enabled = true
-		material.emission = glow
-		material.emission_energy_multiplier = 0.5
 	return material
 
 

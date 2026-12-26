@@ -10,7 +10,7 @@ damage = 4
 bounty = 12
 leap_range = 0.0
 death_blast = 4.5
-tint = Color(1, 0.42, 0.1, 1)
+tint = Color(0.8, 0.5, 0.36, 1)
 glow = Color(1, 0.35, 0.05, 1)
 blast_size = 1.1
 

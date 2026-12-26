@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/models/monsters/spider_albedo.jpg" id="1_3kfoq"]
+[ext_resource type="Texture2D" path="res://assets/models/monsters/spider_normal.jpg" id="2_hy82k"]
+[ext_resource type="Texture2D" path="res://assets/models/monsters/spider_orm.jpg" id="3_7wdei"]
+
+[resource]
+albedo_texture = ExtResource("1_3kfoq")
+orm_texture = ExtResource("3_7wdei")
+normal_enabled = true
+normal_texture = ExtResource("2_hy82k")
+ao_enabled = true
+texture_filter = 5

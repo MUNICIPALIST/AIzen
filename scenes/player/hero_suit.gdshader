@@ -23,6 +23,10 @@ uniform float speed = 0.0;
 uniform float regen = 0.0;
 // Угол обзора рук от первого лица. Ноль — как у камеры.
 uniform float fov = 0.0;
+// Нашивка со знаком игры: на спине (высота, ширина) и на плечах (от середины тела, ширина). Ноль — нет.
+uniform sampler2D emblem : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec2 patch_back = vec2(0.0);
+uniform vec2 patch_arm = vec2(0.0);
 
 // Место точки на бойце, стоящем с разведёнными руками: рисунок не ползёт при ходьбе.
 varying vec3 own;
@@ -61,6 +65,12 @@ float hexes(vec2 p) {
 	return 0.5 - max(q.x, dot(q, vec2(0.5, 0.8660254)));
 }
 
+// Знак в прямоугольнике: at — место от его середины, вверх — плюс, width — ширина.
+float stamp(vec2 at, float width) {
+	vec2 place = at / vec2(width, -width * 1.25) + 0.5;
+	return place.x > 0.0 && place.x < 1.0 && place.y > 0.0 && place.y < 1.0 ? texture(emblem, place).a : 0.0;
+}
+
 void fragment() {
 	vec4 mask = texture(mask_map, UV);
 	float plate = smoothstep(0.68, 0.86, mask.r);
@@ -71,8 +81,13 @@ void fragment() {
 	float accent = smoothstep(0.2, 0.38, mask.g) * (1.0 - light);
 	float grain = noise(own * 90.0) * 0.6 + noise(own * 260.0) * 0.4;
 	float spots = noise(own * 17.0);
-	float worn = smoothstep(0.60, 0.76, mask.a + (grain - 0.5) * 0.34 + (spots - 0.5) * 0.12) * wear;
-	float dirt = smoothstep(0.5, 0.28, mask.a) * 0.55 + smoothstep(0.55, 0.85, spots) * 0.12;
+	// Сколы идут пятнами, а не ровной белой каймой по каждому краю.
+	float chips = smoothstep(0.42, 0.68, noise(own * 34.0) * 0.6 + spots * 0.4);
+	float worn = smoothstep(0.66, 0.86, mask.a + (grain - 0.5) * 0.42) * (0.18 + 0.82 * chips) * wear;
+	// Грязь в щелях и подтёками вниз, а сапоги в пыли.
+	float streaks = noise(vec3(own.x * 60.0, own.y * 5.0, own.z * 60.0));
+	float dirt = smoothstep(0.5, 0.3, mask.a) * 0.7 + smoothstep(0.55, 0.95, streaks) * 0.22 + smoothstep(0.55, 0.85, spots) * 0.12;
+	float dust = smoothstep(0.42, 0.0, own.y) * (0.35 + 0.65 * noise(own * 24.0));
 
 	vec3 paint = main_color;
 	if (pattern == 1) {
@@ -91,24 +106,42 @@ void fragment() {
 	}
 	paint = mix(paint, trim_color, accent);
 
+	// Нашивка: краска по трафарету, стёртая там же, где и плита.
+	float sign_here = 0.0;
+	if (patch_back.y > 0.0 && own.z < -0.06) {
+		sign_here = stamp(vec2(-own.x, own.y - patch_back.x), patch_back.y);
+	}
+	if (patch_arm.y > 0.0 && own.y > 1.38 && abs(own.x) > 0.15) {
+		// Рука опущена: наружу смотрит то, что у стоящего с разведёнными руками сверху.
+		sign_here = max(sign_here, stamp(vec2(-(own.z + 0.052) * sign(own.x), patch_arm.x - abs(own.x)), patch_arm.y));
+	}
+	sign_here *= 1.0 - 0.75 * smoothstep(0.45, 0.75, noise(own * 120.0) * 0.5 + chips * 0.5) * wear;
+
 	// Плетение ткани видно только вблизи.
 	vec3 thread = own * 520.0;
 	float close = 1.0 - smoothstep(0.5, 1.6, length(fwidth(thread)));
 	float weave = sin(thread.x + thread.y) * sin(thread.y - thread.z) * close;
 
-	vec3 color = paint * (0.92 + grain * 0.16) * plate;
+	// Каждая плита чуть своего тона, как из разных партий.
+	float tone = 0.86 + 0.28 * noise(own * vec3(9.0, 6.0, 9.0));
+	vec3 color = paint * tone * (0.92 + grain * 0.16) * plate;
 	color += mix(vec3(0.075, 0.078, 0.085), trim_color, accent * 0.8) * metal * (0.8 + grain * 0.4);
-	color += mix(cloth_color, trim_color * 0.5, accent) * cloth * (1.0 + weave * 0.35);
+	color += mix(cloth_color * (0.8 + 0.5 * spots), trim_color * 0.6, accent) * cloth * (1.0 + weave * 0.45);
 	color += vec3(0.008, 0.009, 0.012) * glass;
-	color = mix(color, vec3(0.46, 0.46, 0.47), worn * (plate * 0.85 + metal * 0.55));
-	color *= 1.0 - dirt * (plate + metal) * 0.75;
+	color = mix(color, dot(main_color, vec3(0.3, 0.6, 0.1)) > 0.45 ? vec3(0.03) : vec3(0.74), sign_here * (1.0 - light) * (1.0 - glass) * 0.92);
+	// Под краской сначала тёмная грунтовка, потом голый металл.
+	color = mix(color, vec3(0.11, 0.10, 0.095), smoothstep(0.0, 0.35, worn) * plate * 0.55);
+	color = mix(color, vec3(0.40, 0.395, 0.39), smoothstep(0.35, 0.9, worn) * (plate * 0.9 + metal * 0.5));
+	color *= 1.0 - dirt * (plate + metal) * 0.7;
+	color = mix(color, vec3(0.20, 0.175, 0.145), dust * 0.2 * (1.0 - light));
 	color = mix(color, glow_color * 0.12, light);
 
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 	ALBEDO = color;
-	METALLIC = mix(plate * 0.25 + metal * 0.75, 0.9, worn * (plate + metal)) * (1.0 - light);
-	float rough = plate * (0.36 + grain * 0.14 + dirt * 0.3) + metal * (0.38 + grain * 0.2) + cloth * (0.72 - weave * 0.1) + glass * 0.05;
+	METALLIC = mix(plate * 0.35 * (1.0 - sign_here) + metal * 0.8, 0.95, smoothstep(0.35, 0.9, worn) * (plate + metal)) * (1.0 - light) * (1.0 - dust * 0.6);
+	float rough = plate * (0.40 + grain * 0.12 + streaks * 0.10 + dirt * 0.3) + metal * (0.34 + grain * 0.22) + cloth * (0.82 - weave * 0.08) + glass * 0.05;
+	rough = mix(rough, 0.9, dust * 0.35 * (1.0 - glass));
 	ROUGHNESS = mix(rough, 0.09, light);
 	SPECULAR = 0.5;
 	AO = mask.b;

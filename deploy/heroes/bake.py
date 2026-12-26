@@ -13,7 +13,7 @@ def mesh(nm,V,Q):
 def act(o): bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
 # площадь решает, сколько треугольников достанется детали
 def area(V,Q): p=V[Q]; return float(np.linalg.norm(np.cross(p[:,2]-p[:,0],p[:,3]-p[:,1]),axis=1).sum()/2)
-W8={'helmet':3.,'visor':1.6,'rim':2.6,'suit':.75,'horn':2.,'mask':1.6,'cap':1.8,'nvg':4.,'respirator':3.,'hood':1.3,'crest':2.,'chest':1.3,'pauldron':1.4,'earfin':2.}
+W8={'helmet':3.,'visor':1.6,'rim':2.6,'suit':.75,'horn':2.,'mask':1.6,'cap':1.8,'nvg':4.,'respirator':3.,'hood':1.3,'crest':2.,'chest':1.3,'pauldron':1.4,'earfin':2.,'cape':1.1,'scarf':1.2,'hilt':1.6,'tsuba':1.5,'hose':.8,'hose2':1.,'sole':.6,'soletoe':.6,'lumbar0':.8,'ham':.8,'glute':.8}
 MIN={'rim':1700,'visor':900,'helmet':3600,'hood':2200,'mask':2200,'cap':1800,'nvg':1500,'respirator':900,'horn':700,'core':300}
 ar=[area(p[1],p[2])*W8.get(p[0],1.)**1 for p in parts]; tot=sum(ar)
 high=[];low=[]
@@ -82,7 +82,7 @@ g=lambda p:np.stack([p[:,0],p[:,2],-p[:,1]],1); P=g(co); Nn=g(vn); bones=[]; Wb=
 for i,p in enumerate(parts):
     ix=np.flatnonzero(pt==i); 
     if not len(ix): continue
-    if p[0]=='suit':
+    if p[0]=='suit' or any(np.ptp(q)>1e-4 for q in p[4].values()):
         kd=KDTree(len(p[1])); [kd.insert(q,j) for j,q in enumerate(p[1].tolist())]; kd.balance(); near=np.array([kd.find(q)[1] for q in P[ix].tolist()])
         for b,ww in p[4].items(): Wb.setdefault(b,np.zeros(len(P),np.float32))[ix]=ww[near]
     else:

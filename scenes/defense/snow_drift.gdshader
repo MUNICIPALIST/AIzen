@@ -22,6 +22,11 @@ void fragment() {
 	vec3 normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(normal + vec3(bump.x, 0.0, -bump.y)), 0.0)).xyz);
 	ALBEDO = texture(snow_albedo, p / 5.0).rgb * vec3(0.98, 1.03, 1.08) * tint;
+	float place = style_part(world_point.xz);
+	bool is_soil = mix(style_extra_a.g, style_extra_b.g, place) < 0.5;
+	if (is_soil) {
+		ALBEDO = style_ledge(p, place);
+	}
 	ROUGHNESS = 0.82;
 	SPECULAR = 0.35;
 	// Край тает на земле неровной кромкой.

@@ -6,9 +6,6 @@ extends SceneTree
 ## Модель, куда сохранить и со скольки вершин кость получает свой кусок.
 const JOBS: Array[Array] = [
 	["res://assets/models/robot/robot.glb", "res://assets/models/robot/robot_parts.res", 0],
-	["res://assets/models/monsters/spider.gltf", "res://assets/models/monsters/spider_parts.res", 0],
-	["res://assets/models/monsters/drone.gltf", "res://assets/models/monsters/drone_parts.res", 0],
-	["res://assets/models/monsters/strider.gltf", "res://assets/models/monsters/strider_parts.res", 0],
 	["res://assets/models/hero/hero.glb", "res://assets/models/hero/hero_parts.res", 300],
 ]
 ## Кость, которая сдвигает свой кусок меньше чем на столько, отдельного не получает.

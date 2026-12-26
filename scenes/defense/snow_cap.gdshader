@@ -27,6 +27,9 @@ void fragment() {
 	normal = normalize(normal + vec3(bump.x, 0.0, -bump.y) * 0.9 + vec3(waves.x, 0.0, waves.y) * 0.5);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
 	vec3 snow = texture(snow_albedo, world_point.xz / 5.0).rgb * vec3(0.96, 1.02, 1.12) * style.rgb;
+	float place = style_part(world_point.xz);
+	bool is_soil = mix(style_extra_a.g, style_extra_b.g, place) < 0.5;
+	snow = is_soil ? style_ledge(world_point.xz, place) : snow;
 	// Тонкий снег у края темнее и голубее.
 	ALBEDO = snow * mix(vec3(0.62, 0.7, 0.82), vec3(1.0), smoothstep(0.55, 0.85, edge));
 	ROUGHNESS = 0.78;

@@ -139,6 +139,9 @@ const SOFT: Array[String] = ["needle", "leaf", "fern", "grass_green", "petal", "
 const SHELTERS: Dictionary[int, String] = {WAR: "Sandbags", DESERT: "StoneWall", FOREST: "LogWall", VOLCANO: "BasaltWall", ALIEN: "Coral"}
 ## Здесь вместо кристаллов стоят камни.
 const NO_CRYSTALS: Array[int] = [WAR, FOREST]
+## Грунт под ногами: снимок и рельеф. У снега он свой, см. snow_ground.gdshader.
+const SOILS: Dictionary[int, String] = {WAR: "mud", DESERT: "clay", FOREST: "forest", VOLCANO: "basalt", ALIEN: "alien"}
+const SOIL_PATH: String = "res://assets/textures/soil/soil_%s_%s.webp"
 const LAVA_LIGHT := Color(1.0, 0.38, 0.1)
 const SPORE_LIGHT := Color(0.25, 1.0, 0.82)
 
@@ -158,6 +161,7 @@ var _crystal_power: Array[float] = []
 var _random := RandomNumberGenerator.new()
 var _dressing: MapDressing
 var _solids: Dictionary[Mesh, Shape3D] = {}
+var _soils: Dictionary[String, Array] = {}
 
 
 ## Вещь, которая есть не в каждом стиле. Вырастает и уходит под землю.
@@ -295,6 +299,13 @@ static func get_look(of_style: int, id: String) -> Dictionary:
 func _send(half: String, of_style: int) -> void:
 	for id: String in NUMBERS[of_style]:
 		RenderingServer.global_shader_parameter_set("style_%s_%s" % [id, half], NUMBERS[of_style][id])
+	# Загружаем только нужные два: каждый занимает около 10 МБ видеопамяти.
+	var fresh: Array = []
+	if SOILS.has(of_style):
+		fresh = [load(SOIL_PATH % [SOILS[of_style], "color"]), load(SOIL_PATH % [SOILS[of_style], "relief"])]
+	RenderingServer.global_shader_parameter_set("style_soil_" + half, fresh[0].get_rid() if fresh else RID())
+	RenderingServer.global_shader_parameter_set("style_relief_" + half, fresh[1].get_rid() if fresh else RID())
+	_soils[half] = fresh
 
 
 func _tint_crystals(part: float) -> void:

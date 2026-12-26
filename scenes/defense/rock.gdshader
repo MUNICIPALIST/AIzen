@@ -53,6 +53,8 @@ void fragment() {
 	float height = world_normal.y + (own.y - 0.5) * 0.55;
 	float cover = smoothstep(0.42, 0.56, height + lumps.x * 0.35 - light * 0.25 - (1.0 - style.a) * 0.75) * snow;
 	vec3 white = texture(snow_albedo, world_point.xz / 5.0).rgb * vec3(0.96, 1.02, 1.12) * style.rgb;
+	float own_soil = 1.0 - mix(style_extra_a.g, style_extra_b.g, part);
+	white = own_soil > 0.5 ? style_ledge(world_point.xz, part) : white;
 
 	float rough = clamp(arm.g * 0.95, 0.3, 1.0);
 	rain_wet(world_point, world_normal.y, 1.0, color, rough);

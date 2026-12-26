@@ -21,6 +21,12 @@ global uniform vec4 style_glow_b;
 // Лужи, искры на снегу, яркость дорог.
 global uniform vec4 style_extra_a;
 global uniform vec4 style_extra_b;
+// Грунт стиля: снимок (в четвёртом числе высота) и рельеф: наклон, шероховатость,
+// тени. Плитка 4 на 4 метра, делает её deploy/soil/soil.py. У снега своего нет.
+global uniform sampler2D style_soil_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform sampler2D style_soil_b : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform sampler2D style_relief_a : filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform sampler2D style_relief_b : filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform float style_front;
 // Насколько карта промокла и сильно ли льёт прямо сейчас, см. rain.gd.
 global uniform float style_wet;
@@ -127,4 +133,45 @@ float grit(vec2 p, float away) {
 	float speck = grain_noise(p * 95.0) * 0.6 + grain_noise(p * 37.0) * 0.4;
 	float scratch = smoothstep(0.72, 0.95, grain_noise(vec2(p.x * 6.0 + p.y * 2.0, p.y * 140.0 - p.x * 45.0)));
 	return 1.0 + near * ((speck - 0.5) * 0.3 + scratch * 0.12);
+}
+
+// Грунт в точке. Второй снимок повёрнут и крупнее, они сменяют друг друга
+// пятнами: поэтому повторов плитки не видно. p — метры.
+void style_soil(vec2 p, float part, out vec4 color, out vec4 relief) {
+	vec2 near = p / 4.0;
+	vec2 wide = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 5.6 + 0.37;
+	vec2 dx = dFdx(near);
+	vec2 dy = dFdy(near);
+	vec2 wx = dFdx(wide);
+	vec2 wy = dFdy(wide);
+	vec4 one;
+	vec4 two;
+	vec4 slope;
+	vec4 turned;
+	if (part < 0.5) {
+		one = textureGrad(style_soil_a, near, dx, dy);
+		two = textureGrad(style_soil_a, wide, wx, wy);
+		slope = textureGrad(style_relief_a, near, dx, dy);
+		turned = textureGrad(style_relief_a, wide, wx, wy);
+	} else {
+		one = textureGrad(style_soil_b, near, dx, dy);
+		two = textureGrad(style_soil_b, wide, wx, wy);
+		slope = textureGrad(style_relief_b, near, dx, dy);
+		turned = textureGrad(style_relief_b, wide, wx, wy);
+	}
+	// Выше тот, у кого в этом месте камень или комок: стык идёт по ним.
+	float mask = grain_noise(p * 0.16) * 0.7 + grain_noise(p * 0.47 + 9.0) * 0.3;
+	float blend = smoothstep(-0.09, 0.09, (mask - 0.5) * 1.5 + (two.a - one.a) * 0.45);
+	vec2 back = turned.xy * 2.0 - 1.0;
+	turned.xy = vec2(back.x * 0.8 - back.y * 0.6, back.x * 0.6 + back.y * 0.8) * 0.5 + 0.5;
+	color = mix(one, two, blend);
+	relief = mix(slope, turned, blend);
+}
+
+// То же для уступов скал: одного снимка хватает.
+vec3 style_ledge(vec2 p, float part) {
+	vec2 uv = p / 4.0;
+	vec2 dx = dFdx(uv);
+	vec2 dy = dFdy(uv);
+	return part < 0.5 ? textureGrad(style_soil_a, uv, dx, dy).rgb : textureGrad(style_soil_b, uv, dx, dy).rgb;
 }

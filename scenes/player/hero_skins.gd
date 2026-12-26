@@ -15,6 +15,7 @@ extends RefCounted
 
 const FOLDER: String = "res://assets/models/hero/skins/"
 const SHADER: Shader = preload("res://scenes/player/hero_suit.gdshader")
+const EMBLEM: Texture2D = preload("res://assets/brand/emblem.png")
 const SUIT: String = "Suit"
 ## Узлы прежнего робота: у бойца в костюме они спрятаны.
 const ROBOT_NODES: Array[String] = ["Robot_Body", "Robot_Arms", "Robot_Arms_001", "00Robot_Body_008", "00Robot_Cannons_002"]
@@ -30,18 +31,27 @@ const LIST: Array[Dictionary] = [
 	{"file": "blade", "title": "Клинок", "role": "Штурмовик", "text": "Доспех в духе самураев: рогатый шлем, стальная маска и ряды пластин.", "color": 5, "glow": 1, "pattern": 0},
 	{"file": "ranger", "title": "Рейнджер", "role": "Спецназ", "text": "Бронежилет с подсумками, рация и прибор ночного видения с четырьмя линзами.", "color": 1, "glow": 3, "pattern": 1},
 ]
+## Нашивки со знаком: на спине (высота, ширина) и на плечах (от середины тела, ширина), в метрах.
+const PATCHES: Dictionary[String, Array] = {
+	"warden": [Vector2.ZERO, Vector2(0.26, 0.07)],
+	"hammer": [Vector2.ZERO, Vector2(0.27, 0.09)],
+	"shade": [Vector2(1.17, 0.19), Vector2.ZERO],
+	"spark": [Vector2.ZERO, Vector2(0.25, 0.06)],
+	"blade": [Vector2(1.3, 0.13), Vector2(0.25, 0.07)],
+	"ranger": [Vector2.ZERO, Vector2(0.27, 0.07)],
+}
 ## Название, цвет плит и цвет вставок.
 const COLORS: Array[Array] = [
-	["Сталь", Color(0.40, 0.43, 0.48), Color(0.13, 0.15, 0.19)],
-	["Олива", Color(0.25, 0.28, 0.17), Color(0.10, 0.11, 0.07)],
-	["Песок", Color(0.60, 0.49, 0.34), Color(0.24, 0.18, 0.12)],
-	["Ночь", Color(0.075, 0.08, 0.095), Color(0.24, 0.25, 0.29)],
-	["Снег", Color(0.82, 0.84, 0.87), Color(0.20, 0.23, 0.29)],
-	["Кровь", Color(0.42, 0.05, 0.045), Color(0.66, 0.46, 0.18)],
-	["Кобальт", Color(0.07, 0.17, 0.42), Color(0.72, 0.74, 0.78)],
-	["Ржавчина", Color(0.50, 0.19, 0.04), Color(0.16, 0.15, 0.15)],
-	["Лазурь", Color(0.08, 0.38, 0.42), Color(0.80, 0.55, 0.18)],
-	["Золото", Color(0.76, 0.53, 0.16), Color(0.09, 0.085, 0.09)],
+	["Сталь", Color(0.27, 0.295, 0.33), Color(0.075, 0.085, 0.11)],
+	["Олива", Color(0.165, 0.185, 0.115), Color(0.23, 0.19, 0.12)],
+	["Песок", Color(0.44, 0.355, 0.24), Color(0.15, 0.11, 0.075)],
+	["Ночь", Color(0.045, 0.048, 0.058), Color(0.15, 0.155, 0.18)],
+	["Снег", Color(0.66, 0.675, 0.70), Color(0.11, 0.125, 0.16)],
+	["Кровь", Color(0.235, 0.026, 0.024), Color(0.50, 0.34, 0.13)],
+	["Кобальт", Color(0.04, 0.10, 0.255), Color(0.52, 0.54, 0.58)],
+	["Ржавчина", Color(0.33, 0.115, 0.03), Color(0.09, 0.085, 0.085)],
+	["Лазурь", Color(0.045, 0.225, 0.25), Color(0.55, 0.37, 0.12)],
+	["Золото", Color(0.52, 0.35, 0.10), Color(0.06, 0.055, 0.06)],
 ]
 const GLOWS: Array[Array] = [
 	["Голубой", Color(0.08, 0.72, 1.0)],
@@ -140,6 +150,9 @@ static func _make_material(file: String) -> ShaderMaterial:
 	material.shader = SHADER
 	material.set_shader_parameter("normal_map", load(FOLDER + file + "_normal.webp"))
 	material.set_shader_parameter("mask_map", load(FOLDER + file + "_mask.webp"))
+	material.set_shader_parameter("emblem", EMBLEM)
+	material.set_shader_parameter("patch_back", PATCHES[file][0])
+	material.set_shader_parameter("patch_arm", PATCHES[file][1])
 	return material
 
 

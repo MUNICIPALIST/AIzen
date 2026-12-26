@@ -1090,6 +1090,22 @@ style_extra_b={
 "type": "vec4",
 "value": Vector4(1, 1, 1, 0)
 }
+style_soil_a={
+"type": "sampler2D",
+"value": ""
+}
+style_soil_b={
+"type": "sampler2D",
+"value": ""
+}
+style_relief_a={
+"type": "sampler2D",
+"value": ""
+}
+style_relief_b={
+"type": "sampler2D",
+"value": ""
+}
 style_front={
 "type": "float",
 "value": 0.0

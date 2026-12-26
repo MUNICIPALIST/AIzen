@@ -76,10 +76,14 @@ void fragment() {
 	float cover = max(cap, foot * 0.9 * smoothstep(0.05, 0.5, style.a)) * snow;
 
 	rain_wet(world_point, world_normal.y, 1.0, color, rough);
-	ALBEDO = mix(color, vec3(0.8, 0.86, 0.95) * style.rgb, cover);
+	vec3 mound = vec3(0.8, 0.86, 0.95) * style.rgb;
+	if (cover > 0.01 && mix(style_extra_a.g, style_extra_b.g, part) < 0.5) {
+		mound = style_ledge(world_point.xz, part) * 0.9;
+	}
+	ALBEDO = mix(color, mound, cover);
 	ROUGHNESS = clamp(mix(rough, 0.8, cover), 0.05, 1.0);
 	METALLIC = metallic * (1.0 - cover);
 	SPECULAR = 0.45;
 	NORMAL_MAP = mix(texture(normal_texture, surface_uv).rgb, texture(snow_normal, world_point.xz * 0.4).rgb, cover);
-	NORMAL_MAP_DEPTH = 1.1;
+	NORMAL_MAP_DEPTH = 0.8;
 }

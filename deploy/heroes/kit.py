@@ -19,11 +19,21 @@ FRONT=lambda X,Y,Z:(X,Y)
 SIDE=lambda X,Y,Z:(Z,Y)
 TOP=lambda X,Y,Z:(X,Z)
 THIGH=limb('y',(.85,.111,.0),(.52,.111,.022)); SHIN=limb('y',(.48,.111,.012),(.12,.111,-.01)); UARM=limb('x',(.19,1.352,-.05),(.455,1.348,-.052)); FARM=limb('x',(.455,1.347,-.052),(.767,1.347,-.041))
-def plate(form,P,uv,t=.016,r=.004,bev=.005,inner=-.012,clip=None,layers=(),grooves=(),cuts=(),crown=0,sym=False):
+def inset(P,k):
+    """Углы плиты, сдвинутые внутрь на k: сюда встают заклёпки."""
+    P=np.array(P,float); n=len(P); A=sum(P[i-1][0]*P[i][1]-P[i][0]*P[i-1][1] for i in range(n)); o=[]
+    for i in range(n):
+        a=P[i]-P[i-1]; b=P[(i+1)%n]-P[i]; a/=np.linalg.norm(a)+1e-9; b/=np.linalg.norm(b)+1e-9; m=np.array([-(a+b)[1],(a+b)[0]])*(1 if A>0 else -1); L=np.linalg.norm(m)
+        if L>.5: o.append(P[i]+m/L*k*min(2./L,1.7))
+    return o
+def plate(form,P,uv,t=.016,r=.004,bev=.0032,inner=-.012,clip=None,layers=(),grooves=(),cuts=(),crown=0,sym=False,rivets=None):
     """Плита по форме тела. layers: [(многоугольник или отступ, добавка толщины)], grooves: [(многоугольник или отступ, ширина, глубина)], cuts: многоугольники-отверстия."""
     def reg(Q,u,w,base):
         if isinstance(Q,(int,float)): return base+Q
         return poly(Q,u,w,r*.6)
+    Pa=np.array(P,float); ext=np.ptp(Pa,axis=0)
+    if rivets is None: rivets=.0165 if ext.min()>.085 else 0
+    R=[q for q in inset(P,rivets) if not sym or q[0]>.012] if rivets else []
     def f(X,Y,Z):
         B=form.ev(X,Y,Z,.1); u,w=uv(np.abs(X) if sym else X,Y,Z); p=poly(P,u,w,r)
         if clip is not None: p=np.maximum(p,clip(X,Y,Z))
@@ -31,6 +41,8 @@ def plate(form,P,uv,t=.016,r=.004,bev=.005,inner=-.012,clip=None,layers=(),groov
         for L in layers: q=np.maximum(reg(L[0],u,w,p),p+.001); d=np.minimum(d,cham(B-tt-L[1],q,bev*.6 if L[1]>0 else 0))
         for g in grooves: q=np.abs(reg(g[0],u,w,p))-g[1]*.5; d=np.maximum(d,-np.maximum(q,-(B-tt+g[2])))
         for c in cuts: d=np.maximum(d,-cham(-(B-tt+.007),reg(c,u,w,p),-.0) if False else -np.maximum(reg(c,u,w,p),-(B-tt+.007)))
+        for q in R:   # головка заклёпки в лунке
+            c=np.sqrt((u-q[0])**2+(w-q[1])**2); d=np.maximum(d,-np.maximum(np.abs(c-.0048)-.0011,-(B-tt+.0022))); d=np.minimum(d,cham(B-tt-.0014,c-.0036,.001))
         return np.maximum(d,-(B-inner))
     return f
 def region(P,uv,r=.002,sym=False,clip=None):
@@ -38,6 +50,17 @@ def region(P,uv,r=.002,sym=False,clip=None):
         u,w=uv(np.abs(X) if sym else X,Y,Z); q=poly(P,u,w,r); return q if clip is None else np.maximum(q,clip(X,Y,Z))
     return f
 fr=lambda X,Y,Z:-Z+.0; bk=lambda X,Y,Z:Z+.0; ou=lambda X,Y,Z:-X+.08
+def tube(pts,r,rib=0.,n=9):
+    """Шланг по точкам: сглаженная ломаная, с кольцами."""
+    P=[v(*p) for p in pts]; P=[2*P[0]-P[1]]+P+[2*P[-1]-P[-2]]; C=[]
+    for i in range(1,len(P)-2):
+        for t in np.linspace(0,1,n,endpoint=False): C.append(.5*((2*P[i])+(-P[i-1]+P[i+1])*t+(2*P[i-1]-5*P[i]+4*P[i+1]-P[i+2])*t*t+(-P[i-1]+3*P[i]-3*P[i+1]+P[i+2])*t**3))
+    C.append(P[-2]); S=Shape(.0012)
+    for i in range(len(C)-1): S.cone(C[i],C[i+1],r,r); S.p[-1].lo-=.0; 
+    if rib:
+        for i in range(0,len(C)-1):
+            m=(C[i]+C[i+1])/2; a=C[i+1]-C[i]; S.add(lambda X,Y,Z,m=m,a=a:cyl(X,Y,Z,m,a,r+rib,.0022,.0008),m-r-rib-.002,m+r+rib+.002)
+    return S,np.min(C,0)-r-rib-.006,np.max(C,0)+r+rib+.006
 def smooth_id(bones):
     return bones if isinstance(bones,dict) else {bones:1.}
 HS=1.10  # шлем чуть крупнее и ниже, чем голова прежнего робота
@@ -57,7 +80,7 @@ def build(h):
         if not len(V): print('ПУСТО',n,p['name']); continue
         C=np.tile(np.array(p['col'],F),(len(V),1)); V0=V
         for g,c in p['paint']: a=clamp(.5-np.broadcast_to(g(V[:,0],V[:,1],V[:,2]),(len(V),))/(p['vox']*1.3))[:,None].astype(F); C=C*(1-a)+np.array(c,F)*a
-        if p['lo'][1]>=1.42 and any(k.startswith('head') for k in p['bone']): V=np.stack([V[:,0]*HS,1.468+(V[:,1]-1.553)*HS,V[:,2]*HS],1)
-        W=body.weights(V) if p['bone']=='suit' else {k:np.full(len(V),w,F) for k,w in smooth_id(p['bone']).items()}
+        if p['lo'][1]>=1.42 and not callable(p['bone']) and any(k.startswith('head') for k in p['bone']): V=np.stack([V[:,0]*HS,1.468+(V[:,1]-1.553)*HS,V[:,2]*HS],1)
+        W=body.weights(V) if isinstance(p['bone'],str) and p['bone']=='suit' else p['bone'](V0) if callable(p['bone']) else {k:np.full(len(V),w,F) for k,w in smooth_id(p['bone']).items()}
         out.append((p['name'] or 'p%d'%n,V,Q,C,W,p['mid'],p['tris']))
     print('лепка %.0f с, деталей %d, вершин %d'%(time.time()-t0,len(out),sum(len(o[1]) for o in out)),flush=True); return out

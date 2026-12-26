@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/models/monsters/strider_albedo.jpg" id="1_k23hq"]
+[ext_resource type="Texture2D" path="res://assets/models/monsters/strider_normal.jpg" id="2_r2jqj"]
+[ext_resource type="Texture2D" path="res://assets/models/monsters/strider_orm.jpg" id="3_tvrpd"]
+
+[resource]
+albedo_texture = ExtResource("1_k23hq")
+orm_texture = ExtResource("3_tvrpd")
+normal_enabled = true
+normal_texture = ExtResource("2_r2jqj")
+ao_enabled = true
+texture_filter = 5
