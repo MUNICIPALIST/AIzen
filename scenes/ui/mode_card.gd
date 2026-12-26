@@ -4,7 +4,7 @@ extends Button
 ## карточкой в main_menu.tscn.
 
 ## Насколько выбранное название отъезжает вправо, давая место косой черте.
-const SHIFT: float = 30.0
+const SHIFT: float = 22.0
 const DIM := Color(1.0, 1.0, 1.0, 0.42)
 const HOT := Color(1.0, 1.0, 1.0, 0.8)
 
@@ -50,7 +50,7 @@ func _place() -> void:
 func _draw() -> void:
 	if _on <= 0.0:
 		return
-	var high: float = 34.0 * ease(_on, 0.4)
-	var bottom := Vector2(0.0, 40.0)
+	var high: float = 24.0 * ease(_on, 0.4)
+	var bottom := Vector2(0.0, 28.0)
 	var lean := Vector2(high * BrandLogo.SLANT, -high)
-	draw_colored_polygon(PackedVector2Array([bottom, bottom + lean, bottom + lean + Vector2(8.5, 0.0), bottom + Vector2(8.5, 0.0)]), Color.WHITE)
+	draw_colored_polygon(PackedVector2Array([bottom, bottom + lean, bottom + lean + Vector2(6.0, 0.0), bottom + Vector2(6.0, 0.0)]), Color.WHITE)

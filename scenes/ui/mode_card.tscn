@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scenes/ui/mode_card.gd" id="1"]
 
 [node name="ModeCard" type="Button"]
-custom_minimum_size = Vector2(400, 72)
+custom_minimum_size = Vector2(400, 54)
 theme_type_variation = &"ModeCard"
 toggle_mode = true
 script = ExtResource("1")
@@ -11,14 +11,14 @@ script = ExtResource("1")
 [node name="Title" type="Label" parent="."]
 layout_mode = 0
 offset_right = 400.0
-offset_bottom = 46.0
+offset_bottom = 32.0
 theme_type_variation = &"Head"
-theme_override_font_sizes/font_size = 36
+theme_override_font_sizes/font_size = 25
 uppercase = true
 
 [node name="Subtitle" type="Label" parent="."]
 layout_mode = 0
-offset_top = 44.0
+offset_top = 31.0
 offset_right = 400.0
-offset_bottom = 64.0
-theme_override_font_sizes/font_size = 14
+offset_bottom = 49.0
+theme_override_font_sizes/font_size = 13
