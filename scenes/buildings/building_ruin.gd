@@ -178,6 +178,8 @@ func set_stage(items: PackedInt32Array, stage: int) -> void:
 func collapse(value: bool) -> void:
 	_wear()
 	is_collapsed = value
+	for shape: CollisionShape3D in building.tops:
+		shape.set_deferred("disabled", value)
 	for shape: CollisionShape3D in _others:
 		shape.set_deferred("disabled", value)
 	if value:
@@ -260,14 +262,22 @@ func _mark(box: AABB, value: int) -> void:
 				_bytes[(z * _cells.y + y) * _cells.x + x] = value
 
 
+## Игрок сменил качество: дыры те же, краска другая.
+func redress() -> void:
+	if _texture:
+		_dress()
+
+
 ## Меняет материалы здания на такие же, но с дырами.
 func _dress() -> void:
 	var fresh: Dictionary[Material, ShaderMaterial] = {}
 	for mesh: MeshInstance3D in building.get_node("Model").find_children("*", "MeshInstance3D", true, false):
 		for i in mesh.mesh.get_surface_count():
-			var old: Material = mesh.get_active_material(i)
+			var old: Material = building.get_paint(mesh, i)
 			if old == null:
 				continue
+			if Toaster.is_on:
+				old = Toaster.get_paint(old)
 			if not fresh.has(old):
 				fresh[old] = _make_ruined(old)
 			mesh.set_surface_override_material(i, fresh[old])

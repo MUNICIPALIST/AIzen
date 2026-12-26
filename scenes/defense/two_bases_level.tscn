@@ -33,7 +33,9 @@
 [ext_resource type="Material" path="res://assets/models/arena/container3.tres" id="e14"]
 [ext_resource type="Material" path="res://assets/models/arena/container2.tres" id="e15"]
 [ext_resource type="PackedScene" path="res://assets/models/snow_base/rocks.glb" id="e16"]
-[ext_resource type="PackedScene" path="res://assets/models/snow_base/boulder.glb" id="e17"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/stone_a.glb" id="rk_a"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/stone_b.glb" id="rk_b"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/stone_c.glb" id="rk_c"]
 [ext_resource type="Material" path="res://assets/models/snow_base/ice_crystal.tres" id="e18"]
 [ext_resource type="PackedScene" path="res://assets/models/snow_base/truck.glb" id="e19"]
 [ext_resource type="Material" path="res://assets/models/arena/container4.tres" id="e20"]
@@ -1582,13 +1584,13 @@ surface_material_override/0 = ExtResource("e5")
 [node name="SouthRidge1" parent="Decor" instance=ExtResource("e16")]
 transform = Transform3D(2.19250, 0, 0.67822, 0, 2.29500, 0, -0.67822, 0, 2.19250, 17.600, -0.2, 9.800)
 
-[node name="SouthRidge2" parent="Decor" instance=ExtResource("e17")]
+[node name="SouthRidge2" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(0.48186, 0, 2.79375, 0, 2.83500, 0, -2.79375, 0, 0.48186, 18.400, -0.2, 13.400)
 
 [node name="SouthRidge3" parent="Decor" instance=ExtResource("e16")]
 transform = Transform3D(-2.08224, 0, 1.25267, 0, 2.43000, 0, -1.25267, 0, -2.08224, 17.700, -0.2, 17.200)
 
-[node name="SouthRidge4" parent="Decor" instance=ExtResource("e17")]
+[node name="SouthRidge4" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(1.09093, 0, 1.37474, 0, 1.75500, 0, -1.37474, 0, 1.09093, 18.600, -0.2, 20.200)
 
 [node name="SouthCrystal1_1" type="MeshInstance3D" parent="Crystals"]
@@ -2307,13 +2309,13 @@ surface_material_override/0 = ExtResource("e27")
 [node name="NorthRidge1" parent="Decor" instance=ExtResource("e16")]
 transform = Transform3D(-2.19250, 0, -0.67822, 0, 2.29500, 0, 0.67822, 0, -2.19250, -17.600, -0.2, -9.800)
 
-[node name="NorthRidge2" parent="Decor" instance=ExtResource("e17")]
+[node name="NorthRidge2" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-0.48186, 0, -2.79375, 0, 2.83500, 0, 2.79375, 0, -0.48186, -18.400, -0.2, -13.400)
 
 [node name="NorthRidge3" parent="Decor" instance=ExtResource("e16")]
 transform = Transform3D(2.08224, 0, -1.25267, 0, 2.43000, 0, 1.25267, 0, 2.08224, -17.700, -0.2, -17.200)
 
-[node name="NorthRidge4" parent="Decor" instance=ExtResource("e17")]
+[node name="NorthRidge4" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-1.09093, 0, -1.37474, 0, 1.75500, 0, 1.37474, 0, -1.09093, -18.600, -0.2, -20.200)
 
 [node name="NorthCrystal1_1" type="MeshInstance3D" parent="Crystals"]

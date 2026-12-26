@@ -32,7 +32,7 @@ const HEIGHT: Array[float] = [5.0, 8.0, 8.0, 13.0, 13.0]
 ## Что открывает уровень.
 const NEWS: Array[String] = [
 	"",
-	"Командный мостик: войди по E и веди бой всей базой. 4 гнезда для твоих башен на стенах. Новые башни: тесла и ракетница.",
+	"Командный мостик: E — вести бой всей базой. Светлый луч у стены поднимает в рубку: оттуда можно стрелять. 4 гнезда для твоих башен на стенах. Новые башни: тесла и ракетница.",
 	"Четыре своих пулемёта на пилонах. На мостике: ударная волна, форсаж башен и ремонт. Новая башня: лазер.",
 	"Корона с лазерами и ракетами, купол на мостике. Башни — до 4 уровня.",
 	"Главное орудие бьёт до 70 м, с мостика целишься им сам. Ещё 4 гнезда. Башни — до 5 уровня.",
@@ -77,6 +77,10 @@ var _nests: Array[Node3D] = []
 var _core: Structure
 var _base_health: int
 var _solid_level: int = 0
+## Где рубка стояла до прокачки: герой внутри поднимается вместе с ней.
+var _cabin := Transform3D()
+## Простая форма базы: по ней обходят враги.
+var _coarse: StaticBody3D
 var _solids: Array[CollisionShape3D] = []
 var _money: float = 0.0
 var _repair: float = 0.0
@@ -176,8 +180,13 @@ func _apply() -> void:
 	_core.radius = RADIUS[level - 1] * factor
 	if _solid_level != level:
 		_solid_level = level
+		var guest: Vector3 = _find_guest()
 		_build_solids(factor)
-		_push_heroes()
+		if guest.is_finite():
+			Player.find_local(get_tree()).teleport(to_global(bridge.get_place() * guest) + Vector3.UP * 0.1)
+		else:
+			_push_heroes()
+		_cabin = bridge.get_place() if bridge.is_open() else Transform3D()
 		if is_inside_tree() and _core.is_inside_tree():
 			get_tree().call_group("navigation_area", "rebuild")
 	_core.guard.fit(_core.radius)
@@ -222,6 +231,26 @@ func find_mount(point: Vector3) -> Vector3:
 	return Vector3.INF
 
 
+## Место героя внутри рубки до прокачки. INF — его там не было.
+func _find_guest() -> Vector3:
+	var hero: Player = Player.find_local(get_tree()) if is_inside_tree() else null
+	if hero == null or _cabin == Transform3D() or not bridge.is_open():
+		return Vector3.INF
+	var own: Vector3 = _cabin.affine_inverse() * to_local(hero.global_position)
+	return own if own.y > -0.3 and own.y < 2.4 and Vector2(own.x, own.z).length() < 4.3 else Vector3.INF
+
+
+## Где на стенах стоят гнёзда, относительно базы.
+func get_nest_places() -> Array[Transform3D]:
+	var places: Array[Transform3D] = []
+	var factor: float = get_scale_factor()
+	for mount: Array in MOUNTS:
+		if level >= int(mount[1]):
+			var place: Vector3 = mount[0] * factor
+			places.append(Transform3D(Basis(Vector3.UP, atan2(-place.x, -place.z)) * Basis.from_scale(Vector3.ONE * factor), place))
+	return places
+
+
 func _show_nests() -> void:
 	if Network.mode == Network.Mode.SERVER:
 		return
@@ -245,6 +274,17 @@ func _build_solids(factor: float) -> void:
 		old.queue_free()
 	_solids.clear()
 	var first: CollisionShape3D = _core.get_node("Shape")
+	if Network.mode != Network.Mode.SERVER:
+		# Герой и пули встречают саму модель, враги обходят простые цилиндры.
+		first.position = Vector3.ZERO
+		first.shape = ExactShapes.get_fort(self)
+		if _coarse == null:
+			_coarse = StaticBody3D.new()
+			_coarse.name = "Coarse"
+			_coarse.collision_layer = ExactShapes.COARSE_LAYER
+			_coarse.collision_mask = 0
+			_core.add_child(_coarse)
+		first = _add_solid()
 	var parts: Array = SOLIDS[level - 1]
 	for i in parts.size():
 		var form := CylinderShape3D.new()
@@ -253,6 +293,8 @@ func _build_solids(factor: float) -> void:
 		var solid: CollisionShape3D = first if i == 0 else _add_solid()
 		solid.shape = form
 		solid.position = Vector3.UP * (parts[i][1] + parts[i][2]) * 0.5 * factor
+	if _coarse == null:
+		_open_cabin()
 	for i in 4 if level >= 3 else 0:
 		var solid: CollisionShape3D = _add_solid()
 		var form := BoxShape3D.new()
@@ -262,9 +304,35 @@ func _build_solids(factor: float) -> void:
 		solid.position = Vector3(PYLON.x * (1 if i % 2 else -1), PYLON.y * 0.5, PYLON.z * (1 if i > 1 else -1)) * factor
 
 
+## На сервере моделей нет, а роботы там решают, видят ли героя. Поэтому вместо
+## сплошного цилиндра рубки ставим пол, крышу, столб и подоконники.
+func _open_cabin() -> void:
+	if not bridge.is_open():
+		return
+	var place: Transform3D = bridge.get_place()
+	for solid: CollisionShape3D in _solids + [_core.get_node("Shape") as CollisionShape3D]:
+		if solid.shape is CylinderShape3D and absf(solid.shape.radius - 4.2 * get_scale_factor()) < 0.01:
+			solid.disabled = true
+	for row: Array in [[4.15, -0.4, 0.02], [4.7, 2.3, 2.7], [1.35, 0.0, 2.3]]:
+		var solid: CollisionShape3D = _add_solid()
+		var form := CylinderShape3D.new()
+		form.radius = row[0] * place.basis.x.x
+		form.height = (row[2] - row[1]) * place.basis.x.x
+		solid.shape = form
+		solid.position = place * Vector3(0, (row[1] + row[2]) * 0.5, 0)
+	for i in 16:
+		var solid: CollisionShape3D = _add_solid()
+		var form := BoxShape3D.new()
+		form.size = Vector3(1.7, 0.78, 0.7) * place.basis.x.x
+		solid.shape = form
+		var turn := Basis(Vector3.UP, TAU * i / 16.0)
+		solid.basis = turn
+		solid.position = place * (turn * Vector3(0, 0.39, 3.95))
+
+
 func _add_solid() -> CollisionShape3D:
 	var solid := CollisionShape3D.new()
-	_core.add_child(solid)
+	(_coarse if _coarse else _core as Node3D).add_child(solid)
 	_solids.append(solid)
 	return solid
 

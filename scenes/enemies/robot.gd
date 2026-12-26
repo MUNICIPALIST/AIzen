@@ -242,6 +242,9 @@ var _plates_left: int = 2
 
 
 func _ready() -> void:
+	# Наземные враги обходят простые короба, а не точные модели: см. ExactShapes.
+	if get_collision_mask_value(1):
+		collision_mask |= 32
 	if Network.is_bases:
 		_paint_team()
 		pilot = RobotPilot.new(self)

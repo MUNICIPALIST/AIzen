@@ -111,7 +111,7 @@ func _set_phase(value: int, way: Vector3) -> void:
 	phase = value as Phase
 	_way = way
 	# На бегу мобы и герои не останавливают тарана.
-	collision_mask = 1 if phase == Phase.RUSH else 11
+	collision_mask = 33 if phase == Phase.RUSH else 43
 	walk_clip = "Run" if phase == Phase.RUSH else "Walk"
 	walk_clip_speed = RUSH_SPEED * 0.8 if phase == Phase.RUSH else _walk_rate
 	match phase:

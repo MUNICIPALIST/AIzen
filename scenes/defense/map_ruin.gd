@@ -139,6 +139,7 @@ func _ready() -> void:
 				prop.is_stone = word in STONES
 				_props.append(prop)
 				break
+	ExactShapes.fit(get_parent())
 	if Network.mode != Network.Mode.SERVER:
 		_warm_up()
 	# Здания делим на куски по одному, чтобы бой не дёрнулся при первом взрыве.
@@ -177,6 +178,12 @@ func _physics_process(delta: float) -> void:
 		if _heal_time > HEAL_TIME:
 			_heal_time = 0.0
 			_heal()
+
+
+## Игрок сменил качество прямо в бою.
+func redress() -> void:
+	for house: BuildingRuin in _ruins.values():
+		house.redress()
 
 
 func _get_ruin(index: int) -> BuildingRuin:
@@ -334,6 +341,7 @@ func _show_props(items: PackedInt32Array, is_broken: bool) -> void:
 			continue
 		prop.is_broken = is_broken
 		prop.body.use_collision = not is_broken
+		ExactShapes.switch(prop.body, not is_broken)
 		if not is_broken:
 			prop.left = prop.full
 		if Network.mode == Network.Mode.SERVER:

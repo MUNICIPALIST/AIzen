@@ -17,6 +17,10 @@ const ROCKS: Dictionary[String, Material] = {
 	"namaqualand_rocks_02": preload("res://scenes/defense/rock_small.tres"),
 	"boulder_02": preload("res://scenes/defense/rock_rocks.tres"),
 	"boulder_03": preload("res://scenes/defense/rock_boulder.tres"),
+	"rock_stone_a": preload("res://scenes/defense/rock_stone_a.tres"),
+	"rock_stone_b": preload("res://scenes/defense/rock_stone_b.tres"),
+	"rock_stone_c": preload("res://scenes/defense/rock_stone_c.tres"),
+	"rock_ridge": preload("res://scenes/defense/rock_ridge.tres"),
 }
 const CAP: Material = preload("res://scenes/defense/snow_cap.tres")
 const CONCRETE: Material = preload("res://assets/models/snow_base/base_concrete.tres")
@@ -65,8 +69,20 @@ var _meshes: Dictionary = {}
 
 
 func _ready() -> void:
-	if Network.mode == Network.Mode.SERVER or Toaster.is_on:
+	if Network.mode == Network.Mode.SERVER:
 		return
+	if Toaster.is_on:
+		add_to_group("toaster_asleep")
+		return
+	_start()
+
+
+func wake_up() -> void:
+	remove_from_group("toaster_asleep")
+	_start()
+
+
+func _start() -> void:
 	add_to_group("graphics_listener")
 	_random.seed = seed_value
 	var clutter: Node = CLUTTER.instantiate()
@@ -269,7 +285,7 @@ func is_free(spot: Vector3, radius: float) -> bool:
 	ball.radius = radius
 	query.shape = ball
 	query.transform.origin = spot + Vector3.UP * (radius + 0.15)
-	query.collision_mask = 1
+	query.collision_mask = 1 | ExactShapes.COARSE_LAYER
 	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 

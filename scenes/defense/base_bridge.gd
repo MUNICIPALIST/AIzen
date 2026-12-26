@@ -8,9 +8,10 @@ extends Node3D
 
 const MODEL: PackedScene = preload("res://assets/models/center_base/bridge.glb")
 const RAY: PackedScene = preload("res://scenes/weapons/laser_beam.tscn")
-const GLASS: Material = preload("res://scenes/defense/bridge_glass.tres")
 const FIRST_LEVEL: int = 2
 ## Высота пола рубки на каждом уровне базы.
+## Во сколько раз рубка маленькой базы крупнее самой базы.
+const ROOMY: float = 1.18
 const FLOOR: Array[float] = [0.0, 9.1, 9.1, 13.9, 13.9]
 const EYE := Vector3(0.0, 1.72, -2.35)
 const FOV: float = 80.0
@@ -76,6 +77,7 @@ var _rest: float = 0.0
 var _model: Node3D
 var _guns: Node3D
 var _console: Node3D
+var _lifts: Array[CabinLift] = []
 var _camera := Camera3D.new()
 var _shot_sound := AudioStreamPlayer3D.new()
 var _view: BridgeView
@@ -104,9 +106,8 @@ func _ready() -> void:
 		_model.find_child(part).free()
 	_guns = _model.find_child("Guns")
 	_console = _model.find_child("Console")
-	var glass: MeshInstance3D = _model.find_child("Glass")
-	glass.material_override = GLASS
-	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Окна без стёкол: из рубки стреляют, а внутрь залезают.
+	_model.find_child("Glass").free()
 	var hologram := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.95, 0.39)
@@ -132,6 +133,11 @@ func _ready() -> void:
 	lamp.omni_range = 7.0
 	lamp.position.y = 2.0
 	add_child(lamp)
+	# Пульт виден, только когда за ним кто-то стоит: иначе мешал бы ходить.
+	_console.hide()
+	for i in 2:
+		_lifts.append(CabinLift.create(self, PI / 8.0 + PI * i))
+		town.add_child.call_deferred(_lifts[i])
 	fit()
 
 
@@ -139,16 +145,36 @@ func is_open() -> bool:
 	return town.level >= FIRST_LEVEL
 
 
+## Где рубка стоит на этом уровне базы. В «Базах» крепость меньше,
+## но герой должен помещаться в рубке в полный рост.
+func get_place() -> Transform3D:
+	var factor: float = town.get_scale_factor()
+	return Transform3D(Basis.from_scale(Vector3.ONE * (factor if factor >= 1.0 else factor * ROOMY)), Vector3.UP * FLOOR[town.level - 1] * factor)
+
+
+## Герой сам залез в рубку: стены прикрывают его, стрелять можно в окна.
+func is_in_cabin(point: Vector3) -> bool:
+	if not is_open():
+		return false
+	var own: Vector3 = (town.global_transform * get_place()).affine_inverse() * point
+	return own.y > -0.3 and own.y < 2.4 and Vector2(own.x, own.z).length() < 4.3
+
+
 ## Рубка появляется со второго уровня и поднимается вместе с базой.
 func fit() -> void:
-	var factor: float = town.get_scale_factor()
-	scale = Vector3.ONE * factor
+	var place: Transform3D = get_place()
+	scale = place.basis.get_scale()
 	visible = is_open()
-	var height: float = FLOOR[town.level - 1] * factor
-	if visible and position.y != height and is_node_ready() and Network.mode != Network.Mode.SERVER:
+	var height: float = place.origin.y
+	var hero: Player = Player.find_local(get_tree()) if is_inside_tree() else null
+	# Если герой в рубке, она поднимается сразу: иначе он увидел бы пустоту.
+	var has_guest: bool = hero != null and is_in_cabin(hero.global_position)
+	if visible and not has_guest and position.y != height and is_node_ready() and Network.mode != Network.Mode.SERVER:
 		create_tween().tween_property(self, "position:y", height, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	else:
 		position.y = height
+	for lift: CabinLift in _lifts:
+		lift.fit()
 
 
 func get_team() -> int:
@@ -470,6 +496,8 @@ func set_driver(peer: int) -> void:
 		if hero.peer_id == driver or hero.peer_id == peer:
 			hero.set_inside(hero.peer_id == peer)
 	driver = peer
+	if _console:
+		_console.visible = peer != 0
 	town.refresh_boosts()
 	if peer != 0:
 		_play(preload("res://assets/audio/base_upgrade.wav"), -10.0)

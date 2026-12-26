@@ -64,7 +64,7 @@ const CORE_GAP: float = 9.0
 ## Сколько места нужно башне: радиус основания.
 const TOWER_RADIUS: float = 1.4
 ## Стены, роботы и герои мешают стройке.
-const BLOCKING_LAYERS: int = 1 | 2 | 8
+const BLOCKING_LAYERS: int = 1 | 2 | 8 | ExactShapes.COARSE_LAYER
 const NAMES: Dictionary[String, String] = {
 	"robot": "Робот", "spider": "Паук", "drone": "Дрон", "strider": "Шагатель", "boss": "БОСС", "bomber": "Подрывник",
 	"sniper": "Снайпер", "charger": "Таран", "phantom": "Фантом", "oracle": "Оракул",

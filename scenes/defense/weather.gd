@@ -73,10 +73,25 @@ var _streak: StandardMaterial3D
 
 
 func _ready() -> void:
-	if Network.mode == Network.Mode.SERVER or Toaster.is_on:
+	if Network.mode == Network.Mode.SERVER:
 		set_process(false)
 		queue_free()
 		return
+	if Toaster.is_on:
+		# В «Тостере» погоды нет. Включится, если игрок сменит качество.
+		process_mode = Node.PROCESS_MODE_DISABLED
+		add_to_group("toaster_asleep")
+		return
+	_start()
+
+
+func wake_up() -> void:
+	remove_from_group("toaster_asleep")
+	process_mode = Node.PROCESS_MODE_INHERIT
+	_start()
+
+
+func _start() -> void:
 	if wind:
 		_wind_volume = wind.volume_db
 	add_to_group("graphics_listener")

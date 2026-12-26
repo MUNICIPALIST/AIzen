@@ -130,19 +130,25 @@ func can_shoot() -> bool:
 ## Стреляет из дула в точку aim_point.
 ## body_point: точка внутри стрелка, exclude: в кого луч не попадает (сам стрелок).
 ## spread: разброс в градусах, зависит от того, как держат оружие.
-## barrel_tip: откуда рисовать лазер и вспышку. Рука качается на бегу, поэтому
-## попадание считаем от неподвижной точки Muzzle, а рисуем от настоящего ствола.
-func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude: Array[RID], spread: float = 0.0) -> void:
+## barrel_tip: откуда рисовать лазер и вспышку.
+## eye: откуда смотрит прицел. Попадание считаем отсюда, поэтому пуля летит ровно
+## туда, куда показывает прицел, даже если ствол ниже края окна.
+func shoot(aim_point: Vector3, body_point: Vector3, barrel_tip: Vector3, exclude: Array[RID], spread: float = 0.0, eye: Vector3 = Vector3.INF) -> void:
 	# Кадр физики длится 1/60 секунды. Остаток переносим на следующий выстрел,
 	# иначе скорострельная пушка стреляла бы реже, чем написано.
 	_cooldown = maxf(_cooldown, -1.0 / 60.0) + weapon.fire_interval / fire_speed
 	_has_hit_robot = false
-	var from: Vector3 = _muzzle.global_position
+	var from: Vector3 = eye if eye.is_finite() else _muzzle.global_position
 
 	# Если дуло просунулось сквозь стену, выстрел должен попасть в эту стену.
 	var wall: Dictionary = _cast_ray(body_point, from, exclude)
 	if weapon.shell > 0:
 		var start: Vector3 = body_point if wall else barrel_tip
+		var to_aim: Vector3 = from.direction_to(aim_point)
+		# Стволу мешает край окна, а глазу нет: снаряд вылетает с линии взгляда.
+		var near: float = minf(start.distance_to(aim_point) - 0.5, 3.0)
+		if not wall and near > 0.0 and (_cast_ray(from, start, exclude) or _cast_ray(start, start + start.direction_to(aim_point) * near, exclude)):
+			start = from + to_aim * minf(0.4, from.distance_to(aim_point) * 0.5)
 		var way: Vector3 = _scatter(start.direction_to(aim_point) if start.distance_to(aim_point) > 2.0 else -_muzzle.global_basis.z, spread)
 		show_shot(start, start + way * 100.0, false, Vector3.UP, true, exclude)
 		fired.emit(start + way * 100.0, false, Vector3.UP)

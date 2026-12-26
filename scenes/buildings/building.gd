@@ -55,6 +55,8 @@ const PROPS_RANGE: float = 62.0
 
 static var _materials: Dictionary[String, Material] = {}
 
+## Столкновения на крыше: рухнуло здание — нет и их.
+var tops: Array[CollisionShape3D] = []
 var _is_alarm: bool = false
 var _alarm_tween: Tween
 
@@ -67,7 +69,9 @@ func _ready() -> void:
 	for mesh: MeshInstance3D in $Model.find_children("*", "MeshInstance3D", true, false):
 		var is_shell: bool = mesh.name.begins_with("Shell")
 		for i in mesh.mesh.get_surface_count():
-			mesh.set_surface_override_material(i, _get_material(mesh.mesh.surface_get_material(i).resource_name))
+			mesh.set_surface_override_material(i, get_paint(mesh, i))
+		if is_shell:
+			_make_top_solid(mesh)
 		if not is_shell:
 			mesh.visibility_range_end = PROPS_RANGE
 			mesh.visibility_range_end_margin = 4.0
@@ -82,6 +86,28 @@ func _ready() -> void:
 	# Отражениям отведено мало места: сторожкам на краю карты они не нужны.
 	if not String(name).begins_with("Far"):
 		_add_probe()
+
+
+## Всё, что стоит на крыше: вентиляция, будки, антенны. Стены сюда не входят,
+## они ломаются по кускам.
+func _make_top_solid(mesh: MeshInstance3D) -> void:
+	var source: PackedVector3Array = mesh.transform * mesh.mesh.get_faces()
+	var faces := PackedVector3Array()
+	for i in range(0, source.size(), 3):
+		if minf(source[i].y, minf(source[i + 1].y, source[i + 2].y)) > size.y + 0.02:
+			faces.append_array(source.slice(i, i + 3))
+	if faces.is_empty():
+		return
+	var solid := ConcavePolygonShape3D.new()
+	solid.set_faces(faces)
+	var body := StaticBody3D.new()
+	body.name = "TopBody"
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	shape.shape = solid
+	body.add_child(shape)
+	add_child(body)
+	tops.append(shape)
 
 
 ## Мебель и станки: столкновение точно по модели. Его замечает только герой,
@@ -159,6 +185,11 @@ static func covers(tree: SceneTree, point: Vector3, margin: float = 0.0) -> bool
 		if building.has_inside(point, margin):
 			return true
 	return false
+
+
+## Обычная краска этой детали, без дыр и без упрощений.
+func get_paint(mesh: MeshInstance3D, surface: int) -> Material:
+	return _get_material(mesh.mesh.surface_get_material(surface).resource_name)
 
 
 func _get_material(id: String) -> Material:

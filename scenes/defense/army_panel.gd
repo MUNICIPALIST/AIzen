@@ -115,7 +115,7 @@ func _update_foes() -> void:
 		if _foes.size() == 1:
 			_foes[team][0].text = "База врага: %d%s" % [health.current, " (компьютер)" if waves.is_bot(team) else ""]
 		else:
-			_foes[team][0].text = "%s: %d" % [tr(Team.NAMES[team]), health.current] if health.is_alive() else tr(Team.NAMES[team]) + " ✕"
+			_foes[team][0].text = "%s: %d" % [Team.NAMES[team], health.current] if health.is_alive() else Team.NAMES[team] + " ✕"
 	for i in _posts.size():
 		var post: Outpost = waves.posts[i]
 		_posts[i].modulate = Team.COLORS[post.taker] if post.progress > 0.0 and fmod(Time.get_ticks_msec() * 0.001, 0.6) < 0.3 else post.get_color()
@@ -157,11 +157,11 @@ func _process(_delta: float) -> void:
 	var number: int = 5
 	for kind: String in _buttons:
 		var unit: Array = BasesMatch.UNITS[kind]
-		_buttons[kind].text = "%s%d  %s%s: %d" % [prefix, number, tr(unit[0]), " ×%d" % unit[1] if unit[1] > 1 else "", unit[2]]
+		_buttons[kind].text = "%s%d  %s%s: %d" % [prefix, number, unit[0], " ×%d" % unit[1] if unit[1] > 1 else "", unit[2]]
 		number += 1
 		var wait: int = waves.get_unlock_left(kind)
 		if wait > 0:
-			_buttons[kind].text += tr("  ·  через %d с") % wait
+			_buttons[kind].text += "  ·  через %d с" % wait
 		_buttons[kind].disabled = wait > 0 or waves.credits < unit[2] or size + unit[1] > BasesMatch.get_army_limit()
 
 

@@ -97,9 +97,10 @@ func _choose_language(index: int) -> void:
 
 func _choose_level(index: int) -> void:
 	# «Тостер» стоит в списке первым: он самый лёгкий.
+	var was_toaster: bool = Toaster.is_on
 	Graphics.set_level(index - 1 if index > 0 else Graphics.TOASTER)
-	if Toaster.is_on and get_tree().current_scene:
-		Toaster.simplify_all(get_tree().current_scene)
+	if Toaster.is_on != was_toaster:
+		Toaster.refresh(get_tree())
 	_apply_graphics()
 
 

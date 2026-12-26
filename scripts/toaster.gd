@@ -55,6 +55,80 @@ static func is_needed() -> bool:
 	return RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU
 
 
+## Под этим именем узел помнит, каким был до упрощения.
+const WAS: String = "toaster_was"
+const WORLD_SETTINGS: Array[String] = ["background_mode", "background_color", "ambient_light_source", "reflected_light_source", "tonemap_mode", "tonemap_exposure", "adjustment_enabled", "fog_enabled"]
+const LOOK: Array[String] = ["cast_shadow", "gi_mode", "lod_bias", "material_overlay", "visibility_range_end", "visibility_range_end_margin", "layers"]
+
+
+## Запоминает узел перед упрощением. Второй раз не пишем: он уже упрощён.
+static func _remember(node: Node, names: Array[String]) -> void:
+	if node.has_meta(WAS):
+		return
+	var was: Dictionary = {}
+	for id: String in names:
+		was[id] = node.get(id)
+	if node is GeometryInstance3D:
+		was.override = node.material_override
+	if node is MeshInstance3D and node.mesh:
+		was.surfaces = range(node.get_surface_override_material_count()).map(func(i: int) -> Material: return node.get_surface_override_material(i))
+	node.set_meta(WAS, was)
+
+
+## Возвращает узлу прежний вид. Чужую краску не трогаем: её надели уже в бою.
+static func restore(node: Node) -> void:
+	if not node.has_meta(WAS):
+		return
+	var was: Dictionary = node.get_meta(WAS)
+	node.remove_meta(WAS)
+	if node is WorldEnvironment:
+		for id: String in WORLD_SETTINGS:
+			node.environment.set(id, was[id])
+		return
+	if was.has("mesh"):
+		node.mesh = was.mesh
+		node.transform = was.transform
+	if was.has("override") and (_is_paint(node.material_override) or node.material_override == null):
+		node.material_override = was.override
+	if was.has("surfaces"):
+		for i in mini(was.surfaces.size(), node.get_surface_override_material_count()):
+			if _is_paint(node.get_surface_override_material(i)):
+				node.set_surface_override_material(i, was.surfaces[i])
+	for id: String in was:
+		if id in ["mesh", "transform", "override", "surfaces"]:
+			continue
+		# Плёнку вспышки мог уже надеть сам враг.
+		if id == "material_overlay" and node.material_overlay:
+			continue
+		node.set(id, was[id])
+
+
+static func _is_paint(material: Material) -> bool:
+	return material is ShaderMaterial and material.shader in [PAINT, GROUND]
+
+
+## Игрок сменил качество прямо в бою: приводим к нему всё, что уже есть на карте.
+static func refresh(tree: SceneTree) -> void:
+	var scene: Node = tree.current_scene
+	if scene == null:
+		return
+	if is_on:
+		simplify_all(scene)
+	else:
+		for kind: String in ["Node3D", "WorldEnvironment"]:
+			for node: Node in tree.root.find_children("*", kind, true, false):
+				restore(node)
+		_paints.clear()
+		# Кто при «Тостере» не включался вовсе, начинает работать сейчас.
+		tree.call_group("toaster_asleep", "wake_up")
+	tree.call_group("map_ruin", "redress")
+
+
+## Краска для материала: нужна зданиям, у которых рисунок дыр свой.
+static func get_paint(source: Material) -> Material:
+	return source if _is_simple(source) else _paint_for(source, false)
+
+
 ## Упрощает всё, что уже стоит в уровне.
 static func simplify_all(root: Node) -> void:
 	simplify(root)
@@ -69,26 +143,31 @@ static func simplify(node: Variant) -> void:
 		return
 	if node is WorldEnvironment:
 		strip_world(node)
-	elif node is Decal:
+	elif node is Decal or node is ReflectionProbe or node is GroundMarks:
+		_remember(node, ["visible"])
 		node.hide()
-	elif node is ReflectionProbe or node is GroundMarks:
-		node.queue_free()
 	elif node is MapDressing:
 		# Сам узел нужен карте, а камни и сугробы нет.
 		for thing: Node in node.get_children():
 			if thing is GeometryInstance3D:
+				_remember(thing, LOOK)
 				thing.layers = 0
 	elif node is Light3D:
 		# Свет никто не увидит: краска его не считает.
+		_remember(node, ["light_cull_mask", "shadow_enabled", "visible"])
 		node.light_cull_mask = 0
 		node.shadow_enabled = false
 		node.hide()
 	elif node is GPUParticles3D:
+		_remember(node, ["amount", "process_mode", "layers", "emitting"])
+		if node.one_shot:
+			(node.get_meta(WAS) as Dictionary).erase("emitting")
 		node.emitting = false
 		node.amount = 1
 		node.process_mode = Node.PROCESS_MODE_DISABLED
 		node.layers = 0
 	elif node is MultiMeshInstance3D and node.get_parent() is MapStyle:
+		_remember(node, LOOK)
 		node.layers = 0
 	elif node is GeometryInstance3D and not node is Label3D:
 		_simplify_mesh(node)
@@ -98,6 +177,11 @@ static func strip_world(world: WorldEnvironment) -> void:
 	var environment: Environment = world.environment
 	if environment == null:
 		return
+	if not world.has_meta(WAS):
+		var was: Dictionary = {}
+		for id: String in WORLD_SETTINGS:
+			was[id] = environment.get(id)
+		world.set_meta(WAS, was)
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = SKIES[_get_style()]
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -118,6 +202,7 @@ static func _get_style() -> int:
 
 
 static func _simplify_mesh(node: GeometryInstance3D) -> void:
+	_remember(node, LOOK)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	node.lod_bias = 0.35
@@ -186,6 +271,9 @@ static func _swap_rock(node: MeshInstance3D) -> void:
 		_boulder.rings = 3
 	var paint: Material = _paint_for(node.get_active_material(0), false)
 	var box: AABB = node.mesh.get_aabb()
+	var was: Dictionary = node.get_meta(WAS)
+	was.mesh = node.mesh
+	was.transform = node.transform
 	node.mesh = _boulder
 	node.material_override = paint
 	node.transform *= Transform3D(Basis.from_scale(box.size * 1.08), box.get_center())
@@ -280,6 +368,9 @@ static func _get_average(texture: Texture2D) -> Color:
 		if image and not image.is_empty():
 			if image.is_compressed():
 				image.decompress()
+			# Уменьшаем вдвое шаг за шагом: так в цвет попадает вся картинка, а не одна точка.
+			while mini(image.get_width(), image.get_height()) > 1:
+				image.shrink_x2()
 			image.resize(1, 1, Image.INTERPOLATE_BILINEAR)
 			color = image.get_pixel(0, 0)
 		_averages[texture] = Color(color, 1.0)

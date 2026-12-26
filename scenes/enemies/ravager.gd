@@ -99,7 +99,7 @@ func _set_phase(value: int, point: Vector3, power: int) -> void:
 		return
 	phase = value as Phase
 	# В полёте он перелетает через мобов и героев.
-	collision_mask = 1 if phase == Phase.LEAP else 11
+	collision_mask = 33 if phase == Phase.LEAP else 43
 	match phase:
 		Phase.WINDUP:
 			_phase_time = WINDUP_TIME

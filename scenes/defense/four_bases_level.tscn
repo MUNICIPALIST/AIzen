@@ -24,7 +24,9 @@
 [ext_resource type="PackedScene" path="res://assets/models/center_base/lamp.glb" id="e3"]
 [ext_resource type="Material" path="res://scenes/defense/snow_cap.tres" id="e4"]
 [ext_resource type="Material" path="res://assets/models/snow_base/base_concrete.tres" id="e5"]
-[ext_resource type="PackedScene" path="res://assets/models/snow_base/boulder.glb" id="e6"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/stone_a.glb" id="rk_a"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/stone_b.glb" id="rk_b"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/stone_c.glb" id="rk_c"]
 [ext_resource type="PackedScene" path="res://assets/models/center_base/barricade.glb" id="e7"]
 [ext_resource type="PackedScene" path="res://assets/models/center_base/tower.glb" id="e8"]
 [ext_resource type="Material" path="res://assets/models/arena/arena_deck.tres" id="e10"]
@@ -1218,16 +1220,16 @@ transform = Transform3D(0.5, 0, -0.866, 0, 1, 0, 0.866, 0, 0.5, -11.2565, 0, -29
 [node name="Lane1Lantern2_4" parent="Decor" instance=ExtResource("e3")]
 transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, -29.2968, 0, 11.2565)
 
-[node name="Ridge1Head_1" parent="Decor" instance=ExtResource("e6")]
+[node name="Ridge1Head_1" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(1.0059, 0, 1.8434, 0, 2.1, 0, -1.8434, 0, 1.0059, -0.2, -0.2, 28.5996)
 
-[node name="Ridge1Head_2" parent="Decor" instance=ExtResource("e6")]
+[node name="Ridge1Head_2" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-1.8434, 0, 1.0059, 0, 2.1, 0, -1.0059, 0, -1.8434, 28.5996, -0.2, 0.2)
 
-[node name="Ridge1Head_3" parent="Decor" instance=ExtResource("e6")]
+[node name="Ridge1Head_3" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-1.0059, 0, -1.8434, 0, 2.1, 0, 1.8434, 0, -1.0059, 0.2, -0.2, -28.5996)
 
-[node name="Ridge1Head_4" parent="Decor" instance=ExtResource("e6")]
+[node name="Ridge1Head_4" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(1.8434, 0, -1.0059, 0, 2.1, 0, 1.0059, 0, 1.8434, -28.5996, -0.2, -0.2)
 
 [node name="Barricade11_1" parent="Decor" instance=ExtResource("e7")]
@@ -1746,16 +1748,16 @@ script = ExtResource("e26")
 part_name = "Spin"
 speed = 2.2
 
-[node name="RidgeOut2_1" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut2_1" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-0.4473, 0, 3.9649, 0, 3.99, 0, -3.9649, 0, -0.4473, -34, -0.38, 94)
 
-[node name="RidgeOut2_2" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut2_2" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-3.9649, 0, -0.4473, 0, 3.99, 0, 0.4473, 0, -3.9649, 94, -0.38, 34)
 
-[node name="RidgeOut2_3" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut2_3" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(0.4473, 0, -3.9649, 0, 3.99, 0, 3.9649, 0, 0.4473, 34, -0.38, -94)
 
-[node name="RidgeOut2_4" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut2_4" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(3.9649, 0, 0.4473, 0, 3.99, 0, -0.4473, 0, 3.9649, -94, -0.38, -34)
 
 [node name="OutLane1Lantern0_1" parent="Decor" instance=ExtResource("e3")]
@@ -1958,16 +1960,16 @@ rotation = Vector3(0, -0.3346, 0)
 mesh = ExtResource("e18")
 surface_material_override/0 = ExtResource("e19")
 
-[node name="RidgeOut7_1" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut7_1" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(1.8934, 0, -3.0266, 0, 3.57, 0, 3.0266, 0, 1.8934, -58.4782, -0.34, 70.7128)
 
-[node name="RidgeOut7_2" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut7_2" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(3.0266, 0, 1.8934, 0, 3.57, 0, -1.8934, 0, 3.0266, 70.7128, -0.34, 58.4782)
 
-[node name="RidgeOut7_3" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut7_3" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-1.8934, 0, 3.0266, 0, 3.57, 0, -3.0266, 0, -1.8934, 58.4782, -0.34, -70.7128)
 
-[node name="RidgeOut7_4" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut7_4" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-3.0266, 0, -1.8934, 0, 3.57, 0, 1.8934, 0, -3.0266, -70.7128, -0.34, -58.4782)
 
 [node name="OutLane2Lantern0_1" parent="Decor" instance=ExtResource("e3")]

@@ -128,6 +128,7 @@ var _barrels: Node3D
 var _muzzle: Node3D
 var _wheels: Array[Node3D] = []
 var _dust: GPUParticles3D
+var _solids: Array[StaticBody3D] = []
 var _smoke: GPUParticles3D
 
 @onready var _engine: AudioStreamPlayer3D = $Engine
@@ -142,6 +143,8 @@ func _ready() -> void:
 	if Network.mode != Network.Mode.SERVER:
 		_find_parts()
 		_make_effects()
+		for mesh: MeshInstance3D in $Model.find_children("*", "MeshInstance3D"):
+			_solids.append(ExactShapes.add_solid(mesh, 0))
 	_home = global_transform
 	_place = global_position
 	_yaw = global_rotation.y
@@ -316,6 +319,29 @@ func _restore() -> void:
 	_set_broken(false)
 
 
+func get_home() -> Vector3:
+	return _home.origin if _home != Transform3D() else global_position
+
+
+## Место возвращения: дома, а если там башня или другая машина — рядом.
+func _find_free_place() -> Vector3:
+	var form := BoxShape3D.new()
+	form.size = Vector3(body_radius * 2.0 + 0.8, 1.6, body_length + 0.8)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = form
+	query.collision_mask = 1 | 16 | ExactShapes.COARSE_LAYER
+	query.exclude = [$Body.get_rid()]
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	for i in 60:
+		# По спирали от дома: каждый шаг чуть дальше.
+		var place: Vector3 = _home.origin + Vector3.FORWARD.rotated(Vector3.UP, i * 2.4) * sqrt(i) * 1.9
+		var is_far: bool = Vector2(place.x, place.z).length() > Network.get_map_radius() - 6.0
+		query.transform = Transform3D(_home.basis, place + Vector3.UP * 1.3)
+		if not is_far and space.intersect_shape(query, 1).is_empty():
+			return place
+	return _home.origin
+
+
 # --- Броня ---
 
 ## Урон, который пришёлся бы на героя. Зовут там, где решается игра.
@@ -367,7 +393,10 @@ func _set_broken(value: bool) -> void:
 
 ## Пустая машина — препятствие для героев. Враги её не замечают.
 func _set_parked(value: bool) -> void:
-	$Body/Shape.set_deferred("disabled", not value or is_broken)
+	# На стоящую машину можно встать: столкновение точно по модели.
+	$Body/Shape.set_deferred("disabled", not value or is_broken or not _solids.is_empty())
+	for solid: StaticBody3D in _solids:
+		solid.collision_layer = 16 if value and not is_broken else 0
 	if value:
 		global_transform = Transform3D(Basis(Vector3.UP, _yaw), _place)
 
@@ -389,7 +418,10 @@ func _watch(delta: float) -> void:
 	if is_broken:
 		_return_left -= delta
 		if _return_left <= 0.0:
+			var place: Vector3 = _find_free_place()
 			_restore.rpc()
+			if place != _home.origin:
+				_set_driver.rpc(0, place, _yaw)
 		return
 	if driver != 0:
 		if not _has_hero() or not _hero.health.is_alive():

@@ -168,6 +168,8 @@ class Thing:
 	var away: float
 	var size: float = -1.0
 	var body: CollisionShape3D
+	## Точная форма кристалла или скалы: её встречают и пули.
+	var solids: Array[StaticBody3D] = []
 	## Взорвали: до следующей волны на этом месте пусто.
 	var is_broken: bool = false
 	var is_fragile: bool = false
@@ -313,6 +315,8 @@ func _grow(delta: float, is_instant: bool = false) -> void:
 			if thing.node.visible:
 				var tall: float = maxf(ease(thing.size, 0.4), 0.01)
 				thing.node.transform = Transform3D(thing.place.basis * Basis.from_scale(Vector3(1, tall, 1)), thing.place.origin)
+		for solid: StaticBody3D in thing.solids:
+			solid.get_child(0).disabled = thing.size < 1.0
 		# Если вещь выросла прямо в герое, ждём, пока он отойдёт.
 		if thing.body and thing.body.disabled != (thing.size < 1.0):
 			var player: Player = Player.find_local(get_tree())
@@ -349,13 +353,25 @@ func _swap_decor() -> void:
 			for id: int in SHELTERS:
 				_add(SHELTERS[id], Transform3D(node.global_basis.orthonormalized(), node.global_position), id)
 	var with_crystals: Array = ORDER.filter(func(id: int) -> bool: return id not in NO_CRYSTALS)
+	var crystals: Array[Thing] = []
 	for crystal: Node3D in get_parent().get_node("Crystals").get_children():
-		_register(crystal, with_crystals)
+		crystals.append(_register(crystal, with_crystals))
 	for body: Node in get_parent().get_node("Geometry").get_children():
 		if body is CSGBox3D and ("IceBody" in body.name or "CrystalBody" in body.name):
 			var low: Vector3 = body.global_position - Vector3.UP * (body.size.y * 0.5 + 0.3)
+			var solids: Array[StaticBody3D] = []
 			for id in NO_CRYSTALS:
-				_add("Spire", Transform3D(body.global_basis * Basis.from_scale(body.size * 1.25 / Vector3(5.0, 10.5, 5.0)), low), id)
+				var spire: MeshInstance3D = _add("Spire", Transform3D(body.global_basis * Basis.from_scale(body.size * 1.25 / Vector3(5.0, 10.5, 5.0)), low), id)
+				_things.back().solids.append(ExactShapes.add_solid(spire))
+				solids.append_array(_things.back().solids)
+			var room := AABB(-body.size * 0.5, body.size).grow(0.6)
+			for thing: Thing in crystals:
+				if thing.solids.is_empty() and room.has_point(body.to_local(thing.node.global_position + Vector3.UP * 0.8)):
+					for mesh: MeshInstance3D in ([thing.node] if thing.node is MeshInstance3D else []) + thing.node.find_children("*", "MeshInstance3D", true, false):
+						thing.solids.append(ExactShapes.add_solid(mesh))
+					solids.append_array(thing.solids)
+			body.collision_layer = ExactShapes.COARSE_LAYER
+			body.set_meta("exact", solids)
 
 
 func _add_lamp(parent: Node3D, spot: Vector3, color: Color, reach: float) -> void:
@@ -440,7 +456,8 @@ func _find_spot(room: float, taken: Array[Vector3]) -> Vector3:
 			# У баз и ворот четырёх команд должно быть просторно.
 			if Network.is_four and absf(angle_difference(angle * 4.0, 0.0)) < 1.9 and spot.length() < 92.0:
 				continue
-		if _is_landing(spot, room):
+		# Машины возвращаются на свои места: там должно быть пусто.
+		if _is_landing(spot, room) or get_tree().get_nodes_in_group("rovers").any(func(rover: Rover) -> bool: return rover.get_home().distance_to(spot) < room + rover.body_length + 1.0):
 			continue
 		if _dressing.is_free(spot, room) and taken.all(func(other: Vector3) -> bool: return Vector2(other.x - spot.x, other.z - spot.z).length() > other.y + room):
 			return spot

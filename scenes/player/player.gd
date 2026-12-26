@@ -78,6 +78,11 @@ extends CharacterBody3D
 
 ## Ниже этой высоты считаем, что герой выпал с уровня.
 const FALL_LIMIT: float = -20.0
+## Ближе этого к стене пушка опускается, дальше второго числа поднимается.
+const WALL_NEAR: float = 0.75
+const WALL_FAR: float = 0.95
+## Скорость луча, который поднимает в рубку, м/с.
+const LIFT_SPEED: float = 9.0
 const TRIGGER_MEMORY: float = 0.16
 const BASE_HEALTH: int = 10
 ## Саморемонт: сколько секунд без урона ждать и как часто лечить.
@@ -204,6 +209,10 @@ var _free_shoulder_offset: float = 0.0
 var _fittings: Dictionary[int, int] = {}
 ## Камера сейчас в глазах героя: выбран такой вид или смотрим в прицел.
 var _was_in_eyes: bool = false
+## Стена прямо перед лицом: пушка опущена, целиться и стрелять нельзя.
+var is_gun_down: bool = false
+var _lift_path: Curve3D
+var _lift_way: float = 0.0
 ## Сколько выстрелов осталось в очереди.
 var _burst_left: int = 0
 
@@ -322,6 +331,7 @@ func _process(delta: float) -> void:
 	_update_pointer()
 	if is_in_eyes():
 		_view_model.is_climbing = climb.is_active
+		_view_model.is_lowered = is_gun_down
 		_view_model.update(Vector2(velocity.x, velocity.z).length(), is_on_floor(), gun.aim, gun.get_reload_part(), delta, _camera_pivot.global_basis.inverse() * velocity)
 		_blaster.place_smoke(_view_model.get_barrel_tip())
 	else:
@@ -342,13 +352,19 @@ func _physics_process(delta: float) -> void:
 	if vehicle:
 		_drive(delta)
 		return
-	_is_aiming = _is_controlled and Input.is_action_pressed("aim") and not climb.is_active
+	is_gun_down = _is_facing_wall()
+	_is_aiming = _is_controlled and Input.is_action_pressed("aim") and not climb.is_active and not is_gun_down
 	_stance_time_left -= delta
 	gun.update(delta, _is_aiming, Vector2(velocity.x, velocity.z).length(), not is_on_floor(), is_crouching, _is_controlled and Input.is_action_pressed("sprint"), is_prone)
 	_measure_shoulder_space()
 	_update_stance()
 
 	jet.is_burning = false
+	if _advance_ride(delta):
+		_update_weapon(delta)
+		_update_animation(delta)
+		_publish()
+		return
 	if _update_climb(delta):
 		_update_animation(delta)
 		_publish()
@@ -724,6 +740,7 @@ func get_gravity_force() -> float:
 
 func teleport(point: Vector3) -> void:
 	_hook_time = 0.0
+	_lift_path = null
 	climb.stop()
 	global_position = point
 	velocity = Vector3.ZERO
@@ -762,14 +779,41 @@ func set_inside(value: bool) -> void:
 		_apply_view()
 
 
-## Стоит на площадке прокачанной башни: бруствер прикрывает.
+## Стоит на площадке прокачанной башни или в рубке базы: бруствер прикрывает.
 func is_on_deck() -> bool:
 	if not is_inside_tree():
 		return false
 	for turret: Node in get_tree().get_nodes_in_group("turrets"):
 		if turret.is_on_deck(global_position):
 			return true
+	for core: Node in get_tree().get_nodes_in_group("core"):
+		if core.town and core.town.bridge.is_in_cabin(global_position):
+			return true
 	return false
+
+
+## Едет по кривой: луч базы поднимает героя в рубку.
+func ride(path: Curve3D) -> void:
+	set_prone(false)
+	climb.stop()
+	moves.stop()
+	jet.stop()
+	_lift_path = path
+	_lift_way = 0.0
+
+
+func _advance_ride(delta: float) -> bool:
+	if _lift_path == null:
+		return false
+	_lift_way += LIFT_SPEED * delta
+	var length: float = _lift_path.get_baked_length()
+	velocity = Vector3.ZERO
+	global_position = _lift_path.sample_baked(_lift_way)
+	# В окно влезает только пригнувшись.
+	set_crouching(_lift_way > length - 4.5)
+	if _lift_way >= length:
+		_lift_path = null
+	return true
 
 
 ## Есть ли в игре герой с таким номером. Тем, кто не вошёл в бой, сервер не верит.
@@ -936,6 +980,10 @@ func _update_weapon(delta: float) -> void:
 	var is_pulled: bool = Input.is_action_pressed("shoot") or _trigger_memory > 0.0
 	if not is_pulled:
 		_wait_for_trigger_release = false
+	if is_gun_down:
+		_burst_left = 0
+		_stance_time_left = 0.0
+		return
 	if climb.is_active or not moves.can_shoot() or not _is_controlled or not gun.can_fire():
 		_burst_left = 0
 	# Начатая очередь достреливается, даже если кнопку отпустили.
@@ -949,11 +997,11 @@ func _update_weapon(delta: float) -> void:
 		# Перед выстрелом сразу разворачиваемся, чтобы не стрелять из-за спины.
 		_visual.rotation.y = _camera_pivot.rotation.y
 		_blaster.rotation.x = _spring_arm.rotation.x
-		var body_point: Vector3 = global_position + Vector3.UP * _blaster.position.y
+		var body_point: Vector3 = _get_face()
 		_animation.raise_gun(_spring_arm.rotation.x)
 		var barrel_tip: Vector3 = _view_model.get_barrel_tip() if is_in_eyes() else _animation.get_barrel_tip()
 		_blaster.is_last_shot = gun.get_ammo() == 1 and gun.get_magazine() > 1
-		_blaster.shoot(_find_aim_point(), body_point, barrel_tip, [get_rid()], gun.get_spread())
+		_blaster.shoot(_find_aim_point(), body_point, barrel_tip, [get_rid()], gun.get_spread(), _spring_arm.global_position)
 		var weapon: WeaponData = _blaster.weapon
 		_trigger_memory = 0.0
 		_burst_left = (_burst_left if _burst_left > 0 else weapon.burst) - 1
@@ -1169,6 +1217,22 @@ func _show_shot(to: Vector3, has_hit: bool, normal: Vector3) -> void:
 	if is_new_shot:
 		_last_flash = Time.get_ticks_msec()
 	_blaster.show_shot(_animation.get_barrel_tip(), to, has_hit, normal, is_new_shot)
+
+
+## Середина головы: от неё меряем, что перед лицом.
+func _get_face() -> Vector3:
+	return global_position + Vector3.UP * maxf(eye_height - _camera_drop, 0.3)
+
+
+## Стена ближе длины пушки. Отпускает чуть дальше, чем берёт, иначе пушка дрожала бы.
+func _is_facing_wall() -> bool:
+	if vehicle or is_inside or climb.is_active:
+		return false
+	var from: Vector3 = _get_face()
+	var query := PhysicsRayQueryParameters3D.create(from, from - _camera.global_basis.z * (WALL_FAR if is_gun_down else WALL_NEAR), 1, [get_rid()])
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	# Пол и подоконник не мешают: лёжа земля всегда рядом.
+	return not hit.is_empty() and hit.normal.y < 0.7
 
 
 ## Смотрит ли прицел на врага. По грубой форме: это только подсветка.

@@ -24,7 +24,10 @@
 [ext_resource type="PackedScene" path="res://assets/models/center_base/lamp.glb" id="e3"]
 [ext_resource type="Material" path="res://scenes/defense/snow_cap.tres" id="e4"]
 [ext_resource type="Material" path="res://assets/models/snow_base/base_concrete.tres" id="e5"]
-[ext_resource type="PackedScene" path="res://assets/models/snow_base/boulder.glb" id="e6"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/stone_a.glb" id="rk_a"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/stone_b.glb" id="rk_b"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/stone_c.glb" id="rk_c"]
+[ext_resource type="PackedScene" path="res://assets/models/snow_base/ridge.glb" id="rk_r"]
 [ext_resource type="PackedScene" path="res://assets/models/center_base/barricade.glb" id="e7"]
 [ext_resource type="PackedScene" path="res://assets/models/center_base/tower.glb" id="e8"]
 [ext_resource type="PackedScene" path="res://assets/models/snow_base/train.glb" id="e9"]
@@ -2787,13 +2790,10 @@ light_energy = 2.6
 omni_range = 9
 light_specular = 0.3
 
-[node name="Ridge1Cliff1" parent="Decor" instance=ExtResource("e2")]
-transform = Transform3D(0.64000, 0, 1.10851, 0, 1.08417, 0, -1.10851, 0, 0.64000, 20.701, -0.5, -38.855)
+[node name="Ridge1Cliff1" parent="Decor" instance=ExtResource("rk_r")]
+transform = Transform3D(0.50043, 0.00000, 0.84252, 0.00000, 0.91000, 0.00000, -0.86676, 0.00000, 0.48643, 21.47900, -0.25000, -37.39800)
 
-[node name="Ridge1Cliff3" parent="Decor" instance=ExtResource("e2")]
-transform = Transform3D(-0.64000, 0, -1.10851, 0, 1.29156, 0, 1.10851, 0, -0.64000, 22.299, -0.5, -35.623)
-
-[node name="Ridge1Head" parent="Decor" instance=ExtResource("e6")]
+[node name="Ridge1Head" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-1.79284, 0, -1.09349, 0, 2.10000, 0, 1.09349, 0, -1.79284, 14.473, -0.2, -24.668)
 
 [node name="Barricade11" parent="Decor" instance=ExtResource("e7")]
@@ -2835,13 +2835,10 @@ light_energy = 2.6
 omni_range = 9
 light_specular = 0.3
 
-[node name="Ridge2Cliff1" parent="Decor" instance=ExtResource("e2")]
-transform = Transform3D(1.28000, 0, 0.00000, 0, 1.34522, 0, -0.00000, 0, 1.28000, 44.000, -0.5, -1.500)
+[node name="Ridge2Cliff1" parent="Decor" instance=ExtResource("rk_r")]
+transform = Transform3D(0.97515, 0.00000, -0.00000, 0.00000, 1.00000, 0.00000, 0.00000, 0.00000, 1.01102, 42.93500, -0.25000, 0.03100)
 
-[node name="Ridge2Cliff3" parent="Decor" instance=ExtResource("e2")]
-transform = Transform3D(-1.28000, 0, -0.00000, 0, 1.22627, 0, 0.00000, 0, -1.28000, 42.000, -0.5, 1.500)
-
-[node name="Ridge2Head" parent="Decor" instance=ExtResource("e6")]
+[node name="Ridge2Head" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(1.94635, 0, -0.78849, 0, 2.10000, 0, 0.78849, 0, 1.94635, 28.600, -0.2, 0.200)
 
 [node name="Barricade21" parent="Decor" instance=ExtResource("e7")]
@@ -2873,13 +2870,10 @@ light_energy = 2.6
 omni_range = 9
 light_specular = 0.3
 
-[node name="Ridge3Cliff1" parent="Decor" instance=ExtResource("e2")]
-transform = Transform3D(0.64000, 0, -1.10851, 0, 1.10256, 0, 1.10851, 0, 0.64000, 23.299, -0.5, 37.355)
+[node name="Ridge3Cliff1" parent="Decor" instance=ExtResource("rk_r")]
+transform = Transform3D(0.49940, 0.00000, -0.84093, 0.00000, 1.09000, 0.00000, 0.86498, 0.00000, 0.48551, 21.63300, -0.25000, 37.32600)
 
-[node name="Ridge3Cliff3" parent="Decor" instance=ExtResource("e2")]
-transform = Transform3D(-0.64000, 0, 1.10851, 0, 1.23505, 0, -1.10851, 0, -0.64000, 19.701, -0.5, 37.123)
-
-[node name="Ridge3Head" parent="Decor" instance=ExtResource("e6")]
+[node name="Ridge3Head" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(1.89931, 0, 0.89590, 0, 2.10000, 0, -0.89590, 0, 1.89931, 14.127, -0.2, 24.868)
 
 [node name="Barricade31" parent="Decor" instance=ExtResource("e7")]
@@ -2921,13 +2915,10 @@ light_energy = 2.6
 omni_range = 9
 light_specular = 0.3
 
-[node name="Ridge4Cliff1" parent="Decor" instance=ExtResource("e2")]
-transform = Transform3D(-0.64000, 0, -1.10851, 0, 1.36613, 0, 1.10851, 0, -0.64000, -20.701, -0.5, 38.855)
+[node name="Ridge4Cliff1" parent="Decor" instance=ExtResource("rk_r")]
+transform = Transform3D(-0.48740, 0.00000, -0.87751, 0.00000, 1.18000, 0.00000, 0.84420, 0.00000, -0.50663, -21.49700, -0.25000, 37.16300)
 
-[node name="Ridge4Cliff3" parent="Decor" instance=ExtResource("e2")]
-transform = Transform3D(0.64000, 0, 1.10851, 0, 1.22760, 0, -1.10851, 0, 0.64000, -22.299, -0.5, 35.623)
-
-[node name="Ridge4Head" parent="Decor" instance=ExtResource("e6")]
+[node name="Ridge4Head" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(1.79840, 0, 1.08432, 0, 2.10000, 0, -1.08432, 0, 1.79840, -14.473, -0.2, 24.668)
 
 [node name="Barricade41" parent="Decor" instance=ExtResource("e7")]
@@ -2959,13 +2950,10 @@ light_energy = 2.6
 omni_range = 9
 light_specular = 0.3
 
-[node name="Ridge5Cliff1" parent="Decor" instance=ExtResource("e2")]
-transform = Transform3D(-1.28000, 0, -0.00000, 0, 1.12698, 0, 0.00000, 0, -1.28000, -44.000, -0.5, 1.500)
+[node name="Ridge5Cliff1" parent="Decor" instance=ExtResource("rk_r")]
+transform = Transform3D(-0.99615, 0.00000, 0.00000, 0.00000, 0.91000, 0.00000, -0.00000, 0.00000, -0.95571, -43.01700, -0.25000, 0.00600)
 
-[node name="Ridge5Cliff3" parent="Decor" instance=ExtResource("e2")]
-transform = Transform3D(1.28000, 0, 0.00000, 0, 1.13536, 0, -0.00000, 0, 1.28000, -42.000, -0.5, -1.500)
-
-[node name="Ridge5Head" parent="Decor" instance=ExtResource("e6")]
+[node name="Ridge5Head" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-0.15002, 0, 2.09463, 0, 2.10000, 0, -2.09463, 0, -0.15002, -28.600, -0.2, -0.200)
 
 [node name="Barricade51" parent="Decor" instance=ExtResource("e7")]
@@ -3007,13 +2995,10 @@ light_energy = 2.6
 omni_range = 9
 light_specular = 0.3
 
-[node name="Ridge6Cliff1" parent="Decor" instance=ExtResource("e2")]
-transform = Transform3D(-0.64000, 0, 1.10851, 0, 1.14339, 0, -1.10851, 0, -0.64000, -23.299, -0.5, -37.355)
+[node name="Ridge6Cliff1" parent="Decor" instance=ExtResource("rk_r")]
+transform = Transform3D(-0.49387, 0.00000, 0.84588, 0.00000, 1.00000, 0.00000, -0.85542, 0.00000, -0.48836, -21.54800, -0.25000, -37.25300)
 
-[node name="Ridge6Cliff3" parent="Decor" instance=ExtResource("e2")]
-transform = Transform3D(0.64000, 0, -1.10851, 0, 1.19819, 0, 1.10851, 0, 0.64000, -19.701, -0.5, -37.123)
-
-[node name="Ridge6Head" parent="Decor" instance=ExtResource("e6")]
+[node name="Ridge6Head" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-1.96801, 0, 0.73277, 0, 2.10000, 0, -0.73277, 0, -1.96801, -14.127, -0.2, -24.868)
 
 [node name="Barricade61" parent="Decor" instance=ExtResource("e7")]
@@ -3526,13 +3511,13 @@ script = ExtResource("e26")
 part_name = "Spin"
 speed = 2.2
 
-[node name="RidgeOut2" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut2" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-1.5951, 0, -3.6573, 0, 3.99, 0, 3.6573, 0, -1.5951, 76.4449, -0.38, -64.4064)
 
-[node name="RidgeOut5" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut5" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(2.7013, 0, -0.3945, 0, 2.73, 0, 0.3945, 0, 2.7013, 41.8923, -0.26, -48.5596)
 
-[node name="RidgeOut6" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut6" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(0.1819, 0, -2.6187, 0, 2.625, 0, 2.6187, 0, 0.1819, 19.4917, -0.25, -59.7606)
 
 [node name="OutLane1Lantern0" parent="Decor" instance=ExtResource("e3")]
@@ -3596,19 +3581,19 @@ surface_material_override/0 = ExtResource("e19")
 [node name="OutHabitat1" parent="Decor" instance=ExtResource("e29")]
 transform = Transform3D(-0.93, 0, -0.3676, 0, 1, 0, 0.3676, 0, -0.93, 90, 0, 26)
 
-[node name="RidgeOut7" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut7" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-0.1264, 0, 3.5678, 0, 3.57, 0, -3.5678, 0, -0.1264, 86, -0.34, -32)
 
-[node name="RidgeOut9" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut9" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-3.7798, 0, 0.0365, 0, 3.78, 0, -0.0365, 0, -3.7798, 104, -0.36, -17)
 
-[node name="RidgeOut10" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut10" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-3.3559, 0, -0.1658, 0, 3.36, 0, 0.1658, 0, -3.3559, 105, -0.32, 16)
 
-[node name="RidgeOut11" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut11" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-2.0532, 0, -1.7992, 0, 2.73, 0, 1.7992, 0, -2.0532, 63, -0.26, 12)
 
-[node name="RidgeOut12" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut12" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(2.6248, 0, 0.0295, 0, 2.625, 0, -0.0295, 0, 2.6248, 61.5, -0.25, -13)
 
 [node name="OutLane2Lantern0" parent="Decor" instance=ExtResource("e3")]
@@ -3684,13 +3669,13 @@ surface_material_override/0 = ExtResource("e19")
 [node name="OutHabitat2" parent="Decor" instance=ExtResource("e29")]
 transform = Transform3D(-0.1467, 0, -0.9892, 0, 1, 0, 0.9892, 0, -0.1467, 68.3827, 0, 64.4423)
 
-[node name="RidgeOut14" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut14" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-3.2133, 0, 2.3653, 0, 3.99, 0, -2.3653, 0, -3.2133, 18.4212, -0.38, 97.9064)
 
-[node name="RidgeOut17" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut17" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(1.0176, 0, -2.5332, 0, 2.73, 0, 2.5332, 0, 1.0176, 21.1077, -0.26, 60.5596)
 
-[node name="RidgeOut18" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut18" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(1.2162, 0, 2.3263, 0, 2.625, 0, -2.3263, 0, 1.2162, 42.0083, -0.25, 46.7606)
 
 [node name="OutLane3Lantern0" parent="Decor" instance=ExtResource("e3")]
@@ -3764,16 +3749,16 @@ script = ExtResource("e26")
 part_name = "Spin"
 speed = 2.2
 
-[node name="RidgeOut19" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut19" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(2.6518, 0, 2.3901, 0, 3.57, 0, -2.3901, 0, 2.6518, -14.4212, -0.34, 90.9782)
 
-[node name="RidgeOut22" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut22" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-1.5308, 0, 2.991, 0, 3.36, 0, -2.991, 0, -1.5308, -67.2224, -0.32, 82.4327)
 
-[node name="RidgeOut23" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut23" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-0.7124, 0, -2.6354, 0, 2.73, 0, 2.6354, 0, -0.7124, -41.8923, -0.26, 48.5596)
 
-[node name="RidgeOut24" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut24" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(0.4038, 0, 2.5938, 0, 2.625, 0, -2.5938, 0, 0.4038, -19.4917, -0.25, 59.7606)
 
 [node name="OutLane4Lantern0" parent="Decor" instance=ExtResource("e3")]
@@ -3834,16 +3819,16 @@ rotation = Vector3(0, -2.573, 0)
 mesh = ExtResource("e18")
 surface_material_override/0 = ExtResource("e19")
 
-[node name="RidgeOut25" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut25" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-3.4618, 0, -0.8723, 0, 3.57, 0, 0.8723, 0, -3.4618, -86, -0.34, 34)
 
-[node name="RidgeOut26" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut26" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-2.4063, 0, -3.1827, 0, 3.99, 0, 3.1827, 0, -2.4063, -94, -0.38, -34)
 
-[node name="RidgeOut29" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut29" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(0.758, 0, 2.6226, 0, 2.73, 0, -2.6226, 0, 0.758, -63, -0.26, -12)
 
-[node name="RidgeOut30" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut30" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(1.1484, 0, 2.3605, 0, 2.625, 0, -2.3605, 0, 1.1484, -61.5, -0.25, 13)
 
 [node name="OutLane5Lantern0" parent="Decor" instance=ExtResource("e3")]
@@ -3907,13 +3892,13 @@ surface_material_override/0 = ExtResource("e19")
 [node name="OutHabitat5" parent="Decor" instance=ExtResource("e29")]
 transform = Transform3D(0.1467, 0, 0.9892, 0, 1, 0, -0.9892, 0, 0.1467, -22.4833, 0, -90.9423)
 
-[node name="RidgeOut31" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut31" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(2.8372, 0, -2.1668, 0, 3.57, 0, 2.1668, 0, 2.8372, -70.7128, -0.34, -58.4782)
 
-[node name="RidgeOut35" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut35" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-0.527, 0, -2.6786, 0, 2.73, 0, 2.6786, 0, -0.527, -21.1077, -0.26, -60.5596)
 
-[node name="RidgeOut36" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut36" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(2.3088, 0, -1.2491, 0, 2.625, 0, 1.2491, 0, 2.3088, -42.0083, -0.25, -46.7606)
 
 [node name="OutLane6Lantern0" parent="Decor" instance=ExtResource("e3")]
@@ -4118,43 +4103,43 @@ rotation = Vector3(0, -2.5888, 0)
 mesh = ExtResource("e18")
 surface_material_override/0 = ExtResource("e21")
 
-[node name="RidgeOut200" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut200" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(4.4549, 0, 0.7149, 0, 4.5119, 0, -0.7149, 0, 4.4549, 80.0035, -0.4297, -102.1032)
 
-[node name="RidgeOut201" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut201" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(2.8938, 0, 0.1388, 0, 2.8971, 0, -0.1388, 0, 2.8938, 121.3219, -0.2759, -111.0494)
 
-[node name="RidgeOut202" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut202" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(1.0243, 0, 4.2308, 0, 4.353, 0, -4.2308, 0, 1.0243, 19.8288, -0.4146, -167.1481)
 
-[node name="RidgeOut203" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut203" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-0.9338, 0, -4.2651, 0, 4.3661, 0, 4.2651, 0, -0.9338, 33.2646, -0.4158, -118.0289)
 
-[node name="RidgeOut204" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut204" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-0.1735, 0, 4.5818, 0, 4.5851, 0, -4.5818, 0, -0.1735, 87.9917, -0.4367, -86.161)
 
-[node name="RidgeOut205" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut205" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-2.4625, 0, -1.2646, 0, 2.7682, 0, 1.2646, 0, -2.4625, 22.3612, -0.2636, -151.8959)
 
-[node name="RidgeOut206" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut206" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-2.5754, 0, 1.3675, 0, 2.9159, 0, -1.3675, 0, -2.5754, 53.7007, -0.2777, -121.3558)
 
-[node name="RidgeOut207" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut207" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(4.1473, 0, -0.2733, 0, 4.1563, 0, 0.2733, 0, 4.1473, 130.9882, -0.3958, -91.3302)
 
-[node name="RidgeOut208" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut208" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-2.8901, 0, 0.1026, 0, 2.8919, 0, -0.1026, 0, -2.8901, 63.3969, -0.2754, -157.5682)
 
-[node name="RidgeOut209" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut209" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-1.1795, 0, -3.6049, 0, 3.793, 0, 3.6049, 0, -1.1795, 37.5718, -0.3612, -164.3024)
 
-[node name="RidgeOut210" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut210" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-2.6719, 0, -1.533, 0, 3.0805, 0, 1.533, 0, -2.6719, 34.2171, -0.2934, -141.7324)
 
-[node name="RidgeOut211" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut211" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(1.4831, 0, -2.4018, 0, 2.8228, 0, 2.4018, 0, 1.4831, 111.5068, -0.2688, -128.6978)
 
-[node name="RidgeOut212" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut212" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-1.9126, 0, -4.1259, 0, 4.5477, 0, 4.1259, 0, -1.9126, 69.784, -0.4331, -139.1529)
 
 [node name="FarLane1Lantern0" parent="Decor" instance=ExtResource("e3")]
@@ -4221,43 +4206,43 @@ rotation = Vector3(0, -2.2888, 0)
 mesh = ExtResource("e18")
 surface_material_override/0 = ExtResource("e21")
 
-[node name="RidgeOut213" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut213" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-2.1138, 0, -5.2351, 0, 5.6458, 0, 5.2351, 0, -2.1138, 144.4009, -0.5377, 61.7739)
 
-[node name="RidgeOut214" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut214" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(2.3793, 0, 1.7922, 0, 2.9788, 0, -1.7922, 0, 2.3793, 128.0482, -0.2837, 44.1496)
 
-[node name="RidgeOut215" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut215" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(2.9839, 0, 2.6294, 0, 3.9771, 0, -2.6294, 0, 2.9839, 162.8226, -0.3788, -3.0275)
 
-[node name="RidgeOut216" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut216" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(6.4672, 0, 0.7507, 0, 6.5106, 0, -0.7507, 0, 6.4672, 120.7836, -0.6201, -44.6392)
 
-[node name="RidgeOut217" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut217" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(5.0083, 0, 2.7568, 0, 5.7169, 0, -2.7568, 0, 5.0083, 122.6401, -0.5445, 30.9907)
 
-[node name="RidgeOut218" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut218" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-4.3153, 0, -0.8265, 0, 4.3937, 0, 0.8265, 0, -4.3153, 162.202, -0.4184, -31.4249)
 
-[node name="RidgeOut219" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut219" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-3.6295, 0, 4.0343, 0, 5.4267, 0, -4.0343, 0, -3.6295, 155.389, -0.5168, -57.5114)
 
-[node name="RidgeOut220" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut220" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(0.2795, 0, -2.7652, 0, 2.7793, 0, 2.7652, 0, 0.2795, 154.6204, -0.2647, 52.7586)
 
-[node name="RidgeOut221" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut221" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(2.9716, 0, -0.5384, 0, 3.02, 0, 0.5384, 0, 2.9716, 140.7831, -0.2876, -60.1427)
 
-[node name="RidgeOut222" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut222" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-2.3386, 0, -3.6545, 0, 4.3387, 0, 3.6545, 0, -2.3386, 162.1005, -0.4132, 35.4606)
 
-[node name="RidgeOut223" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut223" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(1.1307, 0, -4.0976, 0, 4.2507, 0, 4.0976, 0, 1.1307, 165.2107, -0.4048, -17.131)
 
-[node name="RidgeOut224" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut224" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-1.9899, 0, -3.2763, 0, 3.8332, 0, 3.2763, 0, -1.9899, 120.6411, -0.3651, -12.9315)
 
-[node name="RidgeOut225" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut225" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-4.9425, 0, 0.6044, 0, 4.9793, 0, -0.6044, 0, -4.9425, 129.4712, -0.4742, 56.9646)
 
 [node name="FarLane2Lantern0" parent="Decor" instance=ExtResource("e3")]
@@ -4306,43 +4291,43 @@ rotation = Vector3(0, -3.7388, 0)
 mesh = ExtResource("e18")
 surface_material_override/0 = ExtResource("e19")
 
-[node name="RidgeOut226" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut226" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-3.7672, 0, 5.2619, 0, 6.4714, 0, -5.2619, 0, -3.7672, 30.0365, -0.6163, 160.8942)
 
-[node name="RidgeOut227" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut227" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(4.6827, 0, 0.2252, 0, 4.6881, 0, -0.2252, 0, 4.6827, 73.419, -0.4465, 144.7644)
 
-[node name="RidgeOut228" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut228" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-3.0892, 0, 0.5061, 0, 3.1304, 0, -0.5061, 0, -3.0892, 117.4961, -0.2981, 92.0753)
 
-[node name="RidgeOut229" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut229" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-1.2411, 0, -4.8913, 0, 5.0463, 0, 4.8913, 0, -1.2411, 26.8915, -0.4806, 131.8196)
 
-[node name="RidgeOut230" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut230" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-1.0673, 0, 6.1106, 0, 6.2031, 0, -6.1106, 0, -1.0673, 119.8943, -0.5908, 113.4438)
 
-[node name="RidgeOut231" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut231" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-0.8363, 0, -3.7605, 0, 3.8524, 0, 3.7605, 0, -0.8363, 131.1222, -0.3669, 87.6515)
 
-[node name="RidgeOut232" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut232" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-3.1449, 0, -1.3181, 0, 3.41, 0, 1.3181, 0, -3.1449, 108.7381, -0.3248, 78.1654)
 
-[node name="RidgeOut233" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut233" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(0.0254, 0, 3.5983, 0, 3.5984, 0, -3.5983, 0, 0.0254, 72.4476, -0.3427, 97.9382)
 
-[node name="RidgeOut234" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut234" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(1.1492, 0, -4.2373, 0, 4.3904, 0, 4.2373, 0, 1.1492, 12.1156, -0.4181, 132.2392)
 
-[node name="RidgeOut235" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut235" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-3.7922, 0, -0.1913, 0, 3.797, 0, 0.1913, 0, -3.7922, 132.3373, -0.3616, 100.3069)
 
-[node name="RidgeOut236" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut236" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-1.7155, 0, -4.3034, 0, 4.6327, 0, 4.3034, 0, -1.7155, 89.3292, -0.4412, 112.4373)
 
-[node name="RidgeOut237" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut237" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-1.6985, 0, 3.59, 0, 3.9715, 0, -3.59, 0, -1.6985, 85.2902, -0.3782, 94.5649)
 
-[node name="RidgeOut238" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut238" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-3.7452, 0, -2.163, 0, 4.325, 0, 2.163, 0, -3.7452, 70.469, -0.4119, 130.9752)
 
 [node name="FarLane3Lantern0" parent="Decor" instance=ExtResource("e3")]
@@ -4391,43 +4376,43 @@ rotation = Vector3(0, -1.9888, 0)
 mesh = ExtResource("e18")
 surface_material_override/0 = ExtResource("e20")
 
-[node name="RidgeOut239" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut239" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-1.6216, 0, 2.3411, 0, 2.8479, 0, -2.3411, 0, -1.6216, -35.8644, -0.2712, 160.3915)
 
-[node name="RidgeOut240" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut240" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(3.5269, 0, -0.7484, 0, 3.6055, 0, 0.7484, 0, 3.5269, -121.5117, -0.3434, 82.6577)
 
-[node name="RidgeOut241" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut241" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(4.7998, 0, -0.1963, 0, 4.8039, 0, 0.1963, 0, 4.7998, -123.9682, -0.4575, 109.2005)
 
-[node name="RidgeOut242" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut242" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(2.8862, 0, -3.0666, 0, 4.2112, 0, 3.0666, 0, 2.8862, -84.9992, -0.4011, 92.5509)
 
-[node name="RidgeOut243" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut243" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-3.8235, 0, 1.3914, 0, 4.0688, 0, -1.3914, 0, -3.8235, -116.6086, -0.3875, 95.2891)
 
-[node name="RidgeOut244" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut244" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(0.4211, 0, -5.0001, 0, 5.0178, 0, 5.0001, 0, 0.4211, -88.3148, -0.4779, 122.3997)
 
-[node name="RidgeOut245" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut245" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-1.1637, 0, 4.226, 0, 4.3833, 0, -4.226, 0, -1.1637, -29.6887, -0.4175, 133.2)
 
-[node name="RidgeOut246" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut246" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(3.3669, 0, 0.0752, 0, 3.3678, 0, -0.0752, 0, 3.3669, -13.5742, -0.3207, 132.7918)
 
-[node name="RidgeOut247" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut247" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(3.0931, 0, 1.988, 0, 3.6768, 0, -1.988, 0, 3.0931, -35.1822, -0.3502, 118.7092)
 
-[node name="RidgeOut248" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut248" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-1.9715, 0, -4.4704, 0, 4.8859, 0, 4.4704, 0, -1.9715, -21.4845, -0.4653, 157.922)
 
-[node name="RidgeOut249" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut249" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-1.5594, 0, 2.3355, 0, 2.8082, 0, -2.3355, 0, -1.5594, -97.6794, -0.2675, 93.5419)
 
-[node name="RidgeOut250" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut250" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-2.4619, 0, -1.6921, 0, 2.9874, 0, 1.6921, 0, -2.4619, -136.9689, -0.2845, 98.8367)
 
-[node name="RidgeOut251" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut251" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(2.9613, 0, 0.0027, 0, 2.9613, 0, -0.0027, 0, 2.9613, -101.3559, -0.282, 80.4199)
 
 [node name="FarLane4Lantern0" parent="Decor" instance=ExtResource("e3")]
@@ -4548,43 +4533,43 @@ rotation = Vector3(0, -7.3629, 0)
 mesh = ExtResource("e18")
 surface_material_override/0 = ExtResource("e22")
 
-[node name="RidgeOut252" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut252" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(2.7085, 0, 2.1975, 0, 3.4878, 0, -2.1975, 0, 2.7085, -155.935, -0.3322, 64.6023)
 
-[node name="RidgeOut253" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut253" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-4.1498, 0, -0.4617, 0, 4.1754, 0, 0.4617, 0, -4.1498, -163.738, -0.3977, 40.9309)
 
-[node name="RidgeOut254" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut254" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-0.9102, 0, -3.4779, 0, 3.595, 0, 3.4779, 0, -0.9102, -155.7544, -0.3424, -64.0559)
 
-[node name="RidgeOut255" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut255" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-4.9742, 0, -2.6316, 0, 5.6274, 0, 2.6316, 0, -4.9742, -137.2541, -0.5359, 53.516)
 
-[node name="RidgeOut256" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut256" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-0.9997, 0, -3.2313, 0, 3.3824, 0, 3.2313, 0, -0.9997, -119.6753, -0.3221, 47.7175)
 
-[node name="RidgeOut257" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut257" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(0.0343, 0, 3.0607, 0, 3.0609, 0, -3.0607, 0, 0.0343, -129.1992, -0.2915, 36.7277)
 
-[node name="RidgeOut258" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut258" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-2.9985, 0, 2.1388, 0, 3.6831, 0, -2.1388, 0, -2.9985, -149.6444, -0.3508, -42.532)
 
-[node name="RidgeOut259" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut259" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-2.6916, 0, -2.9833, 0, 4.0181, 0, 2.9833, 0, -2.6916, -133.6626, -0.3827, -20.601)
 
-[node name="RidgeOut260" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut260" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-2.7034, 0, 1.5824, 0, 3.1325, 0, -1.5824, 0, -2.7034, -144.6577, -0.2983, -23.6983)
 
-[node name="RidgeOut261" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut261" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-3.295, 0, 1.7452, 0, 3.7287, 0, -1.7452, 0, -3.295, -124.9057, -0.3551, -45.0956)
 
-[node name="RidgeOut262" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut262" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-1.7858, 0, 4.032, 0, 4.4098, 0, -4.032, 0, -1.7858, -119.9508, -0.42, 28.9)
 
-[node name="RidgeOut263" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut263" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-2.6333, 0, -3.6551, 0, 4.5049, 0, 3.6551, 0, -2.6333, -160.8389, -0.429, -51.4324)
 
-[node name="RidgeOut264" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut264" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(1.1222, 0, 2.7468, 0, 2.9672, 0, -2.7468, 0, 1.1222, -120.3312, -0.2826, 11.5198)
 
 [node name="FarLane5Lantern0" parent="Decor" instance=ExtResource("e3")]
@@ -4645,43 +4630,43 @@ rotation = Vector3(0, -2.9388, 0)
 mesh = ExtResource("e18")
 surface_material_override/0 = ExtResource("e19")
 
-[node name="RidgeOut265" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut265" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(0.5139, 0, 2.7119, 0, 2.7602, 0, -2.7119, 0, 0.5139, -132.86, -0.2629, -99.8047)
 
-[node name="RidgeOut266" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut266" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(4.6019, 0, -2.7048, 0, 5.3379, 0, 2.7048, 0, 4.6019, -95.9597, -0.5084, -134.797)
 
-[node name="RidgeOut267" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut267" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-4.9415, 0, 4.487, 0, 6.6747, 0, -4.487, 0, -4.9415, -26.8424, -0.6357, -154.1148)
 
-[node name="RidgeOut268" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut268" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-3.2859, 0, 5.5618, 0, 6.4599, 0, -5.5618, 0, -3.2859, -28.6245, -0.6152, -123.6459)
 
-[node name="RidgeOut269" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut269" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(2.6714, 0, 2.1214, 0, 3.4113, 0, -2.1214, 0, 2.6714, -73.9841, -0.3249, -109.6206)
 
-[node name="RidgeOut270" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut270" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(3.5792, 0, -0.9586, 0, 3.7053, 0, 0.9586, 0, 3.5792, -19.8141, -0.3529, -139.5813)
 
-[node name="RidgeOut271" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut271" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(-3.0541, 0, -0.2195, 0, 3.062, 0, 0.2195, 0, -3.0541, -90.6953, -0.2916, -95.2143)
 
-[node name="RidgeOut272" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut272" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-1.9612, 0, -3.8335, 0, 4.3061, 0, 3.8335, 0, -1.9612, -123.3569, -0.4101, -84.7894)
 
-[node name="RidgeOut273" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut273" parent="Decor" instance=ExtResource("rk_b")]
 transform = Transform3D(3.1028, 0, 1.8893, 0, 3.6328, 0, -1.8893, 0, 3.1028, -116.0369, -0.346, -103.585)
 
-[node name="RidgeOut274" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut274" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-4.3903, 0, 1.1101, 0, 4.5285, 0, -1.1101, 0, -4.3903, -97.3052, -0.4313, -84.1324)
 
-[node name="RidgeOut275" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut275" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-0.3712, 0, 2.8981, 0, 2.9218, 0, -2.8981, 0, -0.3712, -56.4464, -0.2783, -144.5657)
 
-[node name="RidgeOut276" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut276" parent="Decor" instance=ExtResource("rk_c")]
 transform = Transform3D(-0.1085, 0, 3.6915, 0, 3.6931, 0, -3.6915, 0, -0.1085, -49.431, -0.3517, -113.6357)
 
-[node name="RidgeOut277" parent="Decor" instance=ExtResource("e6")]
+[node name="RidgeOut277" parent="Decor" instance=ExtResource("rk_a")]
 transform = Transform3D(-2.765, 0, -0.2195, 0, 2.7737, 0, 0.2195, 0, -2.765, -76.0285, -0.2642, -98.9414)
 
 [node name="FarLane6Lantern0" parent="Decor" instance=ExtResource("e3")]
@@ -4782,11 +4767,11 @@ position = Vector3(2.72, 0, 25.86)
 rotation = Vector3(0, 4.9742, 0)
 
 [node name="Rover1" parent="." instance=ExtResource("rover")]
-position = Vector3(3.9, 0, 14.5)
+position = Vector3(2.0, 0, 13.9)
 rotation = Vector3(0, 6.0214, 0)
 
 [node name="Rover2" parent="." instance=ExtResource("rover")]
-position = Vector3(-14.5, 0, -3.9)
+position = Vector3(-10.7, 0, -4.65)
 rotation = Vector3(0, 4.9742, 0)
 
 [node name="WaveManager" type="Node3D" parent="." node_paths=PackedStringArray("core", "towers", "enemies") groups=["wave_manager"]]

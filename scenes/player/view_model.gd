@@ -56,6 +56,9 @@ var _since_shot: float = 10.0
 var _reload: float = 0.0
 ## Герой лезет: пушка уходит вниз, левая рука тянется к краю.
 var is_climbing: bool = false
+## Перед лицом стена: пушка смотрит вниз.
+var is_lowered: bool = false
+var _low: float = 0.0
 var _climb: float = 0.0
 ## Где ладонь на краю относительно камеры.
 var climb_hand := Transform3D(Basis(Vector3.UP, 2.4) * Basis(Vector3.RIGHT, 1.5), Vector3(-0.17, -0.16, -0.45))
@@ -177,6 +180,7 @@ func update(speed: float, on_floor: bool, aim: float, reload: float, delta: floa
 	# Отдача — пружина: толкнули, вернулась и чуть качнулась.
 	var steps: int = maxi(ceili(delta / 0.008), 1)
 	var step: float = delta / steps
+	_low = lerpf(_low, float(is_lowered), 1.0 - exp(-14.0 * delta))
 	# Лёгкая пушка дрожит часто, тяжёлая отходит назад медленно и весомо.
 	var stiffness: float = lerpf(620.0, 300.0, _heft)
 	var damping: float = lerpf(33.0, 21.0, _heft)
@@ -226,6 +230,7 @@ func _place_gun() -> void:
 	place += swing + Vector3(-_sway.x + _side * 0.12 * calm, _sway.y - _switch * 0.4 + _drop * calm, _kick * 0.13 * (1.0 - _aim * 0.45))
 	place += Vector3(-0.03, 0.05, 0.03) * tilt + Vector3(0.0, 0.018, 0.0) * bump
 	place += Vector3(0.05, -0.12, 0.04) * smoothstep(0.0, 1.0, _climb)
+	place += Vector3(-0.05, -0.07, 0.12) * _low
 	position = place
 	var turn: Vector3 = RUN_TURN * _run * (1.0 - _aim)
 	turn += Vector3(0.3, -0.12, -0.42) * tilt + Vector3(0.05, 0.0, 0.03) * bump
@@ -235,6 +240,7 @@ func _place_gun() -> void:
 	turn.z += -_lean * 0.055 * calm + _side * 0.4 * calm
 	turn.z += sin(_step) * 0.014 * _bob * calm + _kick * _roll * 0.07 * (1.0 - _aim * 0.7) + _switch * 0.35
 	turn += Vector3(-0.25, 0.5, -0.5) * smoothstep(0.0, 1.0, _climb)
+	turn += Vector3(-0.75, 0.45, 0.1) * _low
 	rotation = turn
 	if _weapon.zoom > 0.0:
 		# Прицел закреплён на линии глаза: от мыши и отдачи пушка только

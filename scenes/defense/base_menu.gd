@@ -134,7 +134,7 @@ func _update() -> void:
 	%Steps.text = "★".repeat(level) + "☆".repeat(CoreTown.MAX_LEVEL - level)
 	var is_last: bool = level == CoreTown.MAX_LEVEL
 	var next: int = mini(level + 1, CoreTown.MAX_LEVEL)
-	%Numbers.text = tr("Здоровье: %d → %d") % [_town.get_health(), _town.get_health(next)] + "\n" + tr("Доход в минуту: %d → %d") % [roundi(_town.get_income() * 60.0), roundi(_town.get_income(next) * 60.0)]
+	%Numbers.text = "Здоровье: %d → %d" % [_town.get_health(), _town.get_health(next)] + "\n" + "Доход в минуту: %d → %d" % [roundi(_town.get_income() * 60.0), roundi(_town.get_income(next) * 60.0)]
 	%News.text = "Крепость построена полностью." if is_last else CoreTown.NEWS[next - 1]
 	var price: int = _town.get_price("level")
 	%LevelButton.text = "Лучший уровень" if is_last else "Улучшить базу: %d" % price
@@ -142,7 +142,7 @@ func _update() -> void:
 	for id: String in _rows:
 		var rank: int = _town.ranks[id]
 		var step: float = CoreTown.RESEARCH[id][3] * 100.0
-		_rows[id][0].text = tr(CoreTown.RESEARCH[id][1]) + ": +%d%%" % roundi(step * rank) + ("" if rank == CoreTown.MAX_LEVEL else " → +%d%%" % roundi(step * (rank + 1)))
+		_rows[id][0].text = CoreTown.RESEARCH[id][1] + ": +%d%%" % roundi(step * rank) + ("" if rank == CoreTown.MAX_LEVEL else " → +%d%%" % roundi(step * (rank + 1)))
 		_rows[id][1].text = "●".repeat(rank) + "○".repeat(CoreTown.MAX_LEVEL - rank)
 		var problem: String = _town.get_problem(id)
 		_rows[id][2].text = problem if problem else "Купить: %d" % _town.get_price(id)

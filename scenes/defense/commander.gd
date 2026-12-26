@@ -578,9 +578,9 @@ func _update_panel() -> void:
 		button.visible = turret == null
 		var number: String = "%d  " % (kind + 1) if kind < 4 or not Network.is_bases else ""
 		if _is_open(kind):
-			button.text = "%s%s: %d\n%s" % [number, tr(Turret.NAMES[kind]), Turret.COSTS[kind], tr(Turret.HINTS[kind])]
+			button.text = "%s%s: %d\n%s" % [number, Turret.NAMES[kind], Turret.COSTS[kind], Turret.HINTS[kind]]
 		else:
-			button.text = "%s%s\n%s" % [number, tr(Turret.NAMES[kind]), tr("нужна база %d уровня") % Turret.BASE_LEVELS[kind]]
+			button.text = "%s%s\n%s" % [number, Turret.NAMES[kind], "нужна база %d уровня" % Turret.BASE_LEVELS[kind]]
 		button.disabled = waves.credits < Turret.COSTS[kind] or not _is_open(kind)
 		button.set_pressed_no_signal(kind == _placing)
 	if turret:
@@ -590,7 +590,7 @@ func _update_panel() -> void:
 			for i in 2:
 				var path: Dictionary = TurretPaths.LIST[turret.kind][i]
 				var button: Button = [%UpgradeButton, %PathButton][i]
-				button.text = "%d  %s: %d\n%s" % [i + 1, tr(path.title), turret.get_upgrade_cost(), tr(path.hint)]
+				button.text = "%d  %s: %d\n%s" % [i + 1, path.title, turret.get_upgrade_cost(), path.hint]
 				button.add_theme_color_override("font_color", TurretPaths.COLORS[i].lerp(Color.WHITE, 0.35))
 			%PathButton.disabled = %UpgradeButton.disabled
 		else:

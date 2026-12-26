@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/defense/stone.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/models/snow_base/stone_c_normal.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/models/snow_base/stone_c_ao.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/rock_face_03_albedo.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/textures/rock_face_03_normal.jpg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/textures/rock_face_03_arh.jpg" id="6"]
+[ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/snow_02_albedo.jpg" id="7"]
+[ext_resource type="Texture2D" path="res://assets/models/snow_base/textures/snow_02_normal.jpg" id="8"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/form_normal = ExtResource("2")
+shader_parameter/form_ao = ExtResource("3")
+shader_parameter/detail_albedo = ExtResource("4")
+shader_parameter/detail_normal = ExtResource("5")
+shader_parameter/detail_arh = ExtResource("6")
+shader_parameter/snow_albedo = ExtResource("7")
+shader_parameter/snow_normal = ExtResource("8")
+shader_parameter/detail_size = 2.6

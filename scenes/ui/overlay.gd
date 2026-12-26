@@ -44,6 +44,9 @@ func _on_node_added(node: Node) -> void:
 	elif Toaster.is_on and node is Node3D:
 		# Материал узел получает в своём _ready, поэтому ждём конца кадра.
 		Toaster.simplify.call_deferred(node)
+	elif node.has_meta(Toaster.WAS):
+		# Эту вещь упростили раньше, а потом она лежала в запасе.
+		Toaster.restore.call_deferred(node)
 
 
 func _process(delta: float) -> void:

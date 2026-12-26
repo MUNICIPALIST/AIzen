@@ -109,6 +109,12 @@ func _draw() -> void:
 
 
 func _draw_cross(center: Vector2) -> void:
+	if is_instance_valid(_hero) and _hero.is_gun_down:
+		# Стена вплотную: вместо прицела перечёркнутый круг.
+		var grey := Color(1.0, 1.0, 1.0, 0.45)
+		QuickDraw.arc(self, center, 9.0, 0.0, TAU, 24, grey, 2.0)
+		draw_line(center - Vector2(6.3, 6.3), center + Vector2(6.3, 6.3), grey, 2.0)
+		return
 	var tint: Color = color.lerp(Color(1.0, 0.3, 0.2), _foe_glow)
 	QuickDraw.dot(self, center, thickness, tint)
 	for direction: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:

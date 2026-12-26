@@ -10,6 +10,10 @@ extends Translation
 const RUSSIAN: String = "ru"
 const ENGLISH: String = "en"
 ## Сколько готовых переводов держим в памяти.
+## Знаки по краям, которые к словам не относятся.
+const EDGES: String = " \n·→—:,★☆●○✓✕•"
+## Сколько кусков подряд пробуем найти одной записью.
+const LONGEST_RUN: int = 12
 const CACHE_LIMIT: int = 1500
 
 static var _book: PhraseBook
@@ -23,7 +27,7 @@ var _parts: Array[String] = []
 var _cache: Dictionary[String, String] = {}
 var _cyrillic := RegEx.create_from_string("[а-яёА-ЯЁ]")
 var _marks := RegEx.create_from_string("%[\\d.]*[dsf%]")
-var _breaks := RegEx.create_from_string("\\n|\\s{3,}|\\s+[·→]\\s+|\\[/?[a-z][^\\]]*\\]")
+var _breaks := RegEx.create_from_string("\\n|\\s{3,}|\\s+[·→]\\s+|\\[/?[a-z][^\\]]*\\]|(?<=»),\\s+")
 
 
 ## Включает язык. По-русски словарь не нужен: надписи уже русские.
@@ -73,6 +77,10 @@ func _learn() -> void:
 		var value: String = EnglishTexts.TEXTS[key]
 		if _marks.search(key):
 			_add_template(key, value)
+			# Отступ в начале записи может отрезаться вместе с соседней надписью.
+			var bare: String = key.lstrip(EDGES).rstrip(EDGES)
+			if bare != key and _cyrillic.search(bare):
+				_add_template(bare, value.lstrip(EDGES).rstrip(EDGES))
 			# Код иногда переводит сам шаблон, а числа ставит потом.
 			_phrases[key] = value
 			continue
@@ -103,10 +111,11 @@ func _add_template(key: String, value: String) -> void:
 				"%":
 					pattern += "%"
 				"s":
-					pattern += "([\\s\\S]*?)"
+					# Название в кавычках кончается на первой же закрывающей.
+					pattern += "([^\\n»]*?)" if key.substr(from, 1) == "»" else "([^\\n]*?)"
 				_:
 					pattern += "(-?[\\d.]+)"
-	_templates.append([RegEx.create_from_string(pattern + "$"), value, longest, size])
+	_templates.append([RegEx.create_from_string(pattern + "\\z"), value, longest, size])
 
 
 func _escape(text: String) -> String:
@@ -117,6 +126,56 @@ func _escape(text: String) -> String:
 
 
 func _translate(text: String) -> String:
+	var whole: String = _find_whole(text)
+	if whole:
+		return whole
+	# Надпись собрана из нескольких записей. Режем её на куски и с каждого места
+	# берём самую длинную запись, которая подходит целиком.
+	var pieces: Array[String] = _split(text)
+	if pieces.size() == 1:
+		# Русским могло остаться имя игрока: тогда годится и такая запись.
+		var close: String = _find_whole(text, false)
+		return close if close else _replace_parts(text)
+	var result: String = ""
+	var at: int = 0
+	while at < pieces.size():
+		if _cyrillic.search(pieces[at]) == null:
+			result += pieces[at]
+			at += 1
+			continue
+		var found: String = ""
+		var end: int = mini(at + LONGEST_RUN, pieces.size())
+		while end > at:
+			found = _find_whole("".join(pieces.slice(at, end)))
+			if found:
+				break
+			end -= 1
+		if found:
+			result += found
+			at = end
+		else:
+			result += translate_text(pieces[at])
+			at += 1
+	return result
+
+
+## Куски надписи и то, что стоит между ними: переносы, точки, цвет.
+func _split(text: String) -> Array[String]:
+	var pieces: Array[String] = []
+	var from: int = 0
+	for cut: RegExMatch in _breaks.search_all(text):
+		if cut.get_start() > from:
+			pieces.append(text.substr(from, cut.get_start() - from))
+		pieces.append(cut.get_string())
+		from = cut.get_end()
+	if from < text.length():
+		pieces.append(text.substr(from))
+	return pieces
+
+
+## Перевод одной записью. Если такой нет, пробуем без знаков по краям.
+## is_strict: запись, после которой остались русские буквы, не подходит.
+func _find_whole(text: String, is_strict: bool = true) -> String:
 	if _phrases.has(text):
 		return _phrases[text]
 	for template: Array in _templates:
@@ -124,11 +183,17 @@ func _translate(text: String) -> String:
 			continue
 		var found: RegExMatch = template[0].search(text)
 		if found:
-			return _fill(template[1], found)
-	var cut: RegExMatch = _breaks.search(text)
-	if cut:
-		return translate_text(text.left(cut.get_start())) + cut.get_string() + translate_text(text.substr(cut.get_end()))
-	return _replace_parts(text)
+			var made: String = _fill(template[1], found)
+			if not is_strict or _cyrillic.search(made) == null:
+				return made
+	var bare: String = text.lstrip(EDGES)
+	var left: String = text.left(text.length() - bare.length())
+	var right: String = bare.substr(bare.rstrip(EDGES).length())
+	bare = bare.rstrip(EDGES)
+	if bare.is_empty() or bare == text:
+		return ""
+	var inside: String = _find_whole(bare, is_strict)
+	return left + inside + right if inside else ""
 
 
 ## Ставит найденные числа и слова на места меток. Слова тоже переводим.
