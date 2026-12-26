@@ -13,6 +13,7 @@ var _level: int = 0
 var _spinners: Dictionary[Node3D, float] = {}
 var _charge: float = 0.0
 var _ball: OmniLight3D
+var _flags: BaseFlags
 
 @onready var _model: Node3D = $Model
 @onready var _light: OmniLight3D = structure.get_node("Light")
@@ -23,8 +24,11 @@ func _ready() -> void:
 		_spinners[_model.find_child(part) as Node3D] = SPEEDS[part]
 	if structure.team != Team.BLUE:
 		_paint()
-	if _level == 0:
-		show_level(1)
+	if Network.mode != Network.Mode.SERVER:
+		_flags = BaseFlags.new()
+		_flags.team = structure.team
+		add_child(_flags)
+	show_level(maxi(_level, 1))
 
 
 func _paint() -> void:
@@ -53,6 +57,8 @@ func show_level(value: int) -> void:
 			part.visible = value >= i
 			if is_new:
 				_grow(part, i)
+	if _flags:
+		_flags.fit(CoreTown.RADIUS[value - 1], town.get_scale_factor() if town else 1.0, _level > 0)
 	_level = value
 	_light.omni_range = LIGHTS[value - 1]
 	_light.position.y = 4.0 if value < 4 else 9.0

@@ -254,7 +254,7 @@ static func _is_simple(source: Material) -> bool:
 	if source == null:
 		return false
 	if source is ShaderMaterial:
-		return source.shader == PAINT or source.shader.code.contains("blend_") or source.shader.code.contains("unshaded")
+		return source.shader == PAINT or source.has_meta(KEEP) or source.shader.code.contains("blend_") or source.shader.code.contains("unshaded")
 	return source is BaseMaterial3D and (source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or source.has_meta(KEEP))
 
 

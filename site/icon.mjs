@@ -19,6 +19,9 @@ const logo = await sharp(word, { density: 144 }).resize(760).png().toBuffer();
 const sign = await sharp(mark, { density: 300 }).resize({ height: 380 }).png().toBuffer();
 await sharp({ create: { width: 1920, height: 1080, channels: 3, background: '#0a0a0b' } })
   .composite([{ input: sign, left: 812, top: 280 }, { input: logo, left: 580, top: 720 }]).png().toFile(brand + 'splash.png');
+// Знак для флагов и нашивок: белый на прозрачном, с полями, чтобы края не цеплялись.
+await sharp(mark, { density: 300 }).resize({ height: 288 }).extend({ top: 16, bottom: 16, left: 14, right: 14, background: '#ffffff00' })
+  .resize(256, 320, { fit: 'contain', background: '#ffffff00' }).png().toFile(brand + 'emblem.png');
 // Картинка, которую показывают мессенджеры под ссылкой на сайт.
 const shade = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><linearGradient id="g"><stop offset="0" stop-opacity=".8"/><stop offset=".75" stop-opacity="0"/></linearGradient><rect width="1200" height="630" fill="url(#g)"/></svg>');
 await sharp('src/assets/worlds/desert.webp').resize(1200, 630, { fit: 'cover' }).composite([
